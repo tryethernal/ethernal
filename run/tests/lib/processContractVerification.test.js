@@ -546,6 +546,11 @@ describe('processContractVerification', () => {
 
     describe('factory-created contracts (no deployment transaction)', () => {
         const RPC_SERVER = 'http://localhost:8545';
+        /**
+         * Builds a verification message for a factory-created contract.
+         * @param {Object} [extra={}] - Fields that override or extend the defaults.
+         * @returns {Object} The message passed to processContractVerification.
+         */
         const baseMessage = (extra = {}) => ({
             compilerVersion: '1',
             code: { sources: { source: 'source' } },
@@ -554,6 +559,13 @@ describe('processContractVerification', () => {
             contractName: 'MyContract',
             ...extra
         });
+        /**
+         * Mocks solc so the next compilation returns MyContract with the given bytecode.
+         * @param {string} creationObject - Creation bytecode, without 0x.
+         * @param {string} deployedObject - Runtime bytecode, without 0x.
+         * @param {Object} [immutableReferences={}] - Immutable references of the runtime bytecode.
+         * @returns {void}
+         */
         const mockCompiledContract = (creationObject, deployedObject, immutableReferences = {}) => {
             jest.spyOn(solc, 'loadRemoteVersion').mockImplementationOnce((compiler, cb) => {
                 cb(null, {
@@ -567,6 +579,11 @@ describe('processContractVerification', () => {
             });
         };
         let getCode;
+        /**
+         * Mocks the provider so getCode resolves to the given on-chain code.
+         * @param {string} onChainCode - Runtime code at the contract address, with 0x.
+         * @returns {void}
+         */
         const mockOnChainCode = (onChainCode) => {
             getCode = jest.fn().mockResolvedValue(onChainCode);
             getProvider.mockReturnValueOnce({ getCode });
