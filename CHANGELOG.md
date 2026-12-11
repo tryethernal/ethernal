@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.11] - 2026-12-11
+### Fixed
+- fix(retention): private workspace retention follows the plan (Premium unlimited, Free 7 days) (#1429)
+- fix(reset): only delete the reset workspace's accounts, not every account in the database (#1432)
+
+
 ## [5.19.10] - 2026-12-11
 ### Fixed
 - fix(security): RPC SSRF guard, real client IP + demo rate limits, BuildBear fail-soft (#1426)

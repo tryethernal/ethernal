@@ -63,6 +63,96 @@ describe('User', () => {
         });
     });
 
+    describe('data retention of private workspaces', () => {
+        let transaction, createWorkspace, workspaceUpdate;
+
+        beforeEach(() => {
+            transaction = { id: 'fake-transaction' };
+            workspaceUpdate = jest.fn().mockResolvedValue([1]);
+            createWorkspace = jest.fn().mockResolvedValue({ id: 2 });
+            sequelize.models.Workspace = {
+                findOne: jest.fn().mockResolvedValue(null),
+                update: workspaceUpdate
+            };
+            jest.spyOn(sequelize, 'transaction').mockImplementation(callback => callback(transaction));
+        });
+
+        /**
+         * Builds a user instance on the given plan.
+         * @param {string} plan - 'free' or 'premium'
+         * @returns {Object} User model instance
+         */
+        const buildUser = (plan) => {
+            const user = User.build({ id: 5, plan });
+            user.createWorkspace = createWorkspace;
+            return user;
+        };
+
+        describe('safeCreateWorkspace', () => {
+            it('Should give a free user the 7-day limit when the caller sets none (workspace created at signup)', async () => {
+                await buildUser('free').safeCreateWorkspace({ name: 'ws', public: false }, transaction);
+
+                expect(createWorkspace).toHaveBeenCalledWith(expect.objectContaining({ dataRetentionLimit: 7 }), { transaction });
+            });
+
+            it('Should give a premium user no limit (0) when the caller sets none', async () => {
+                await buildUser('premium').safeCreateWorkspace({ name: 'ws', public: false }, transaction);
+
+                expect(createWorkspace).toHaveBeenCalledWith(expect.objectContaining({ dataRetentionLimit: 0 }), { transaction });
+            });
+
+            it('Should not apply the plan default to a public workspace (the retention job would delete its data)', async () => {
+                await buildUser('free').safeCreateWorkspace({ name: 'ws', public: true }, transaction);
+
+                expect(createWorkspace).toHaveBeenCalledTimes(1);
+                expect(createWorkspace.mock.calls[0][0].dataRetentionLimit).toBeUndefined();
+            });
+
+            it('Should keep a limit the caller sets explicitly, 0 included', async () => {
+                await buildUser('free').safeCreateWorkspace({ name: 'ws', public: true, dataRetentionLimit: 0 }, transaction);
+
+                expect(createWorkspace).toHaveBeenCalledWith(expect.objectContaining({ dataRetentionLimit: 0 }), { transaction });
+            });
+        });
+
+        describe('safeUpdatePlan', () => {
+            it('Should clear the limit of the private workspaces when upgrading to premium', async () => {
+                const user = buildUser('free');
+                const update = jest.spyOn(user, 'update').mockResolvedValue(user);
+
+                await user.safeUpdatePlan('premium');
+
+                expect(update).toHaveBeenCalledWith({ plan: 'premium' }, { transaction });
+                expect(workspaceUpdate).toHaveBeenCalledWith(
+                    { dataRetentionLimit: 0 },
+                    { where: { userId: 5, public: false }, transaction }
+                );
+            });
+
+            it('Should restore the 7-day limit of the private workspaces when downgrading to free', async () => {
+                const user = buildUser('premium');
+                jest.spyOn(user, 'update').mockResolvedValue(user);
+
+                await user.safeUpdatePlan('free');
+
+                expect(workspaceUpdate).toHaveBeenCalledWith(
+                    { dataRetentionLimit: 7 },
+                    { where: { userId: 5, public: false }, transaction }
+                );
+            });
+
+            it('Should leave the workspaces alone when the plan does not change (free users keep their current limit)', async () => {
+                const user = buildUser('free');
+                const update = jest.spyOn(user, 'update').mockResolvedValue(user);
+
+                await user.safeUpdatePlan('free');
+
+                expect(workspaceUpdate).not.toHaveBeenCalled();
+                expect(update).not.toHaveBeenCalled();
+            });
+        });
+    });
+
     describe('createExplorerFromOptions', () => {
         let user, createExplorer, createWorkspace, transaction;
 
