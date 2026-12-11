@@ -30,6 +30,7 @@
                         <router-link to="/hardhat-block-explorer" class="footer-link">Hardhat</router-link>
                         <router-link to="/anvil-block-explorer" class="footer-link">Anvil</router-link>
                         <router-link to="/ganache-block-explorer" class="footer-link">Ganache</router-link>
+                        <router-link to="/local-block-explorer" class="footer-link">Local Explorers</router-link>
                         <router-link to="/kaleido" class="footer-link">Kaleido</router-link>
                         <router-link to="/chainstack" class="footer-link">Chainstack</router-link>
                         <router-link to="/github-actions" class="footer-link">GitHub Actions</router-link>

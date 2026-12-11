@@ -332,6 +332,13 @@
                             <span class="related-desc">Open-source, self-hostable alternative to Routescan's managed explorer</span>
                         </div>
                     </router-link>
+                    <router-link to="/local-block-explorer" class="related-link">
+                        <v-icon size="18" style="color: #5DAAE0;">mdi-laptop</v-icon>
+                        <div>
+                            <span class="related-title">Local Block Explorers Compared</span>
+                            <span class="related-desc">Blockscout, Otterscan, ethui explorer and Ethernal for Anvil and dev chains</span>
+                        </div>
+                    </router-link>
                     <router-link to="/features" class="related-link">
                         <v-icon size="18" style="color: #5DAAE0;">mdi-view-grid-outline</v-icon>
                         <div>

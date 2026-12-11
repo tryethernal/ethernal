@@ -174,7 +174,7 @@
                     </svg>
                 </a>
                 <a :href="`${appUrl}/auth?utm_source=landing&utm_medium=navbar&utm_campaign=signin`" class="navbar-signin">Sign In</a>
-                <a :href="`${appUrl}/auth?flow=public&utm_source=landing&utm_medium=navbar&utm_campaign=get_started`" class="navbar-cta" @click="trackCta">Get Started</a>
+                <a :href="`${appUrl}/auth?flow=${ctaFlow}&utm_source=landing&utm_medium=navbar&utm_campaign=get_started`" class="navbar-cta" @click="trackCta">Get Started</a>
             </div>
 
             <!-- Mobile hamburger -->
@@ -227,16 +227,23 @@
 
             <div class="pa-2 d-flex flex-column ga-2">
                 <v-btn block variant="outlined" color="white" :href="`${appUrl}/auth?utm_source=landing&utm_medium=mobile_nav&utm_campaign=signin`" rounded="lg" class="btn-signin">Sign In</v-btn>
-                <v-btn block class="btn-primary" :href="`${appUrl}/auth?flow=public&utm_source=landing&utm_medium=mobile_nav&utm_campaign=get_started`" rounded="lg">Get Started</v-btn>
+                <v-btn block class="btn-primary" :href="`${appUrl}/auth?flow=${ctaFlow}&utm_source=landing&utm_medium=mobile_nav&utm_campaign=get_started`" rounded="lg">Get Started</v-btn>
             </div>
         </v-list>
     </v-navigation-drawer>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { useRoute } from 'vue-router';
 
 const appUrl = __APP_URL__;
+const route = useRoute();
+
+// Pages aimed at local-dev users send the navbar CTA to the private (local chain) onboarding flow.
+// Every other page keeps the public explorer flow.
+const PRIVATE_FLOW_PATHS = ['/anvil-block-explorer', '/hardhat-block-explorer', '/ganache-block-explorer', '/local-block-explorer', '/developers'];
+const ctaFlow = computed(() => PRIVATE_FLOW_PATHS.includes(route.path.replace(/\/$/, '')) ? 'private' : 'public');
 const scrolled = ref(false);
 const drawer = ref(false);
 const hamburgerColor = 'white';
@@ -247,7 +254,7 @@ function onScroll() {
 }
 
 function trackCta() {
-    if (window.posthog) window.posthog.capture('landing:cta_click', { cta_type: 'get_started', cta_position: 'navbar' });
+    if (window.posthog) window.posthog.capture('landing:cta_click', { cta_type: 'get_started', cta_position: 'navbar', flow: ctaFlow.value });
 }
 
 onMounted(() => window.addEventListener('scroll', onScroll, { passive: true }));

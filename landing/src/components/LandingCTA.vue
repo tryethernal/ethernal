@@ -3,10 +3,10 @@
         <div class="cta-glow"></div>
         <v-container style="max-width: 800px; position: relative; z-index: 1;" class="text-center">
             <h2 class="font-heading mb-5" :style="{ fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em' }">
-                Ready to launch your explorer?
+                {{ title }}
             </h2>
             <p class="mb-10" :style="{ color: 'var(--text-secondary)', maxWidth: '520px', margin: '0 auto', lineHeight: 1.7, fontSize: '1.1rem' }">
-                Deploy a fully-featured block explorer for your EVM chain in under 5 minutes. No credit card required.
+                {{ subtitle }}
             </p>
             <div class="d-flex justify-center ga-4 flex-wrap">
                 <v-btn
@@ -16,7 +16,7 @@
                     rounded="xl"
                     @click="trackCta('get_started')"
                 >
-                    Get Started Free
+                    {{ primaryLabel }}
                     <v-icon end size="18">mdi-arrow-right</v-icon>
                 </v-btn>
                 <v-btn
@@ -38,14 +38,27 @@
 <script setup>
 import { computed } from 'vue';
 
+/**
+ * @prop {string} chain - Chain slug passed to the app onboarding (public flow).
+ * @prop {string} flow - Onboarding flow: 'public' (hosted public explorer) or 'private' (local dev workspace).
+ * @prop {string} title - Section heading. Defaults to the public-explorer copy.
+ * @prop {string} subtitle - Section sub-heading. Defaults to the public-explorer copy.
+ * @prop {string} primaryLabel - Label of the primary button.
+ * @prop {string} campaign - Optional utm_campaign. When set, utm_source=landing and utm_medium=footer_cta are added to the link.
+ */
 const props = defineProps({
     chain: { type: String, default: '' },
-    flow: { type: String, default: 'public' }
+    flow: { type: String, default: 'public' },
+    title: { type: String, default: 'Ready to launch your explorer?' },
+    subtitle: { type: String, default: 'Deploy a fully-featured block explorer for your EVM chain in under 5 minutes. No credit card required.' },
+    primaryLabel: { type: String, default: 'Get Started Free' },
+    campaign: { type: String, default: '' }
 });
 
 const ctaUrl = computed(() => {
     let url = `${__APP_URL__}/auth?flow=${props.flow}`;
     if (props.chain) url += `&chain=${props.chain}`;
+    if (props.campaign) url += `&utm_source=landing&utm_medium=footer_cta&utm_campaign=${encodeURIComponent(props.campaign)}`;
     return url;
 });
 
@@ -53,6 +66,7 @@ function trackCta(ctaType) {
     if (window.posthog) window.posthog.capture('landing:cta_click', {
         cta_type: ctaType,
         cta_position: 'footer_cta',
+        flow: props.flow,
         chain: props.chain || null
     });
 }

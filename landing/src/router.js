@@ -10,6 +10,7 @@ export const routes = [
     { path: '/hardhat-block-explorer', name: 'hardhat', component: () => import('./pages/HardhatPage.vue') },
     { path: '/anvil-block-explorer', name: 'anvil', component: () => import('./pages/AnvilPage.vue') },
     { path: '/ganache-block-explorer', name: 'ganache', component: () => import('./pages/GanachePage.vue') },
+    { path: '/local-block-explorer', name: 'local-block-explorer', component: () => import('./pages/LocalBlockExplorerPage.vue') },
     { path: '/kaleido', name: 'kaleido', component: () => import('./pages/KaleidoPage.vue') },
     { path: '/chainstack', name: 'chainstack', component: () => import('./pages/ChainstackPage.vue') },
     { path: '/github-actions', name: 'github-actions', component: () => import('./pages/GithubActionsPage.vue') },
