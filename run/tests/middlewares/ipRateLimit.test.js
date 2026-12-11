@@ -68,4 +68,42 @@ describe('ipRateLimit', () => {
         expect(res.status).not.toHaveBeenCalled();
         expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('ECONNREFUSED'), expect.objectContaining({ location: 'middlewares.ipRateLimit', name: 'test' }));
     });
+
+    it('Should let the request through when Redis hangs instead of failing (the shared client retries forever), after 1 second', async () => {
+        jest.useFakeTimers();
+        try {
+            mockLimitWithInfo.mockReturnValueOnce(new Promise(() => {}));
+
+            const pending = run(ipRateLimit(options), { ip: '8.8.4.4' });
+            await jest.advanceTimersByTimeAsync(999);
+            const early = await Promise.race([pending, Promise.resolve('still waiting')]);
+            expect(early).toEqual('still waiting');
+
+            await jest.advanceTimersByTimeAsync(1);
+            const { res, next } = await pending;
+
+            expect(next).toHaveBeenCalledWith();
+            expect(res.status).not.toHaveBeenCalled();
+            expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('Timed out'), expect.objectContaining({ location: 'middlewares.ipRateLimit', name: 'test' }));
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    describe.each([
+        ['Fly proxy', '172.16.20.98'],
+        ['Fly proxy outside 172.16.0.0/16', '172.19.3.7'],
+        ['Caddy over 6PN', 'fdaa:0:1234:a7b:1c3:abcd:1234:2']
+    ])('when the client address is our own proxy (%s)', (_label, ip) => {
+        it('Should skip the limit, let the request through and log a warning, so a misconfigured proxy never throttles real users', async () => {
+            mockLimitWithInfo.mockResolvedValue({ blocked: true, millisecondsUntilAllowed: 1000 });
+
+            const { res, next } = await run(ipRateLimit(options), { ip });
+
+            expect(mockLimitWithInfo).not.toHaveBeenCalled();
+            expect(next).toHaveBeenCalledWith();
+            expect(res.status).not.toHaveBeenCalled();
+            expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('proxy'), expect.objectContaining({ location: 'middlewares.ipRateLimit', name: 'test', ip }));
+        });
+    });
 });

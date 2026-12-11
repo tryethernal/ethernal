@@ -36,7 +36,7 @@ const demoCreateHourlyLimit = ipRateLimit({
     name: 'demo-create-hour',
     windowMs: 60 * 60 * 1000,
     max: 10,
-    message: 'Too many demo explorers created from your network. Please try again in a little while.'
+    message: 'Too many demo explorers created from your network. Please try again in a little while, or reach out to contact@tryethernal.com.'
 });
 const demoCreateDailyLimit = ipRateLimit({
     name: 'demo-create-day',

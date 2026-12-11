@@ -372,6 +372,7 @@ describe(`POST ${BASE_URL}/explorers`, () => {
 
         expect(response.headers['retry-after']).toEqual('90');
         expect(response.text).toMatch(/Too many demo explorers/);
+        expect(response.text).toMatch(/contact@tryethernal\.com/);
         expect(ProviderConnector).not.toHaveBeenCalled();
         expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
     });
