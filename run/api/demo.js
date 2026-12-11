@@ -6,6 +6,7 @@
  * @route POST /explorers/:id/v2_dexes - Create V2 DEX for demo explorer
  * @route GET /explorers - Get demo explorer by token
  * @route POST /migrateExplorer - Migrate demo explorer to user account with trial
+ * @route POST /migrateExplorerToFreePlan - Migrate demo explorer to user account on the free plan
  * @route POST /explorers - Create new demo explorer
  */
 
@@ -27,6 +28,8 @@ const { managedError, unmanagedError } = require('../lib/errors');
 const { isChainAllowed } = require('../lib/chains');
 const logger = require('../lib/logger');
 const { isDripEmailEnabled, isProspectingEnabled } = require('../lib/flags');
+
+const FREE_PLAN_SLUG = 'free';
 
 /*
     Per-IP limits on demo creation. Each demo starts a long-lived sync, so bulk creation is what costs us.
@@ -172,9 +175,58 @@ router.post('/migrateExplorer', authMiddleware, async (req, res, next) => {
 });
 
 /*
+    Moves a demo explorer to the signed-in user on the free plan (no Stripe), for users who can't start a trial.
+    Same authorization as /migrateExplorer: a valid demo token and a signed-in user.
+    Puts the explorer on the free plan, makes it public again, clears the demo/deletion flags and stops the drip emails.
+
+    @param {string} token - The demo explorer token
+    @returns {object} - { explorerId }
+*/
+router.post('/migrateExplorerToFreePlan', authMiddleware, async (req, res, next) => {
+    const data = req.body.data;
+    try {
+        if (!data.token)
+            return managedError(new Error('Missing parameter.'), req, res);
+
+        const decodedToken = decode(data.token);
+        if (!decodedToken || !decodedToken.explorerId)
+            return managedError(new Error('Invalid token.'), req, res);
+
+        const explorer = await db.getExplorerById(getDemoUserId(), decodedToken.explorerId);
+        if (!explorer)
+            return managedError(new Error('Could not find explorer.'), req, res);
+
+        if (!explorer.isDemo)
+            return managedError(new Error('This token has already been used. Please create another demo explorer and try again.'), req, res);
+
+        const user = await db.getUser(data.uid);
+        if (!user)
+            return managedError(new Error('Could not find user.'), req, res);
+
+        const plan = await db.getStripePlan(FREE_PLAN_SLUG);
+        if (!plan || plan.price !== 0)
+            return managedError(new Error('Could not find plan.'), req, res);
+
+        await db.migrateDemoExplorerToFreePlan(explorer.id, user.id, plan);
+
+        // Cancel any pending drip emails now that the explorer is kept
+        await db.skipDripEmailsForExplorer(explorer.id);
+
+        // The explorer changed owner: restart its sync process, like the paid migration does
+        await enqueue('updateExplorerSyncingProcess', `updateExplorerSyncingProcess-${explorer.id}`, {
+            explorerSlug: explorer.slug, reset: true
+        });
+
+        res.status(200).send({ explorerId: explorer.id });
+    } catch(error) {
+        unmanagedError(error, req, next);
+    }
+});
+
+/*
     Creates a free demo explorer from a RPC server
-    Demo explorers are deleted after 24 hours. They have a banner on the top of the page with
-    a link to convert to a free trial.
+    Demo explorers go offline after 7 days and are deleted 48 hours later (see removeExpiredExplorers).
+    They have a banner on the top of the page with a link to convert to a free trial.
     Some chainIds are blocked from being used for demo explorers. Those are the ones that have a
     high volume of transactions, already have an explorer, and are likely to be rate limited causing
     the explorer to not function properly.
@@ -248,7 +300,7 @@ router.post('/explorers', demoCreateHourlyLimit, demoCreateDailyLimit, async (re
         if (!explorer)
             return managedError(new Error('Could not create explorer. Please retry.'), req, res);
 
-        // Create drip email schedule (steps 1-6) and send step 1 immediately,
+        // Create drip email schedule (steps 1, 4, 5, 6) and send step 1 immediately,
         // or fall back to the legacy welcome email when drip is not configured
         if (isDripEmailEnabled()) {
             try {
@@ -258,7 +310,8 @@ router.post('/explorers', demoCreateHourlyLimit, demoCreateDailyLimit, async (re
                     scheduleId: step1 ? step1.id : null,
                     email: data.email,
                     explorerSlug: explorer.slug,
-                    step: 1
+                    step: 1,
+                    expiresAfterDays: stripePlan.capabilities?.expiresAfter ?? null
                 }, 1);
             } catch (error) {
                 // Non-blocking: drip schedule failure should not break demo creation

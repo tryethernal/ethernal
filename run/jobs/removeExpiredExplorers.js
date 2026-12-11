@@ -2,6 +2,8 @@
  * @fileoverview Expired explorer cleanup job.
  * Deletes explorers that have exceeded their plan's expiration period.
  * Implements a 48h grace period: first pass sets deleteAfter, second pass (48h later) deletes.
+ * The candidates are loaded once, so each one is re-read just before it is hidden or deleted: a demo the
+ * user kept in the meantime (moved to their account, plan without expiry) is left alone.
  * @module jobs/removeExpiredExplorers
  */
 
@@ -10,8 +12,49 @@ const { Explorer, StripeSubscription, StripePlan, Workspace, User } = require('.
 const { enqueue } = require('../lib/queue');
 const Analytics = require('../lib/analytics');
 const db = require('../lib/firebase');
+const logger = require('../lib/logger');
 
 const GRACE_PERIOD_HOURS = 48;
+
+/**
+ * Whether the explorer has outlived its plan's lifetime.
+ * @param {Object} explorer - Explorer with a createdAt date
+ * @param {number} expiresAfterDays - Lifetime from the plan's expiresAfter capability
+ * @returns {boolean} True if the lifetime is over
+ */
+function hasExpired(explorer, expiresAfterDays) {
+    const expirationDate = new Date(explorer.createdAt);
+    expirationDate.setDate(expirationDate.getDate() + expiresAfterDays);
+    return expirationDate - new Date() <= 0;
+}
+
+/**
+ * Re-reads an explorer from the database right before it is hidden or deleted and checks that it
+ * still qualifies. It doesn't if, since the job loaded it, it was moved to another owner, is no
+ * longer a demo, or its plan no longer expires (e.g. "keep my demo on Starter" or a paid migration).
+ * @param {Object} loaded - Explorer as loaded at the start of the job
+ * @returns {Promise<{ explorer: Object, expiresAfterDays: number }|null>} The fresh explorer and its
+ *   plan lifetime, or null if it must be left alone
+ */
+async function reloadIfStillExpiring(loaded) {
+    const explorer = await Explorer.findByPk(loaded.id, {
+        include: [
+            { model: StripeSubscription, as: 'stripeSubscription', include: { model: StripePlan, as: 'stripePlan' } },
+            { model: Workspace, as: 'workspace', include: [{ model: User, as: 'user', attributes: ['id', 'email'] }] }
+        ]
+    });
+
+    const expiresAfterDays = explorer?.stripeSubscription?.stripePlan?.capabilities?.expiresAfter;
+    const stillExpires = expiresAfterDays !== undefined && expiresAfterDays !== null;
+    const sameOwner = explorer && explorer.workspace && explorer.workspace.userId === loaded.workspace.userId;
+
+    if (!explorer || !stillExpires || !sameOwner || (loaded.isDemo && !explorer.isDemo)) {
+        logger.info('Expired explorer skipped: it changed since the job loaded it', { explorerId: loaded.id });
+        return null;
+    }
+
+    return { explorer, expiresAfterDays };
+}
 
 module.exports = async () => {
     const explorers = (await Explorer.findAll({
@@ -43,14 +86,18 @@ module.exports = async () => {
     const deleted = [];
     try {
         for (let i = 0; i < explorers.length; i++) {
-            const explorer = explorers[i];
-            const expiresAfterDays = explorer.stripeSubscription.stripePlan.capabilities.expiresAfter;
-            const expirationDate = new Date(explorer.createdAt);
-            expirationDate.setDate(expirationDate.getDate() + expiresAfterDays);
+            let explorer = explorers[i];
+            let expiresAfterDays = explorer.stripeSubscription.stripePlan.capabilities.expiresAfter;
 
-            const daysDiff = (expirationDate - new Date()) / (1000 * 60 * 60 * 24);
+            if (hasExpired(explorer, expiresAfterDays)) {
+                // Decide from the current state, not from what was loaded at the start of the job
+                const current = await reloadIfStillExpiring(explorer);
+                if (!current)
+                    continue;
+                ({ explorer, expiresAfterDays } = current);
+                if (!hasExpired(explorer, expiresAfterDays))
+                    continue;
 
-            if (daysDiff <= 0) {
                 // Check if already in grace period
                 if (explorer.workspace.deleteAfter) {
                     // Grace period set — check if it has elapsed

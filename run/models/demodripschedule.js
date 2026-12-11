@@ -1,13 +1,13 @@
 /**
  * @fileoverview DemoDripSchedule model - tracks scheduled drip emails for demo explorers.
- * Each row is one email (step 1-6) with a pre-calculated sendAt timestamp.
+ * Each row is one email (step 1, 4, 5 or 6) with a pre-calculated sendAt timestamp.
  *
  * @module models/DemoDripSchedule
  *
  * @property {number} id - Primary key
  * @property {number} explorerId - FK to explorers table
  * @property {string} email - Recipient email address
- * @property {number} step - Email step number (1-6)
+ * @property {number} step - Email step number (1, 4, 5 or 6; rows for the removed steps 2 and 3 may still exist from before 2026-12)
  * @property {Date} sendAt - When to send this email
  * @property {Date|null} sentAt - When it was actually sent (null = pending)
  * @property {boolean} skipped - Whether this email was skipped (user migrated or unsubscribed)

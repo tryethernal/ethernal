@@ -1,0 +1,110 @@
+/**
+ * @fileoverview Tests for Explorer#migrateDemoToFreePlan.
+ *
+ * A demo explorer picked up from the demo account onto the free plan must, in one database transaction:
+ * move to the new user, switch its subscription from the demo plan to the free plan, and clear every
+ * flag the expiry job relies on (isDemo, pendingDeletion, deleteAfter), making the explorer public again.
+ *
+ * The model is built against an unconnected Sequelize instance with stubbed sibling models: nothing
+ * here runs a query. The real-Postgres check lives in the end-to-end run described in the PR.
+ */
+
+jest.mock('../../lib/logger');
+jest.mock('../../lib/analytics');
+jest.mock('../../lib/queue', () => ({
+    enqueue: jest.fn().mockResolvedValue(),
+    bulkEnqueue: jest.fn().mockResolvedValue()
+}));
+
+const DEMO_USER_ID = 1;
+const { Sequelize, DataTypes } = require('sequelize');
+
+const sequelize = new Sequelize('postgres://user:password@localhost:5432/database', { logging: false });
+const Explorer = require('../../models/explorer')(sequelize, DataTypes);
+
+const transaction = { id: 'tx' };
+const newUser = { update: jest.fn() };
+sequelize.models.User = { findByPk: jest.fn() };
+sequelize.transaction = jest.fn(async callback => callback(transaction));
+
+const freePlan = { id: 7, price: 0, capabilities: {} };
+
+/**
+ * Builds an explorer whose persistence calls are recorded instead of run.
+ * @param {Object} [overrides] - Attribute and association overrides
+ * @returns {Object} Explorer with stubbed workspace, subscription and update
+ */
+const buildExplorer = (overrides = {}) => {
+    const workspace = { userId: DEMO_USER_ID, update: jest.fn(), ...overrides.workspace };
+    const subscription = { update: jest.fn(), ...overrides.subscription };
+    const explorer = Explorer.build({ id: 3, slug: 'my-chain', userId: DEMO_USER_ID, isDemo: true });
+    explorer.getWorkspace = jest.fn().mockResolvedValue(workspace);
+    explorer.getStripeSubscription = jest.fn().mockResolvedValue(subscription);
+    explorer.update = jest.fn().mockResolvedValue(explorer);
+    return { explorer, workspace, subscription };
+};
+
+beforeEach(() => {
+    process.env.DEMO_USER_ID = String(DEMO_USER_ID);
+    jest.clearAllMocks();
+    sequelize.models.User.findByPk.mockResolvedValue(newUser);
+});
+
+describe('Explorer#migrateDemoToFreePlan', () => {
+    it('Should move the explorer to the user, switch it to the free plan and clear the demo flags', async () => {
+        const { explorer, workspace, subscription } = buildExplorer();
+
+        await explorer.migrateDemoToFreePlan(42, freePlan);
+
+        expect(newUser.update).toHaveBeenCalledWith({ currentWorkspaceId: workspace.id }, { transaction });
+        expect(workspace.update).toHaveBeenCalledWith({
+            userId: 42,
+            dataRetentionLimit: 0,
+            public: true,
+            pendingDeletion: false,
+            deleteAfter: null
+        }, { transaction });
+        expect(explorer.update).toHaveBeenCalledWith({ userId: 42, themes: { light: {} }, isDemo: false }, { transaction });
+        expect(subscription.update).toHaveBeenCalledWith({
+            stripePlanId: 7,
+            stripeId: null,
+            status: 'active',
+            cycleEndsAt: new Date(0)
+        }, { transaction });
+    });
+
+    it('Should refuse an explorer that is not on the demo account', async () => {
+        const { explorer, workspace, subscription } = buildExplorer({ workspace: { userId: 99 } });
+
+        await expect(explorer.migrateDemoToFreePlan(42, freePlan)).rejects.toThrow('Not allowed');
+
+        expect(workspace.update).not.toHaveBeenCalled();
+        expect(explorer.update).not.toHaveBeenCalled();
+        expect(subscription.update).not.toHaveBeenCalled();
+    });
+
+    it('Should refuse a plan that is not free', async () => {
+        const { explorer, workspace } = buildExplorer();
+
+        await expect(explorer.migrateDemoToFreePlan(42, { id: 8, price: 150, capabilities: {} })).rejects.toThrow('Invalid plan');
+
+        expect(workspace.update).not.toHaveBeenCalled();
+    });
+
+    it('Should throw if the explorer has no subscription instead of leaving it half migrated', async () => {
+        const { explorer, workspace } = buildExplorer();
+        explorer.getStripeSubscription.mockResolvedValue(null);
+
+        await expect(explorer.migrateDemoToFreePlan(42, freePlan)).rejects.toThrow('Cannot find subscription.');
+
+        expect(workspace.update).not.toHaveBeenCalled();
+        expect(explorer.update).not.toHaveBeenCalled();
+    });
+
+    it('Should throw if a parameter is missing', async () => {
+        const { explorer } = buildExplorer();
+
+        await expect(explorer.migrateDemoToFreePlan(null, freePlan)).rejects.toThrow('Missing parameter');
+        await expect(explorer.migrateDemoToFreePlan(42)).rejects.toThrow('Missing parameter');
+    });
+});

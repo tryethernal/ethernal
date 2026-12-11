@@ -40,6 +40,7 @@ const props = defineProps({
         default: 'explorer-150'
     },
     explorerId: Number,
+    demoToken: String,
     currentPlanSlug: String,
     isTrialing: Boolean,
     pendingCancelation: Boolean,
@@ -104,7 +105,11 @@ function createPlan(slug) {
             .finally(() => selectedPlanSlug.value = null);
     }
     else if (plan.price == 0) {
-        $server.createExplorerSubscription(props.explorerId, slug)
+        // A demo explorer still belongs to the demo account: it can only be claimed with its demo token
+        const subscribe = props.demoToken ?
+            $server.migrateDemoExplorerToFreePlan(props.demoToken) :
+            $server.createExplorerSubscription(props.explorerId, slug);
+        subscribe
             .then(() => window.location.assign(`//${envStore.mainDomain}/explorers/${props.explorerId}`))
             .catch(error => {
                 console.log(error);
