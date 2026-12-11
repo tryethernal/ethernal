@@ -12,6 +12,8 @@ module.exports = {
     getAppUrl: () => process.env.APP_URL || (process.env.APP_DOMAIN ? `https://app.${process.env.APP_DOMAIN}` : undefined),
     getScannerKey: (scanner) => process.env[`${scanner}_API_TOKEN`],
     getNodeEnv: () => process.env.NODE_ENV,
+    /** @returns {string|undefined} Extra proxies (comma-separated IPs/CIDRs) whose X-Forwarded-For is trusted */
+    getTrustedProxies: () => process.env.TRUSTED_PROXIES,
     getGhostApiKey: () => process.env.GHOST_API_KEY,
     getGhostEndpoint: () => process.env.GHOST_ENDPOINT,
     getPm2Host: () => process.env.PM2_HOST,

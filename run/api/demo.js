@@ -21,11 +21,29 @@ const { decode } = require('../lib/crypto');
 const { enqueue } = require('../lib/queue');
 const { withTimeout, sanitize } = require('../lib/utils');
 const authMiddleware = require('../middlewares/auth');
+const ipRateLimit = require('../middlewares/ipRateLimit');
 const db = require('../lib/firebase');
 const { managedError, unmanagedError } = require('../lib/errors');
 const { isChainAllowed } = require('../lib/chains');
 const logger = require('../lib/logger');
 const { isDripEmailEnabled, isProspectingEnabled } = require('../lib/flags');
+
+/*
+    Per-IP limits on demo creation. Each demo starts a long-lived sync, so bulk creation is what costs us.
+    Generous on purpose: a developer trying a few RPCs, or a few colleagues behind one office IP, stay well under.
+*/
+const demoCreateHourlyLimit = ipRateLimit({
+    name: 'demo-create-hour',
+    windowMs: 60 * 60 * 1000,
+    max: 10,
+    message: 'Too many demo explorers created from your network. Please try again in a little while, or reach out to contact@tryethernal.com.'
+});
+const demoCreateDailyLimit = ipRateLimit({
+    name: 'demo-create-day',
+    windowMs: 24 * 60 * 60 * 1000,
+    max: 30,
+    message: 'Too many demo explorers created from your network today. Please try again tomorrow, or reach out to contact@tryethernal.com.'
+});
 
 /*
     Creates a uniswap v2 dex for a demo explorer
@@ -167,7 +185,7 @@ router.post('/migrateExplorer', authMiddleware, async (req, res, next) => {
     @param {string} token (optional) - The native token to use for the explorer
     @returns {object} - The explorer object
 */
-router.post('/explorers', async (req, res, next) => {
+router.post('/explorers', demoCreateHourlyLimit, demoCreateDailyLimit, async (req, res, next) => {
     const data = req.body;
     try {
         if (!data.rpcServer || !data.email)
@@ -178,9 +196,9 @@ router.post('/explorers', async (req, res, next) => {
             name = generateSlug();
         }
 
-        const provider = new ProviderConnector(data.rpcServer);
         let networkId;
         try {
+            const provider = new ProviderConnector(data.rpcServer);
             networkId = await withTimeout(provider.fetchNetworkId());
         } catch(error) {
             networkId = null;

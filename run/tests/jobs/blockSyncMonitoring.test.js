@@ -125,4 +125,37 @@ describe('blockSyncMonitoring', () => {
         await blockSyncMonitoring();
         expect(createIncident).not.toHaveBeenCalled();
     });
-}); 
+
+    it('Should keep checking the next explorers when one has an RPC the SSRF guard refuses', async () => {
+        jest.spyOn(Explorer, 'findAll').mockResolvedValueOnce([
+            {
+                id: 1,
+                name: 'Legacy localhost explorer',
+                hasReachedTransactionQuota: jest.fn().mockResolvedValue(false),
+                workspace: {
+                    getBlocks: jest.fn().mockResolvedValue([{ number: 1 }]),
+                    getProvider: () => { throw new Error('RPC_URL_BLOCKED: http://localhost:8545 is not a public address'); }
+                }
+            },
+            {
+                id: 2,
+                name: 'Healthy explorer',
+                hasReachedTransactionQuota: jest.fn().mockResolvedValue(false),
+                workspace: {
+                    getBlocks: jest.fn().mockResolvedValue([{ number: 1 }]),
+                    getProvider: () => ({ fetchLatestBlock: jest.fn().mockResolvedValue({ number: 100 }) })
+                }
+            }
+        ]);
+
+        await expect(blockSyncMonitoring()).resolves.toBeUndefined();
+
+        expect(logger.info).toHaveBeenCalledWith(`Couldn't reach network for blockSyncMonitoring`, { id: 1, name: 'Legacy localhost explorer' });
+        expect(createIncident).toHaveBeenCalledWith(
+            'Block sync is behind',
+            'Explorer: Healthy explorer (#2) - Diff: 99 - Remote: 100 - Local: 1',
+            'P1',
+            { alias: 'block-sync-behind-2' }
+        );
+    });
+});

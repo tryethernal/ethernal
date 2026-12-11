@@ -26,9 +26,11 @@ require('../mocks/lib/rpc');
 require('../mocks/lib/env');
 require('../mocks/lib/queue');
 require('../mocks/lib/yasold');
+require('../mocks/lib/logger');
 
 const axios = require('axios');
 const db = require('../../lib/firebase');
+const logger = require('../../lib/logger');
 const { ContractConnector, ERC721Connector } = require('../../lib/rpc');
 
 const processContract = require('../../jobs/processContract');
@@ -314,6 +316,61 @@ describe('processContract', () => {
                 expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x123', { patterns: [], asm: 'asm', bytecode: '0x1234', hashedBytecode: '0x56570de287d73cd1cb6092bb8fdee6173974955fdef345ae579ee9f475ea7432', extra: 'fields', name: 'Contract', abi: [{ my: 'function' }]});
                 done();
             });
+    });
+
+    describe('BuildBear scanner (hibernating since 2026-08-31)', () => {
+        const buildbearWorkspace = {
+            id: 1,
+            name: 'My Workspace',
+            public: false,
+            chain: 'buildbear',
+            user: { id: 1, firebaseUserId: '123' }
+        };
+
+        beforeEach(() => {
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                address: '0x123',
+                bytecode: '0x1234',
+                workspace: buildbearWorkspace
+            });
+            jest.spyOn(db, 'getContractByHashedBytecode').mockResolvedValueOnce(null);
+        });
+
+        it('Should skip the scanner and still store the contract when BuildBear is unreachable', async () => {
+            const error = Object.assign(new Error('getaddrinfo ENOTFOUND api.buildbear.io'), { code: 'ENOTFOUND' });
+            jest.spyOn(axios, 'get').mockRejectedValueOnce(error);
+
+            await processContract({ data: { contractId: 2 } });
+
+            expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x123', expect.objectContaining({
+                bytecode: '0x1234'
+            }));
+            expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('BuildBear'), expect.objectContaining({
+                location: 'jobs.contractProcessing.buildbearScanner'
+            }));
+        });
+
+        it('Should give BuildBear a short timeout instead of the 30s used for other scanners', async () => {
+            jest.spyOn(axios, 'get').mockResolvedValueOnce({ data: { message: 'NOTOK', result: [] } });
+            const { withTimeout } = require('../../lib/utils');
+
+            await processContract({ data: { contractId: 2 } });
+
+            expect(axios.get).toHaveBeenCalledWith(expect.stringContaining('api.buildbear.io'), expect.objectContaining({ timeout: 10000 }));
+            expect(withTimeout).toHaveBeenCalledWith(expect.anything(), 10000);
+        });
+
+        it('Should still fail the job when a non-BuildBear scanner is unreachable', async () => {
+            Contract.findByPk.mockReset();
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                address: '0x123',
+                bytecode: '0x1234',
+                workspace: { ...buildbearWorkspace, chain: 'ethereum' }
+            });
+            jest.spyOn(axios, 'get').mockRejectedValueOnce(new Error('getaddrinfo ENOTFOUND api.etherscan.io'));
+
+            await expect(processContract({ data: { contractId: 2 } })).rejects.toThrow('ENOTFOUND');
+        });
     });
 
     it('Should fetch & store contract info as proxy if the workspace is public', (done) => {

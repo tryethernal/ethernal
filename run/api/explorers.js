@@ -102,8 +102,8 @@ router.post('/customL1Parent', authMiddleware, async (req, res, next) => {
 
         // Validate RPC and fetch network ID
         let networkId;
-        const provider = new ProviderConnector(data.backendRpcServer);
         try {
+            const provider = new ProviderConnector(data.backendRpcServer);
             networkId = await withTimeout(provider.fetchNetworkId());
             if (!networkId)
                 throw 'Error';
@@ -205,8 +205,8 @@ router.put('/:id/orbitConfig', authMiddleware, async (req, res, next) => {
 
         if (params.config.parentChainRpcServer) {
             let networkId;
-            const provider = new ProviderConnector(params.config.parentChainRpcServer);
             try {
+                const provider = new ProviderConnector(params.config.parentChainRpcServer);
                 networkId = await withTimeout(provider.fetchNetworkId());
                 if (!networkId)
                     throw 'Error';
@@ -280,8 +280,8 @@ router.post('/:id/orbitConfig', authMiddleware, async (req, res, next) => {
 
         // Validate the frontend RPC is reachable
         let networkId;
-        const provider = new ProviderConnector(configInput.parentChainRpcServer);
         try {
+            const provider = new ProviderConnector(configInput.parentChainRpcServer);
             networkId = await withTimeout(provider.fetchNetworkId());
             if (!networkId)
                 throw 'Error';
@@ -296,8 +296,8 @@ router.post('/:id/orbitConfig', authMiddleware, async (req, res, next) => {
         if (hasNewCustomL1) {
             // Validate backend RPC and fetch network ID
             let backendNetworkId;
-            const backendProvider = new ProviderConnector(configInput.customL1.rpcServer);
             try {
+                const backendProvider = new ProviderConnector(configInput.customL1.rpcServer);
                 backendNetworkId = await withTimeout(backendProvider.fetchNetworkId());
                 if (!backendNetworkId)
                     throw 'Error';
@@ -471,8 +471,8 @@ router.post('/:id/opConfig', authMiddleware, async (req, res, next) => {
         if (hasNewCustomL1) {
             // Validate RPC and fetch network ID
             let networkId;
-            const provider = new ProviderConnector(configInput.customL1.rpcServer);
             try {
+                const provider = new ProviderConnector(configInput.customL1.rpcServer);
                 networkId = await withTimeout(provider.fetchNetworkId());
                 if (!networkId)
                     throw 'Error';
@@ -786,8 +786,8 @@ router.put('/:id/startSync', [authMiddleware], async (req, res, next) => {
         if (await explorer.hasReachedTransactionQuota())
             return managedError(new Error('Transaction quota reached. Upgrade your plan to resume sync.'), req, res);
 
-        const provider = new ProviderConnector(explorer.workspace.rpcServer);
         try {
+            const provider = new ProviderConnector(explorer.workspace.rpcServer);
             await withTimeout(provider.fetchNetworkId());
         } catch(error) {
             return managedError(new Error(`This explorer's RPC is not reachable. Please update it in order to start syncing.`), req, res);
@@ -1166,8 +1166,8 @@ router.post('/:id/settings', authMiddleware, async (req, res, next) => {
 
         if (data.rpcServer && data.rpcServer != explorer.rpcServer) {
             let networkId;
-            const provider = new ProviderConnector(data.rpcServer);
             try {
+                const provider = new ProviderConnector(data.rpcServer);
                 networkId = await withTimeout(provider.fetchNetworkId());
                 if (!networkId)
                     throw 'Error';
@@ -1200,8 +1200,8 @@ router.post('/', authMiddleware, async (req, res, next) => {
         const user = await db.getUser(data.uid, ['stripeCustomerId', 'canUseDemoPlan']);
 
         let networkId;
-        const provider = new ProviderConnector(backendRpcServer);
         try {
+            const provider = new ProviderConnector(backendRpcServer);
             networkId = await withTimeout(provider.fetchNetworkId());
             if (!networkId)
                 throw 'Error';

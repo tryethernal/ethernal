@@ -1,5 +1,6 @@
 jest.mock('../../../lib/env', () => ({
     getNodeEnv: jest.fn(() => 'test'),
+    getTrustedProxies: jest.fn(),
     getAppDomain: jest.fn(() => 'ethernal.com'),
     getAppUrl: jest.fn(() => 'ethernal.com'),
     getDefaultPlanSlug: jest.fn(() => 'selfhosted'),

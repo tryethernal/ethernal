@@ -25,6 +25,7 @@ const moment = require('moment');
 const { sanitize, slugify, processRawRpcObject, preserveUnstorableInts } = require('../lib/utils');
 const { getTransactionMethodDetails } = require('../lib/abi');
 const { ProviderConnector } = require('../lib/rpc');
+const { guardRpcUrl } = require('../lib/ssrfGuard');
 const logger = require('../lib/logger');
 const { getMaxBlockForSyncReset } = require('../lib/env');
 const { bulkEnqueue } = require('../lib/queue');
@@ -193,14 +194,18 @@ module.exports = (sequelize, DataTypes) => {
      * @returns {PublicClient} Viem public client instance
      */
     getViemPublicClient() {
+        // User-supplied URL: refuse private/internal targets before anything connects (also arms the DNS check)
+        guardRpcUrl(this.rpcServer);
+
+        // A redirect would resolve a hostname the DNS guard has never seen
         const fetchOptions = () => {
             const rpcServer = new URL(this.rpcServer);
             if (rpcServer.username.length || rpcServer.password.length) {
                 const base64Credentials = btoa(`${rpcServer.username}:${rpcServer.password}`);
-                return { headers: { 'Authorization': `Basic ${base64Credentials}` }};
+                return { redirect: 'error', headers: { 'Authorization': `Basic ${base64Credentials}` }};
             }
             else
-                return {};
+                return { redirect: 'error' };
         };
 
         const provider = this.rpcServer.startsWith('http') ?
