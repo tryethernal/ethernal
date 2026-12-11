@@ -3815,6 +3815,15 @@ describe('updateUserPlan', () => {
                 done();
             });
     });
+
+    it('Should change the plan through the user model, which keeps the data retention of its workspaces in step', async () => {
+        const safeUpdatePlan = jest.fn().mockResolvedValue();
+        jest.spyOn(User, 'findByAuthId').mockResolvedValueOnce({ safeUpdatePlan, toJSON: () => ({ id: 1 }) });
+
+        await db.updateUserPlan('123', 'free');
+
+        expect(safeUpdatePlan).toHaveBeenCalledWith('free');
+    });
 });
 
 describe('getContractTransactions', () => {

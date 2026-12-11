@@ -17,9 +17,11 @@ module.exports = async () => {
             },
             '$explorer$': null
         },
-        include: 'explorer',
+        include: ['explorer', { association: 'user', attributes: ['id', 'plan'], required: true }],
         attributes: ['id', 'dataRetentionLimit']
     });
+    // Premium is unlimited: never delete for a premium owner, even if the workspace still carries a stale limit.
+    const limitedWorkspaces = workspaces.filter(w => !w.user.isPremium);
 
     const stripeSubscriptions = await StripeSubscription.findAll({
         where: {
@@ -38,7 +40,7 @@ module.exports = async () => {
     const allWorkspaces = stripeSubscriptions
         .filter(ss => ss.stripePlan.capabilities.dataRetention > 0 && ss.explorer && ss.explorer.workspace)
         .map(ss => ({ id: ss.explorer.workspace.id, dataRetentionLimit: ss.stripePlan.capabilities.dataRetention }))
-        .concat(workspaces)
+        .concat(limitedWorkspaces)
         .filter(w => !!w);
 
     for (let i = 0; i < allWorkspaces.length; i++) {

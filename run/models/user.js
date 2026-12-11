@@ -20,6 +20,7 @@ const {
 const { randomUUID } = require('crypto');
 const uuidAPIKey = require('uuid-apikey');
 const { isSelfHosted } = require('../lib/flags');
+const { getFreeTierDefaultRetentionDays } = require('../lib/env');
 const { sanitize, slugify, validateBNString } = require('../lib/utils');
 const { enqueue } = require('../lib/queue');
 const { trigger } = require('../lib/pusher');
@@ -456,6 +457,38 @@ module.exports = (sequelize, DataTypes) => {
         return this.update({ canTrial: false });
     }
 
+    /**
+     * Data retention, in days, that the plan gives to a private workspace. 0 means unlimited.
+     * Free plan: the free-tier default (7 days). Premium: unlimited.
+     * @param {string} [plan=this.plan] - Plan to compute the limit for
+     * @returns {number} Retention in days
+     */
+    getPlanDataRetentionLimit(plan = this.plan) {
+        return plan == 'premium' ? 0 : getFreeTierDefaultRetentionDays();
+    }
+
+    /**
+     * Changes the user's plan and keeps the retention limit of their private workspaces in step:
+     * upgrading to premium clears it (unlimited), downgrading to free restores the free-tier limit.
+     * Does nothing when the plan is unchanged, so a free user's workspaces are never rewritten by an unrelated
+     * billing event.
+     * @param {string} plan - 'free' or 'premium'
+     * @returns {Promise<User>} The user
+     */
+    safeUpdatePlan(plan) {
+        if (this.plan == plan)
+            return Promise.resolve(this);
+
+        return sequelize.transaction(async transaction => {
+            await this.update({ plan }, { transaction });
+            await sequelize.models.Workspace.update(
+                { dataRetentionLimit: this.getPlanDataRetentionLimit(plan) },
+                { where: { userId: this.id, public: false }, transaction }
+            );
+            return this;
+        });
+    }
+
     async safeCreateWorkspaceWithExplorer(data) {
         const existingWorkspace = await sequelize.models.Workspace.findOne({
             where: {
@@ -514,7 +547,7 @@ module.exports = (sequelize, DataTypes) => {
                 gasLimit: data.settings && data.settings.gasLimit,
                 gasPrice: data.settings && data.settings.gasPrice,
                 tracing: data.tracing,
-                dataRetentionLimit: data.dataRetentionLimit,
+                dataRetentionLimit: data.dataRetentionLimit === undefined ? this.getPlanDataRetentionLimit() : data.dataRetentionLimit,
                 qnEndpointId: data.qnEndpointId
             }), { transaction });
 

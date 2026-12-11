@@ -9,7 +9,7 @@ beforeEach(() => jest.clearAllMocks());
 
 describe('enforceDataRetentionForWorkspace', () => {
     it('Should enqueue resetWorkspace tasks with the data retention limit', (done) => {
-        jest.spyOn(Workspace, 'findAll').mockResolvedValueOnce([{ dataRetentionLimit: 7, id: 1, explorer: null }]);
+        jest.spyOn(Workspace, 'findAll').mockResolvedValueOnce([{ dataRetentionLimit: 7, id: 1, explorer: null, user: { isPremium: false } }]);
         jest.spyOn(StripeSubscription, 'findAll').mockResolvedValueOnce([
             {
                 stripePlan: {
@@ -43,6 +43,35 @@ describe('enforceDataRetentionForWorkspace', () => {
                 });
                 done();
             });
+    });
+
+    it('Should never enqueue a reset for a premium user, even if the workspace still carries a limit', async () => {
+        jest.spyOn(Workspace, 'findAll').mockResolvedValueOnce([
+            { dataRetentionLimit: 7, id: 20, explorer: null, user: { isPremium: true } },
+            { dataRetentionLimit: 7, id: 21, explorer: null, user: { isPremium: false } }
+        ]);
+        jest.spyOn(StripeSubscription, 'findAll').mockResolvedValueOnce([]);
+        jest.useFakeTimers()
+            .setSystemTime(new Date('2023-12-15'));
+
+        await enforceDataRetentionForWorkspace();
+
+        expect(enqueue).toHaveBeenCalledTimes(1);
+        expect(enqueue).toHaveBeenCalledWith('workspaceReset', 'workspaceReset-21', {
+            workspaceId: 21,
+            from: new Date(0),
+            to: new Date('2023-12-08')
+        });
+    });
+
+    it('Should load the owner of each private workspace, to know its plan', async () => {
+        jest.spyOn(Workspace, 'findAll').mockResolvedValueOnce([]);
+        jest.spyOn(StripeSubscription, 'findAll').mockResolvedValueOnce([]);
+
+        await enforceDataRetentionForWorkspace();
+
+        const { include } = Workspace.findAll.mock.calls[0][0];
+        expect(include).toContainEqual(expect.objectContaining({ association: 'user', attributes: ['id', 'plan'] }));
     });
 
     it('Should not call the resetWorkspace function', (done) => {

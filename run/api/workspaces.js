@@ -117,7 +117,7 @@ router.post('/', authMiddleware, async (req, res, next) => {
         if (!data.uid || !data.workspaceData || !data.name)
             return managedError(new Error('Missing parameters.'), req, res);
 
-        const user = await db.getUser(data.uid, ['defaultDataRetentionLimit']);
+        const user = await db.getUser(data.uid);
         if (!user)
             return managedError(new Error('Could not find user.'), req, res);
 
@@ -144,7 +144,6 @@ router.post('/', authMiddleware, async (req, res, next) => {
             settings: data.workspaceData.settings,
             public: data.workspaceData.public,
             tracing: data.workspaceData.tracing,
-            dataRetentionLimit: user.defaultDataRetentionLimit,
             erc721LoadingEnabled: false
         }));
 
