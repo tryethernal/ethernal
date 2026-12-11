@@ -69,7 +69,7 @@
         <table role="presentation" class="e-card" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:600px; background-color:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px;">
           <tr>
             <td class="e-pad" style="padding:28px 40px 0 40px;">
-              <a href="https://{{appDomain}}?utm_source=drip&amp;utm_medium=email&amp;utm_campaign={{utmCampaign}}&amp;utm_content=header" class="e-wordmark" style="font-family:'Exo', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:20px; line-height:24px; font-weight:600; letter-spacing:-0.3px; color:#3D95CE; text-decoration:none;">Ethernal</a>
+              <a href="https://{{appDomain}}?utm_source={{utmSource}}&amp;utm_medium=email&amp;utm_campaign={{utmCampaign}}&amp;utm_content=header" class="e-wordmark" style="font-family:'Exo', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:20px; line-height:24px; font-weight:600; letter-spacing:-0.3px; color:#3D95CE; text-decoration:none;">Ethernal</a>
             </td>
           </tr>
           <tr>
@@ -84,8 +84,7 @@
           </tr>
           <tr>
             <td class="e-pad e-muted" style="padding:20px 40px 28px 40px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:13px; line-height:20px; color:#64748B;">
-              You get this because you created a demo explorer on <a href="https://{{appDomain}}?utm_source=drip&amp;utm_medium=email&amp;utm_campaign={{utmCampaign}}&amp;utm_content=footer" class="e-link" style="color:#29648E; text-decoration:underline;">Ethernal</a>.<br>
-              <a href="{{unsubscribeUrl}}" class="e-link" style="color:#29648E; text-decoration:underline;">Unsubscribe</a>
+              {{footerReason}} <a href="https://{{appDomain}}?utm_source={{utmSource}}&amp;utm_medium=email&amp;utm_campaign={{utmCampaign}}&amp;utm_content=footer" class="e-link" style="color:#29648E; text-decoration:underline;">Ethernal</a>.{{unsubscribeLink}}
             </td>
           </tr>
         </table>

@@ -55,6 +55,9 @@ const TRIAL = {
     alreadyTrialed: 'Already used a trial? You pick a plan right away.'
 };
 
+/** Footer sentence of the demo drip emails. */
+const DEMO_FOOTER_REASON = 'You get this because you created a demo explorer on';
+
 const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace";
 
@@ -111,7 +114,7 @@ let baseTemplate;
 
 /**
  * Loads and caches the base HTML template.
- * @returns {string} Template with {{subject}}, {{preheader}}, {{content}}, {{unsubscribeUrl}}, {{appDomain}} and {{utmCampaign}} placeholders
+ * @returns {string} Template with {{subject}}, {{preheader}}, {{content}}, {{unsubscribeLink}}, {{appDomain}}, {{utmCampaign}}, {{utmSource}} and {{footerReason}} placeholders
  */
 function getBaseTemplate() {
     if (!baseTemplate) {
@@ -127,19 +130,25 @@ function getBaseTemplate() {
  * @param {string} opts.content - Inner HTML content (already escaped)
  * @param {string} opts.subject - Email subject, for the title tag
  * @param {string} opts.preheader - Inbox preview text
- * @param {string} opts.unsubscribeUrl - Unsubscribe link
+ * @param {string} [opts.unsubscribeUrl] - Unsubscribe link. Omit it for account emails, which carry no unsubscribe link
  * @param {string} opts.appDomain - App domain for header/footer links
  * @param {string} opts.utmCampaign - utm_campaign of this email
+ * @param {string} [opts.utmSource='drip'] - utm_source of the header and footer links
+ * @param {string} [opts.footerReason] - Footer sentence before the "Ethernal" link (why the reader gets this email)
  * @returns {string} Complete HTML email
  */
-function wrapInTemplate({ content, subject, preheader, unsubscribeUrl, appDomain, utmCampaign }) {
+function wrapInTemplate({ content, subject, preheader, unsubscribeUrl, appDomain, utmCampaign, utmSource = 'drip', footerReason = DEMO_FOOTER_REASON }) {
     const replacements = {
         content,
         subject: escapeHtml(subject),
         preheader: escapeHtml(preheader),
-        unsubscribeUrl: escapeHtml(unsubscribeUrl),
+        unsubscribeLink: unsubscribeUrl
+            ? `<br>\n              <a href="${escapeHtml(unsubscribeUrl)}" class="e-link" style="color:#29648E; text-decoration:underline;">Unsubscribe</a>`
+            : '',
         appDomain: escapeHtml(appDomain),
-        utmCampaign: escapeHtml(utmCampaign)
+        utmCampaign: escapeHtml(utmCampaign),
+        utmSource: escapeHtml(utmSource),
+        footerReason: escapeHtml(footerReason)
     };
     return getBaseTemplate().replace(/\{\{(\w+)\}\}/g, (_, key) =>
         Object.prototype.hasOwnProperty.call(replacements, key) ? replacements[key] : ''
@@ -448,4 +457,7 @@ function getEmailContent(step, data) {
     return generator(data);
 }
 
-module.exports = { getEmailContent, STEPS, SEND_OFFSET_HOURS, PLANS, TRIAL };
+/** Building blocks shared with the account emails (emails/trial-content.js). */
+const blocks = { escapeHtml, hostOf, wrapInTemplate, heading, para, statusStrip, button, note, signoff };
+
+module.exports = { getEmailContent, STEPS, SEND_OFFSET_HOURS, PLANS, TRIAL, blocks };

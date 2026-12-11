@@ -6,6 +6,9 @@ const mockSubscriptionItemDelete = jest.fn();
 const mockInvoiceListUpcomingLines = jest.fn();
 const mockSubscriptionItemUpdate = jest.fn();
 const mockSubscriptionCancel = jest.fn();
+const mockTrack = jest.fn();
+
+jest.mock('../../lib/analytics', () => jest.fn().mockImplementation(() => ({ track: mockTrack, shutdown: jest.fn() })));
 
 jest.mock('stripe', () => {
     return jest.fn().mockImplementation(() => {
@@ -393,6 +396,50 @@ describe(`POST ${BASE_URL}/:id/startTrial`, () => {
                 expect(db.disableUserTrial).toHaveBeenCalledWith(1);
                 done();
             });
+    });
+});
+
+describe(`POST ${BASE_URL}/:id/startTrial subscription record`, () => {
+    beforeEach(() => {
+        jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1, canTrial: true });
+        jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 3, slug: 'explorer-150', stripePriceId: 'id' });
+        mockSubscriptionCreate.mockResolvedValueOnce({ id: 'subscription' });
+        mockCustomersRetrieve.mockResolvedValueOnce({ id: 'customer' });
+    });
+
+    // An explorer made in the signup wizard already has a (7-day demo) subscription record
+    it('Should replace the plan of the record the explorer already has instead of adding a second one', async () => {
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, stripeSubscription: { id: 9, stripeId: null }});
+
+        await request.post(`${BASE_URL}/1/startTrial`).send({ data: { stripePlanSlug: 'explorer-150' }}).expect(200);
+
+        expect(db.updateExplorerSubscription).toHaveBeenCalledWith(1, 1, 3, { id: 'subscription', customer: { id: 'customer' }});
+        expect(db.createExplorerSubscription).not.toHaveBeenCalled();
+    });
+
+    it('Should create the record when the explorer has none', async () => {
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, stripeSubscription: null });
+
+        await request.post(`${BASE_URL}/1/startTrial`).send({ data: { stripePlanSlug: 'explorer-150' }}).expect(200);
+
+        expect(db.createExplorerSubscription).toHaveBeenCalledWith(1, 1, 3, { id: 'subscription', customer: { id: 'customer' }});
+        expect(db.updateExplorerSubscription).not.toHaveBeenCalled();
+    });
+
+    it('Should send the trial_start event with the source the client reports', async () => {
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1 });
+
+        await request.post(`${BASE_URL}/1/startTrial`).send({ data: { stripePlanSlug: 'explorer-150', source: 'onboarding' }}).expect(200);
+
+        expect(mockTrack).toHaveBeenCalledWith(1, 'explorer:trial_start', { explorer_id: 1, plan_slug: 'explorer-150', source: 'onboarding' });
+    });
+
+    it('Should count a trial with no known source as started from the dashboard', async () => {
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1 });
+
+        await request.post(`${BASE_URL}/1/startTrial`).send({ data: { stripePlanSlug: 'explorer-150', source: 'whatever' }}).expect(200);
+
+        expect(mockTrack).toHaveBeenCalledWith(1, 'explorer:trial_start', { explorer_id: 1, plan_slug: 'explorer-150', source: 'dashboard' });
     });
 });
 
@@ -1165,6 +1212,15 @@ describe(`GET ${BASE_URL}/plans`, () => {
                 done();
             });
     });
+
+    // The activation window shows prices to a visitor who has no account yet
+    it('Should return plans without signing in', async () => {
+        jest.spyOn(db, 'getExplorerPlans').mockResolvedValueOnce([{ slug: 'explorer-150', price: 150 }]);
+
+        await request.get(`${BASE_URL}/plans`).expect(200);
+
+        expect(authMiddleware).not.toHaveBeenCalled();
+    });
 });
 
 describe(`POST ${BASE_URL}/:id/domains`, () => {
@@ -1596,6 +1652,7 @@ describe(`GET ${BASE_URL}/search`, () => {
                     explorer: { token: 'ether', slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}},
                         adsEnabled: false,
                         totalSupply: null,
+                        syncStoppedAt: null,
                         mainDomain: 'ethernal.com'
                     }
                 });
@@ -1615,6 +1672,7 @@ describe(`GET ${BASE_URL}/search`, () => {
                 expect(body).toEqual({
                     explorer: { token: 'ether', totalSupply: '1', slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}},
                         adsEnabled: true,
+                        syncStoppedAt: null,
                         mainDomain: 'ethernal.com'
                     }
                 });
@@ -1634,6 +1692,7 @@ describe(`GET ${BASE_URL}/search`, () => {
                     explorer: {
                         totalSupply: null, slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}},
                         adsEnabled: true,
+                        syncStoppedAt: null,
                         mainDomain: 'ethernal.com'
                     }
                 });
@@ -1653,6 +1712,7 @@ describe(`GET ${BASE_URL}/search`, () => {
                     explorer: {
                         slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}},
                         adsEnabled: true,
+                        syncStoppedAt: null,
                         mainDomain: 'ethernal.com'
                     }
                 });
@@ -1668,6 +1728,70 @@ describe(`GET ${BASE_URL}/search`, () => {
                 expect(text).toEqual(JSON.stringify({ error: "Couldn't find explorer.", mainDomain: 'ethernal.com' }));
                 done();
             });
+    });
+
+    describe('explorer that stopped syncing', () => {
+        const STOPPED_AT = '2026-12-18T10:00:00.000Z';
+        const starterPlan = { slug: 'free', capabilities: { customDomain: false, branding: false, nativeToken: false, totalSupply: false }};
+        const notSyncingExplorer = (overrides = {}) => ({
+            stripeSubscription: null,
+            syncStoppedAt: STOPPED_AT,
+            slug: 'ethernal', name: 'Ethernal Explorer',
+            token: 'KES', totalSupply: '1000',
+            themes: { light: { primary: '#ff0000' }, banner: 'my banner' },
+            ...overrides
+        });
+
+        it('Should serve it at its Ethernal address with the Starter limits and the date it stopped', async () => {
+            jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce(notSyncingExplorer());
+            jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(starterPlan);
+
+            const { body } = await request.get(`${BASE_URL}/search?domain=ethernal.ethernal.com`).expect(200);
+
+            expect(db.getStripePlan).toHaveBeenCalledWith('free');
+            expect(body.explorer).toMatchObject({
+                slug: 'ethernal',
+                syncStoppedAt: STOPPED_AT,
+                token: 'ether',
+                totalSupply: null,
+                themes: { light: {}},
+                adsEnabled: true
+            });
+        });
+
+        it('Should not serve it on a custom domain', async () => {
+            jest.spyOn(db, 'getPublicExplorerParamsByDomain').mockResolvedValueOnce(notSyncingExplorer());
+
+            const { body } = await request.get(`${BASE_URL}/search?domain=explorer.domain.com`).expect(400);
+
+            expect(body).toEqual({ error: 'This explorer is not active.', mainDomain: 'ethernal.com' });
+        });
+
+        it('Should keep answering "not active" for an explorer that is switched off without the marker', async () => {
+            jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce(notSyncingExplorer({ syncStoppedAt: null }));
+
+            const { body } = await request.get(`${BASE_URL}/search?domain=ethernal.ethernal.com`).expect(400);
+
+            expect(body).toEqual({ error: 'This explorer is not active.', mainDomain: 'ethernal.com' });
+        });
+
+        it('Should return no notice for an explorer with a subscription, even if a marker is left over', async () => {
+            jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce(notSyncingExplorer({
+                stripeSubscription: { stripePlan: { capabilities: {}}}
+            }));
+
+            const { body } = await request.get(`${BASE_URL}/search?domain=ethernal.ethernal.com`).expect(200);
+
+            expect(body.explorer.syncStoppedAt).toBeNull();
+            expect(db.getStripePlan).not.toHaveBeenCalled();
+        });
+
+        it('Should fail loudly when the Starter plan cannot be found', async () => {
+            jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce(notSyncingExplorer());
+            jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(null);
+
+            await request.get(`${BASE_URL}/search?domain=ethernal.ethernal.com`).expect(500);
+        });
     });
 
     it('Should return 400 with missing parameters if domain is an array', (done) => {

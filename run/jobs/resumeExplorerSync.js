@@ -1,0 +1,81 @@
+/**
+ * @fileoverview Catch-up job for an explorer whose syncing was resumed.
+ * An explorer that stopped syncing (unpaid trial ended, or paid plan cancelled) stays online with the blocks
+ * it already has. When a plan is chosen again, this job syncs the blocks missed in between, once:
+ * from the block after the last one stored up to the chain's current block. The blocks are queued with the
+ * `resume` source, which blockSync does not count against the plan's monthly transaction allowance.
+ * @module jobs/resumeExplorerSync
+ */
+
+const { Explorer, Workspace, User } = require('../models');
+const { enqueue } = require('../lib/queue');
+const { withTimeout } = require('../lib/utils');
+const Analytics = require('../lib/analytics');
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * @param {Object} job - BullMQ job
+ * @param {number} job.data.explorerId - Explorer that resumed syncing
+ * @param {string} job.data.stoppedAt - ISO date at which it stopped syncing
+ * @param {string} [job.data.stoppedReason] - `trial_ended` or `plan_ended`
+ * @param {string} [job.data.planSlug] - Slug of the plan that resumed it
+ * @returns {Promise<string>} What was queued
+ * @throws {Error} If a parameter is missing, the explorer cannot be found, or the chain's RPC cannot be reached
+ */
+module.exports = async job => {
+    const { explorerId, stoppedAt, planSlug } = job.data;
+
+    if (!explorerId || !stoppedAt)
+        throw new Error('Missing parameter.');
+
+    const explorer = await Explorer.findByPk(explorerId, {
+        include: [
+            { model: Workspace, as: 'workspace' },
+            { model: User, as: 'admin', attributes: ['id', 'firebaseUserId'] }
+        ]
+    });
+
+    if (!explorer || !explorer.workspace || !explorer.admin)
+        throw new Error(`Cannot find explorer ${explorerId} to resume syncing.`);
+
+    const workspace = explorer.workspace;
+
+    const [lastStoredBlock] = await workspace.getBlocks({
+        attributes: ['number'],
+        order: [['number', 'DESC']],
+        limit: 1
+    });
+
+    let from = null;
+    let to = null;
+    if (lastStoredBlock) {
+        // An unreachable RPC throws here, so the job is retried instead of silently skipping the catch-up
+        const latestBlock = await withTimeout(workspace.getProvider().fetchLatestBlock());
+        from = lastStoredBlock.number + 1;
+        to = latestBlock.number;
+    }
+
+    const missedBlocks = from !== null && from <= to ? to - from + 1 : 0;
+
+    if (missedBlocks > 0)
+        await enqueue('batchBlockSync', `batchBlockSync-${workspace.id}-${from}-${to}`, {
+            userId: explorer.admin.firebaseUserId,
+            workspace: workspace.name,
+            workspaceId: workspace.id,
+            from,
+            to,
+            source: 'resume'
+        });
+
+    const analytics = new Analytics();
+    analytics.track(explorer.userId, 'explorer:sync_resumed', {
+        explorer_id: explorer.id,
+        plan_slug: planSlug,
+        days_unsynced: Math.floor((Date.now() - new Date(stoppedAt).getTime()) / DAY_MS),
+        missed_blocks: missedBlocks
+    });
+    analytics.shutdown();
+
+    return missedBlocks > 0 ? `Catching up ${missedBlocks} blocks (${from}-${to}).` : 'No missed blocks.';
+};

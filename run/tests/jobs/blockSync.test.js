@@ -838,6 +838,15 @@ describe('blockSync transaction quota', () => {
             expect(mockSafeCreatePartialBlock).toHaveBeenCalledWith(expect.anything(), { quotaSubscriptionId: null });
         });
 
+        // The blocks missed while an explorer was not syncing are caught up once, after the owner chose a plan
+        it('Should not count the catch-up after a resumed sync against the transaction allowance', async () => {
+            jest.spyOn(Explorer, 'findOne').mockResolvedValueOnce(quotaExplorer({ reached: false, planSlug: 'demo' }));
+
+            await blockSync({ opts: { priority: 1 }, data: { ...jobData, source: 'resume', cachedWorkspace }});
+
+            expect(mockSafeCreatePartialBlock).toHaveBeenCalledWith(expect.anything(), { quotaSubscriptionId: null });
+        });
+
         it('Should not count at storage time when self-hosted', async () => {
             isSelfHosted.mockReturnValue(true);
             jest.spyOn(Explorer, 'findOne').mockResolvedValueOnce(quotaExplorer({ reached: false, planSlug: 'demo' }));

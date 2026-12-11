@@ -140,6 +140,16 @@ module.exports = (sequelize, DataTypes) => {
           });
           analytics.shutdown();
           await explorer.startSync();
+          // The explorer was online but not syncing: the new plan clears the marker and the blocks missed
+          // in between are synced once. One job per stop, so a repeated hook never queues it twice.
+          const syncStopped = await explorer.clearSyncStopped();
+          if (syncStopped)
+            await enqueue('resumeExplorerSync', `resumeExplorerSync-${explorer.id}-${syncStopped.stoppedAt.getTime()}`, {
+              explorerId: explorer.id,
+              stoppedAt: syncStopped.stoppedAt.toISOString(),
+              stoppedReason: syncStopped.reason,
+              planSlug: stripePlan.slug
+            }, 1, undefined, undefined, true);
           if (explorer.workspace.integrityCheckStartBlockNumber)
             return enqueue('blockSync', `blockSync-${explorer.workspace.id}-${explorer.workspace.integrityCheckStartBlockNumber}`, {
               workspaceId: explorer.workspace.id,

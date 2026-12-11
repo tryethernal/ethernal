@@ -5,7 +5,7 @@
  *
  * @route POST /explorers/:id/v2_dexes - Create V2 DEX for demo explorer
  * @route GET /explorers - Get demo explorer by token
- * @route POST /migrateExplorer - Migrate demo explorer to user account with trial
+ * @route POST /migrateExplorer - Migrate demo explorer to user account with a trial on Team or App Chain
  * @route POST /explorers - Create new demo explorer
  */
 
@@ -26,6 +26,11 @@ const { managedError, unmanagedError } = require('../lib/errors');
 const { isChainAllowed } = require('../lib/chains');
 const logger = require('../lib/logger');
 const { isDripEmailEnabled, isProspectingEnabled } = require('../lib/flags');
+const Analytics = require('../lib/analytics');
+const analytics = new Analytics();
+
+/** Plans a demo explorer can start its trial on. Prices and limits come from the stored plans. */
+const DEMO_TRIAL_PLAN_SLUGS = ['explorer-150', 'explorer-500'];
 
 /*
     Creates a uniswap v2 dex for a demo explorer
@@ -108,6 +113,10 @@ router.post('/migrateExplorer', authMiddleware, async (req, res, next) => {
         if (!decodedToken || !decodedToken.explorerId)
             return managedError(new Error('Invalid token.'), req, res);
 
+        // Without a plan the trial starts on the DEMO_TRIAL_SLUG plan, so a modal opened before this change keeps working
+        if (data.stripePlanSlug && DEMO_TRIAL_PLAN_SLUGS.indexOf(data.stripePlanSlug) === -1)
+            return managedError(new Error('Invalid plan.'), req, res);
+
         const explorer = await db.getExplorerById(getDemoUserId(), decodedToken.explorerId);
         if (!explorer)
             return managedError(new Error('Could not find explorer.'), req, res);
@@ -122,7 +131,7 @@ router.post('/migrateExplorer', authMiddleware, async (req, res, next) => {
         if (!user.canTrial)
             return managedError(new Error(`You've already used your trial.`), req, res);
 
-        const plan = await db.getStripePlan(getDemoTrialSlug());
+        const plan = await db.getStripePlan(data.stripePlanSlug || getDemoTrialSlug());
         if (!plan)
             return managedError(new Error('Could not find plan.'), req, res);
 
@@ -229,6 +238,8 @@ router.post('/explorers', async (req, res, next) => {
 
         if (!explorer)
             return managedError(new Error('Could not create explorer. Please retry.'), req, res);
+
+        analytics.track(`demo:${explorer.id}`, 'explorer:demo_create', { explorer_id: explorer.id, chain_id: networkId });
 
         // Create drip email schedule (steps 1, 4, 5, 6) and send step 1 immediately,
         // or fall back to the legacy welcome email when drip is not configured

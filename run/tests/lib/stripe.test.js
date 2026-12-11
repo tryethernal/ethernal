@@ -1,6 +1,8 @@
 const mockCustomerRetrieve = jest.fn();
 const mockSubscriptionUpdate = jest.fn();
 const mockSubscriptionRetrieve = jest.fn();
+const mockTrack = jest.fn();
+jest.mock('../../lib/analytics', () => jest.fn().mockImplementation(() => ({ track: mockTrack, shutdown: jest.fn() })));
 jest.mock('stripe', () => {
     return jest.fn().mockImplementation(() => {
         return {
@@ -22,7 +24,7 @@ require('../mocks/lib/queue');
 const { StripePlan, Explorer } = require('../mocks/models');
 const db = require('../../lib/firebase');
 const { enqueue } = require('../../lib/queue');
-const { handleStripePaymentSucceeded, handleStripeSubscriptionUpdate, handleStripeSubscriptionDeletion } = require('../../lib/stripe');
+const { handleStripePaymentSucceeded, handleStripeSubscriptionUpdate, handleStripeSubscriptionDeletion, handleStripeTrialWillEnd } = require('../../lib/stripe');
 const StripePaymentSucceededWebhookBody = require('../fixtures/StripePaymentSucceededWebhookBody');
 
 beforeEach(() => jest.clearAllMocks());
@@ -151,15 +153,151 @@ describe('handleStripeSubscriptionDeletion', () => {
             });
     });
 
-    it('Should delete the subscription', (done) => {
+    // The unpaid end of a trial keeps the explorer online but not syncing, and remembers that it was the trial
+    it('Should end a trial that was never paid and mark the explorer as not syncing because the trial ended', async () => {
         jest.spyOn(db, 'getUserbyStripeCustomerId').mockResolvedValueOnce({ id: 1 });
-        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, stripeSubscription: { stripeId: 1 }});
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, stripeSubscription: { stripeId: 'sub_1', status: 'trial', stripePlan: { slug: 'explorer-150', name: 'Team' }}});
+        db.endExplorerSubscription.mockResolvedValueOnce({ id: 7 });
 
-        handleStripeSubscriptionDeletion({ id: 1, metadata: { explorerId: 1 }, status: 'canceled' })
-            .then(res => {
-                expect(db.deleteExplorerSubscription).toHaveBeenCalledWith(1, 1);
-                done();
-            });
+        await handleStripeSubscriptionDeletion({ id: 'sub_1', metadata: { explorerId: 1 }, status: 'canceled' });
+
+        expect(db.endExplorerSubscription).toHaveBeenCalledWith(1, 1, 'trial_ended');
+        expect(db.deleteExplorerSubscription).not.toHaveBeenCalled();
+    });
+
+    it('Should mark the explorer as not syncing because the plan ended when a paid plan is cancelled', async () => {
+        jest.spyOn(db, 'getUserbyStripeCustomerId').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, stripeSubscription: { stripeId: 'sub_1', status: 'pending_cancelation', stripePlan: { slug: 'explorer-150', name: 'Team' }}});
+        db.endExplorerSubscription.mockResolvedValueOnce({ id: 7 });
+
+        // The trial ended a month before the subscription was cancelled
+        await handleStripeSubscriptionDeletion({ id: 'sub_1', metadata: { explorerId: 1 }, status: 'canceled', trial_end: 1000, ended_at: 1000 + 30 * 86400 });
+
+        expect(db.endExplorerSubscription).toHaveBeenCalledWith(1, 1, 'plan_ended');
+    });
+
+    it('Should treat a trial cancelled at the end of its period (record shows pending cancelation) as a trial that ended', async () => {
+        jest.spyOn(db, 'getUserbyStripeCustomerId').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, stripeSubscription: { stripeId: 'sub_1', status: 'pending_cancelation', stripePlan: { slug: 'explorer-150', name: 'Team' }}});
+        db.endExplorerSubscription.mockResolvedValueOnce({ id: 7 });
+
+        await handleStripeSubscriptionDeletion({ id: 'sub_1', metadata: { explorerId: 1 }, status: 'canceled', trial_end: 1000, ended_at: 1000 });
+
+        expect(db.endExplorerSubscription).toHaveBeenCalledWith(1, 1, 'trial_ended');
+    });
+
+    it('Should not touch an explorer when the notice is for another Stripe subscription than its current one', async () => {
+        jest.spyOn(db, 'getUserbyStripeCustomerId').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, stripeSubscription: { stripeId: 'sub_new', status: 'active', stripePlan: { slug: 'explorer-150' }}});
+
+        const res = await handleStripeSubscriptionDeletion({ id: 'sub_old', metadata: { explorerId: 1 }, status: 'canceled' });
+
+        expect(res).toEqual('Cannot find explorer');
+        expect(db.endExplorerSubscription).not.toHaveBeenCalled();
+        expect(enqueue).not.toHaveBeenCalled();
+    });
+
+    it('Should do nothing when the explorer was already ended (repeated notice)', async () => {
+        jest.spyOn(db, 'getUserbyStripeCustomerId').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, stripeSubscription: null });
+
+        const res = await handleStripeSubscriptionDeletion({ id: 'sub_1', metadata: { explorerId: 1 }, status: 'canceled' });
+
+        expect(res).toEqual('Cannot find explorer');
+        expect(db.endExplorerSubscription).not.toHaveBeenCalled();
+        expect(mockTrack).not.toHaveBeenCalled();
+    });
+
+    it('Should send the trial_ended_unsynced event, with whether a card was added', async () => {
+        jest.spyOn(db, 'getUserbyStripeCustomerId').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 5, stripeSubscription: { stripeId: 'sub_1', status: 'trial_with_card', stripePlan: { slug: 'explorer-500', name: 'App Chain' }}});
+        db.endExplorerSubscription.mockResolvedValueOnce({ id: 7 });
+
+        await handleStripeSubscriptionDeletion({ id: 'sub_1', metadata: { explorerId: 5 }, status: 'canceled' });
+
+        expect(mockTrack).toHaveBeenCalledWith(1, 'explorer:trial_ended_unsynced', { explorer_id: 5, previous_plan_slug: 'explorer-500', had_card: true });
+    });
+
+    it('Should not send the trial_ended_unsynced event when a paid plan ended', async () => {
+        jest.spyOn(db, 'getUserbyStripeCustomerId').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 5, stripeSubscription: { stripeId: 'sub_1', status: 'active', stripePlan: { slug: 'explorer-500', name: 'App Chain' }}});
+        db.endExplorerSubscription.mockResolvedValueOnce({ id: 7 });
+
+        await handleStripeSubscriptionDeletion({ id: 'sub_1', metadata: { explorerId: 5 }, status: 'canceled' });
+
+        expect(mockTrack).not.toHaveBeenCalledWith(1, 'explorer:trial_ended_unsynced', expect.anything());
+    });
+
+    it('Should queue the "syncing stopped" email once per ended Stripe subscription', async () => {
+        jest.spyOn(db, 'getUserbyStripeCustomerId').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 5, stripeSubscription: { stripeId: 'sub_1', status: 'trial', stripePlan: { slug: 'explorer-150', name: 'Team' }}});
+        db.endExplorerSubscription.mockResolvedValueOnce({ id: 7 });
+
+        await handleStripeSubscriptionDeletion({ id: 'sub_1', metadata: { explorerId: 5 }, status: 'canceled' });
+
+        expect(enqueue).toHaveBeenCalledWith(
+            'sendTrialEmail',
+            'sendTrialEmail-sync_stopped-5-sub_1',
+            { type: 'sync_stopped', explorerId: 5, planName: 'Team' },
+            1, undefined, undefined, true
+        );
+    });
+
+    it('Should not queue the email when the subscription was already gone', async () => {
+        jest.spyOn(db, 'getUserbyStripeCustomerId').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 5, stripeSubscription: { stripeId: 'sub_1', status: 'trial', stripePlan: { slug: 'explorer-150', name: 'Team' }}});
+        db.endExplorerSubscription.mockResolvedValueOnce(null);
+
+        await handleStripeSubscriptionDeletion({ id: 'sub_1', metadata: { explorerId: 5 }, status: 'canceled' });
+
+        expect(enqueue).not.toHaveBeenCalled();
+        expect(mockTrack).not.toHaveBeenCalled();
+    });
+});
+
+describe('handleStripeTrialWillEnd', () => {
+    const trialingSubscription = (overrides = {}) => ({ id: 'sub_1', customer: 'cus_1', metadata: { explorerId: 5 }, status: 'trialing', default_payment_method: null, ...overrides });
+
+    beforeEach(() => {
+        jest.spyOn(db, 'getUserbyStripeCustomerId').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 5, stripeSubscription: { stripeId: 'sub_1', status: 'trial' }});
+    });
+
+    it('Should queue the reminder for a trial without a payment method', async () => {
+        mockCustomerRetrieve.mockResolvedValueOnce({ id: 'cus_1', default_source: null, invoice_settings: { default_payment_method: null }});
+
+        await handleStripeTrialWillEnd(trialingSubscription());
+
+        expect(enqueue).toHaveBeenCalledWith(
+            'sendTrialEmail',
+            'sendTrialEmail-trial_ending-5-sub_1',
+            { type: 'trial_ending', explorerId: 5 },
+            1, undefined, undefined, true
+        );
+    });
+
+    it('Should not queue the reminder when the subscription has a payment method', async () => {
+        mockCustomerRetrieve.mockResolvedValueOnce({ id: 'cus_1', default_source: null, invoice_settings: { default_payment_method: null }});
+
+        const res = await handleStripeTrialWillEnd(trialingSubscription({ default_payment_method: 'pm_1' }));
+
+        expect(res).toEqual('Trial has a payment method');
+        expect(enqueue).not.toHaveBeenCalled();
+    });
+
+    it('Should not queue the reminder when the customer has a default payment method', async () => {
+        mockCustomerRetrieve.mockResolvedValueOnce({ id: 'cus_1', default_source: null, invoice_settings: { default_payment_method: 'pm_1' }});
+
+        await handleStripeTrialWillEnd(trialingSubscription());
+
+        expect(enqueue).not.toHaveBeenCalled();
+    });
+
+    it('Should not queue the reminder for another Stripe subscription than the explorer current one', async () => {
+        const res = await handleStripeTrialWillEnd(trialingSubscription({ id: 'sub_other' }));
+
+        expect(res).toEqual('Cannot find explorer');
+        expect(enqueue).not.toHaveBeenCalled();
     });
 });
 
@@ -298,6 +436,63 @@ describe('handleStripeSubscriptionUpdate', () => {
                 expect(db.disableUserTrial).toHaveBeenCalledWith(1);
                 done();
             });
+    });
+
+    describe('funnel events', () => {
+        const subscriptionData = (status) => ({
+            current_period_end: 1,
+            id: 'sub_1',
+            metadata: { explorerId: 1 },
+            status,
+            cancel_at_period_end: false,
+            items: { data: [{ price: { id: '1234' }}] }
+        });
+
+        beforeEach(() => {
+            jest.spyOn(db, 'getUserbyStripeCustomerId').mockResolvedValueOnce({ id: 9 });
+            jest.spyOn(StripePlan, 'findOne').mockResolvedValueOnce({ id: 1, slug: 'explorer-150' });
+            mockCustomerRetrieve.mockResolvedValueOnce({ id: 1 });
+        });
+
+        it('Should send trial_start when a trial subscription is recorded for an explorer without one', async () => {
+            jest.spyOn(Explorer, 'findByPk').mockResolvedValueOnce({ id: 1 });
+
+            await handleStripeSubscriptionUpdate(subscriptionData('trialing'));
+
+            expect(mockTrack).toHaveBeenCalledWith(9, 'explorer:trial_start', { explorer_id: 1, plan_slug: 'explorer-150', source: 'dashboard' });
+        });
+
+        it('Should send trial_start with the demo source when a demo explorer is migrated to a trial', async () => {
+            jest.spyOn(Explorer, 'findByPk').mockResolvedValueOnce({ id: 1, slug: 'demo-1', isDemo: true, stripeSubscription: { stripeId: null, status: 'active' }});
+
+            await handleStripeSubscriptionUpdate(subscriptionData('trialing'));
+
+            expect(mockTrack).toHaveBeenCalledWith(9, 'explorer:trial_start', { explorer_id: 1, plan_slug: 'explorer-150', source: 'demo' });
+        });
+
+        it('Should not send trial_start again for a later update of a trial that is already recorded', async () => {
+            jest.spyOn(Explorer, 'findByPk').mockResolvedValueOnce({ id: 1, isDemo: false, stripeSubscription: { stripeId: 'sub_1', status: 'trial' }});
+
+            await handleStripeSubscriptionUpdate(subscriptionData('trialing'));
+
+            expect(mockTrack).not.toHaveBeenCalledWith(9, 'explorer:trial_start', expect.anything());
+        });
+
+        it('Should send trial_converted when a trial subscription becomes active', async () => {
+            jest.spyOn(Explorer, 'findByPk').mockResolvedValueOnce({ id: 1, isDemo: false, stripeSubscription: { stripeId: 'sub_1', status: 'trial_with_card' }});
+
+            await handleStripeSubscriptionUpdate(subscriptionData('active'));
+
+            expect(mockTrack).toHaveBeenCalledWith(9, 'explorer:trial_converted', { explorer_id: 1, plan_slug: 'explorer-150' });
+        });
+
+        it('Should not send trial_converted for a subscription that was already paid', async () => {
+            jest.spyOn(Explorer, 'findByPk').mockResolvedValueOnce({ id: 1, isDemo: false, stripeSubscription: { stripeId: 'sub_1', status: 'active' }});
+
+            await handleStripeSubscriptionUpdate(subscriptionData('active'));
+
+            expect(mockTrack).not.toHaveBeenCalledWith(9, 'explorer:trial_converted', expect.anything());
+        });
     });
 
     it('Should enqueue dex processing', (done) => {
