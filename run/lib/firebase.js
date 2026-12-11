@@ -4936,7 +4936,7 @@ const updateUserPlan = async (userId, plan) => {
         throw new Error('[updateUserPlan] Invalid plan');
 
     const user = await User.findByAuthId(userId);
-    await user.update({ plan: plan });
+    await user.safeUpdatePlan(plan);
     return user.toJSON();
 };
 

@@ -1,6 +1,7 @@
 const mockCustomerRetrieve = jest.fn();
 const mockSubscriptionUpdate = jest.fn();
 const mockSubscriptionRetrieve = jest.fn();
+const mockSubscriptionList = jest.fn();
 jest.mock('stripe', () => {
     return jest.fn().mockImplementation(() => {
         return {
@@ -12,7 +13,8 @@ jest.mock('stripe', () => {
             },
             subscriptions: {
                 update: mockSubscriptionUpdate,
-                retrieve: mockSubscriptionRetrieve
+                retrieve: mockSubscriptionRetrieve,
+                list: mockSubscriptionList
             }
         }
     });
@@ -327,7 +329,7 @@ describe('handleStripeSubscriptionUpdate', () => {
 
 describe('handleStripePaymentSucceeded', () => {
     it('Should return true when event has payment intent', async () => {
-        mockSubscriptionUpdate.mockResolvedValueOnce({});
+        mockSubscriptionUpdate.mockResolvedValueOnce({ status: 'active' });
         jest.spyOn(db, 'getUserbyStripeCustomerId').mockResolvedValueOnce({
             id: 1,
             firebaseUserId: 'abcd'
@@ -346,7 +348,7 @@ describe('handleStripePaymentSucceeded', () => {
     });
 
     it('Should return true when event has no payment intent', async () => {
-        mockSubscriptionRetrieve.mockResolvedValue(true);
+        mockSubscriptionRetrieve.mockResolvedValue({ status: 'active' });
         jest.spyOn(db, 'getUserbyStripeCustomerId').mockResolvedValueOnce({
             id: 1,
             firebaseUserId: 'abcd'
@@ -361,4 +363,63 @@ describe('handleStripePaymentSucceeded', () => {
 
         expect(result).toBe(true);
     })
+});
+
+describe('User plan from subscription status', () => {
+    const user = { id: 1, firebaseUserId: 'abcd' };
+
+    beforeEach(() => {
+        jest.spyOn(db, 'getUserbyStripeCustomerId').mockResolvedValue(user);
+        db.updateUserPlan.mockClear();
+        mockSubscriptionList.mockResolvedValue({ data: [] });
+    });
+
+    it.each(['active', 'past_due', 'trialing'])('Should keep the plan premium when status is %s', async (status) => {
+        await handleStripeSubscriptionUpdate({ id: 'sub_1', customer: 'cus_1', metadata: {}, status });
+
+        expect(db.updateUserPlan).toHaveBeenCalledTimes(1);
+        expect(db.updateUserPlan).toHaveBeenCalledWith('abcd', 'premium');
+    });
+
+    it.each(['canceled', 'unpaid', 'incomplete_expired'])('Should downgrade to free when status is %s', async (status) => {
+        await handleStripeSubscriptionUpdate({ id: 'sub_1', customer: 'cus_1', metadata: {}, status });
+
+        expect(db.updateUserPlan).toHaveBeenCalledTimes(1);
+        expect(db.updateUserPlan).toHaveBeenCalledWith('abcd', 'free');
+    });
+
+    it('Should downgrade to free when the subscription is deleted', async () => {
+        await handleStripeSubscriptionDeletion({ id: 'sub_1', customer: 'cus_1', metadata: {}, status: 'canceled' });
+
+        expect(db.updateUserPlan).toHaveBeenCalledWith('abcd', 'free');
+    });
+
+    it.each(['paused', 'incomplete'])('Should not change the plan when status is %s', async (status) => {
+        await handleStripeSubscriptionUpdate({ id: 'sub_1', customer: 'cus_1', metadata: {}, status });
+
+        expect(db.updateUserPlan).not.toHaveBeenCalled();
+    });
+
+    it('Should not downgrade when another plan subscription of the customer is still live', async () => {
+        mockSubscriptionList.mockResolvedValue({ data: [
+            { id: 'sub_1', metadata: {}, status: 'canceled' },
+            { id: 'sub_2', metadata: {}, status: 'active' }
+        ]});
+
+        await handleStripeSubscriptionDeletion({ id: 'sub_1', customer: 'cus_1', metadata: {}, status: 'canceled' });
+
+        expect(mockSubscriptionList).toHaveBeenCalledWith({ customer: 'cus_1', status: 'all', limit: 100 });
+        expect(db.updateUserPlan).not.toHaveBeenCalled();
+    });
+
+    it('Should still downgrade when the only other live subscription is an explorer subscription', async () => {
+        mockSubscriptionList.mockResolvedValue({ data: [
+            { id: 'sub_1', metadata: {}, status: 'canceled' },
+            { id: 'sub_3', metadata: { explorerId: '4' }, status: 'active' }
+        ]});
+
+        await handleStripeSubscriptionDeletion({ id: 'sub_1', customer: 'cus_1', metadata: {}, status: 'canceled' });
+
+        expect(db.updateUserPlan).toHaveBeenCalledWith('abcd', 'free');
+    });
 });
