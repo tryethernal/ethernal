@@ -11,10 +11,10 @@
                 Status: <b :class="{'success--text': activeSubscription, 'warning--text': pendingCancelation }">{{ formattedExplorerStatus }}</b>
                 <template v-if="(trial || trialWithCard || pendingCancelation) && endDate"> &middot; ends {{ endDate }}</template>
             </div>
-            <div v-if="trial">
+            <div v-if="trial && planPrice > 0">
                 First charge: {{ formatPrice(planPrice) }} on {{ endDate }}, if a payment method is added
             </div>
-            <div v-else-if="trialWithCard">
+            <div v-else-if="trialWithCard && planPrice > 0">
                 First charge: {{ formatPrice(planPrice) }} on {{ endDate }}
             </div>
             <div>
