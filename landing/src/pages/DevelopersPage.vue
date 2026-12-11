@@ -14,7 +14,7 @@
                 compact
                 icon="mdi-flash"
                 title="Instant Setup"
-                description="Connect any EVM chain with just an RPC URL. For Hardhat and Foundry, install the plugin and every transaction syncs automatically. No infrastructure to manage."
+                description="Connect any EVM chain with just an RPC URL. On Hardhat 2, install the hardhat-ethernal plugin; with Foundry (Anvil) or any other node, run the Ethernal CLI. Either way every transaction syncs automatically. No infrastructure to manage."
             >
                 <template #visual>
                     <div class="browser-preview">
@@ -166,10 +166,10 @@ import LandingCTA from '@/components/LandingCTA.vue';
 useHead({
     title: 'For Developers — Ethernal Block Explorer',
     meta: [
-        { name: 'description', content: 'Hardhat and Foundry integration, API access, WebSocket sync. Build faster with a block explorer that fits your dev workflow.' },
+        { name: 'description', content: 'Hardhat plugin, CLI for Foundry and other nodes, API access, WebSocket sync. Build faster with a block explorer that fits your dev workflow.' },
         { property: 'og:type', content: 'website' },
         { property: 'og:title', content: 'For Developers — Ethernal Block Explorer' },
-        { property: 'og:description', content: 'Hardhat and Foundry integration, API access, WebSocket sync. Build faster with a block explorer that fits your dev workflow.' },
+        { property: 'og:description', content: 'Hardhat plugin, CLI for Foundry and other nodes, API access, WebSocket sync. Build faster with a block explorer that fits your dev workflow.' },
         { property: 'og:url', content: 'https://tryethernal.com/developers' },
         { property: 'og:image', content: 'https://tryethernal.com/images/og-image.png' },
         { name: 'twitter:card', content: 'summary_large_image' },
@@ -184,7 +184,7 @@ useHead({
                 "@context": "https://schema.org",
                 "@type": "WebPage",
                 "name": "For Developers — Ethernal Block Explorer",
-                "description": "Hardhat and Foundry integration, API access, WebSocket sync. Build faster with a block explorer that fits your dev workflow.",
+                "description": "Hardhat plugin, CLI for Foundry and other nodes, API access, WebSocket sync. Build faster with a block explorer that fits your dev workflow.",
                 "url": "https://tryethernal.com/developers"
             })
         },

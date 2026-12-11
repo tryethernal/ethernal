@@ -7,6 +7,9 @@
                 <p style="color: var(--text-secondary); max-width: 500px; line-height: 1.6; font-size: 0.95rem;">
                     The missing block explorer for Hardhat. Install the plugin and see every transaction, contract deployment, and event in a visual UI.
                 </p>
+                <p style="margin-top: 10px; max-width: 600px; font-size: 0.85rem; line-height: 1.6; color: var(--text-muted);">
+                    The hardhat-ethernal plugin supports Hardhat 2 (it requires Hardhat 2.17.1 or later 2.x). On Hardhat 3, paste your node's RPC URL into a private workspace, or run the Ethernal CLI next to it; contract ABIs are then imported by hand.
+                </p>
                 <p style="margin-top: 10px; font-size: 0.85rem; color: var(--text-muted);">Choosing a local explorer? <router-link to="/local-block-explorer" style="color: #5DAAE0;">Compare Ethernal with Otterscan, Blockscout and the ethui explorer.</router-link></p>
             </div>
 
@@ -153,7 +156,13 @@
             </FeatureSection>
         </v-container>
 
-        <LandingCTA flow="private" />
+        <LandingCTA
+            flow="private"
+            campaign="hardhat_page"
+            title="See your Hardhat transactions in a block explorer"
+            subtitle="Create a free private workspace, connect your Hardhat node, and your local chain shows up with decoded transactions and events. No credit card required."
+            primary-label="Create a free private explorer"
+        />
     </LandingLayout>
 </template>
 

@@ -7,10 +7,13 @@
                 <p style="color: var(--text-secondary); max-width: 500px; line-height: 1.6; font-size: 0.95rem;">
                     A full-featured block explorer for Ganache. Browse blocks, decode transactions, and inspect contracts on your local chain.
                 </p>
+                <p style="margin-top: 10px; max-width: 600px; font-size: 0.85rem; line-height: 1.6; color: var(--text-muted);">
+                    Ganache is no longer maintained: Consensys archived it, with Truffle, in December 2023. Ethernal still works with an existing Ganache node because it only needs the RPC URL. Moving to a maintained node? See the <router-link to="/anvil-block-explorer" style="color: #5DAAE0;">Anvil</router-link> and <router-link to="/hardhat-block-explorer" style="color: #5DAAE0;">Hardhat</router-link> pages.
+                </p>
                 <p style="margin-top: 10px; font-size: 0.85rem; color: var(--text-muted);">Choosing a local explorer? <router-link to="/local-block-explorer" style="color: #5DAAE0;">Compare Ethernal with Otterscan, Blockscout and the ethui explorer.</router-link></p>
             </div>
 
-            <FeatureSection inline-icon compact icon="mdi-connection" title="Just Paste Your RPC" description="Start Ganache CLI or the desktop app, copy the RPC URL, and paste it into Ethernal. Blocks sync automatically. No plugins, no setup scripts.">
+            <FeatureSection inline-icon compact icon="mdi-connection" title="Just Paste Your RPC" description="Start Ganache CLI or the desktop app, copy the RPC URL, and paste it into a private Ethernal workspace. New blocks sync from your browser while the Ethernal tab is open; for continuous sync, run the Ethernal CLI.">
                 <template #visual>
                     <div class="browser-preview">
                         <div class="preview-header"><div class="d-flex align-center ga-2"><span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span></div><div class="preview-url-bar"><v-icon size="12" style="color: var(--text-muted);">mdi-lock</v-icon>terminal</div><div style="width: 42px;"></div></div>
@@ -85,7 +88,13 @@
             </FeatureSection>
         </v-container>
 
-        <LandingCTA flow="private" />
+        <LandingCTA
+            flow="private"
+            campaign="ganache_page"
+            title="See your local chain in a block explorer"
+            subtitle="Create a free private workspace, paste your node's RPC URL, and your transactions show up decoded. No credit card required."
+            primary-label="Create a free private explorer"
+        />
     </LandingLayout>
 </template>
 
