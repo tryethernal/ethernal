@@ -13,11 +13,15 @@
                 <b class="text-warning" v-else-if="isSyncStopping">Stopping synchronization...</b>
                 <b class="text-error" v-else>Unknown synchronization status ({{ syncStatus }}).</b>
             </div>
+            <div v-else-if="explorer.syncStoppedAt">
+                <b class="text-error">Your explorer is not synchronizing blocks.</b>
+            </div>
             <div v-else>
                 <b class="text-error">Synchronization will become available once a subscription has been started.</b>
             </div>
             <v-btn v-if="isSyncActive && explorer.stripeSubscription" :loading="loading" class="mt-2" color="primary" @click="stopSync()">Stop Sync</v-btn>
             <v-btn v-else :loading="loading" :disabled="!explorer.stripeSubscription" class="mt-2" color="primary" @click="startSync()">Start Sync</v-btn>
+            <p v-if="!explorer.stripeSubscription && explorer.syncStoppedAt" class="text-body-2 text-medium-emphasis mt-1 mb-0">Choose a plan to resume syncing.</p>
         </v-card-text>
         <v-card-text v-else>
             <v-skeleton-loader type="list-item-three-line"></v-skeleton-loader>

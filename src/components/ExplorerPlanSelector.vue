@@ -42,6 +42,7 @@ const props = defineProps({
     explorerId: Number,
     currentPlanSlug: String,
     isTrialing: Boolean,
+    cycleEndsAt: [String, Number, Date],
     pendingCancelation: Boolean,
     stripeSuccessUrl: String,
     stripeCancelUrl: String
@@ -195,9 +196,10 @@ function cancelPlan() {
         if (!confirm(confirmationMessage)) return selectedPlanSlug.value = null;
     }
     else {
+        const endDate = formatEndDate(props.cycleEndsAt);
         const confirmationMessage = props.isTrialing ?
-            `This will cancel your trial & you won't be charged. Your explorer will be active until the end of the trial period.\n\nAre you sure you want to cancel?` :
-            `If you cancel now, your explorer will be available until the end of the current billing period (06-08-2023).\n                After that:\n                - Blocks will stop syncing automatically\n                - The explorer won't be accessible publicly anymore\n                - You will still have access to your data privately in your workspace.\n                If you want to resume the explorer, you'll just need to resubscribe to a plan.\n\nAre you sure you want to cancel?`;
+            `This will cancel your trial and you won't be charged. Your explorer keeps syncing until the end of the trial${endDate ? ` (${endDate})` : ''}. After that, it stays online but stops synchronizing blocks.\n\nAre you sure you want to cancel?` :
+            `If you cancel now, your explorer keeps syncing until the end of the current billing period${endDate ? ` (${endDate})` : ''}. After that, it stays online with its data but stops synchronizing blocks. Choose a plan any time to resume.\n\nAre you sure you want to cancel?`;
 
         if (!confirm(confirmationMessage)) return selectedPlanSlug.value = null;
     }
@@ -212,6 +214,13 @@ function cancelPlan() {
             errorMessage.value = error.response && error.response.data || 'Error while canceling the plan. Please retry.';
         })
         .finally(() => selectedPlanSlug.value = null);
+}
+
+function formatEndDate(date) {
+    const parsed = new Date(date);
+    if (!date || isNaN(parsed.getTime()) || parsed.getTime() <= 0)
+        return null;
+    return parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 function isLessExpensiveThanCurrent(slug) {
