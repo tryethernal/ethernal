@@ -641,6 +641,46 @@ module.exports = (sequelize, DataTypes) => {
         });
     }
 
+    /**
+     * Migrates a demo explorer to a real user on a free plan, without Stripe.
+     * In one transaction: moves the explorer and its workspace to the user, switches the demo
+     * subscription to the free plan, makes the workspace public again and clears the flags the expiry
+     * job relies on (isDemo, pendingDeletion, deleteAfter), so the job can't delete it anymore.
+     * @param {number} userId - Target user ID
+     * @param {Object} stripePlan - The free plan (price 0)
+     * @returns {Promise<Explorer>} Updated explorer
+     * @throws {Error} If the explorer is not on the demo account, the plan is not free, or it has no subscription
+     */
+    async migrateDemoToFreePlan(userId, stripePlan) {
+        if (!userId || !stripePlan) throw new Error('Missing parameter');
+
+        if (stripePlan.price !== 0)
+            throw new Error('Invalid plan');
+
+        const workspace = await this.getWorkspace();
+        if (!workspace)
+            throw new Error('Cannot find workspace.');
+
+        if (workspace.userId != getDemoUserId() || this.userId != getDemoUserId())
+            throw new Error('Not allowed');
+
+        const stripeSubscription = await this.getStripeSubscription();
+        if (!stripeSubscription)
+            throw new Error('Cannot find subscription.');
+
+        return sequelize.transaction(async transaction => {
+            const newUser = await sequelize.models.User.findByPk(userId, { transaction });
+            const dataRetentionLimit = stripePlan.capabilities.txLimit || 0;
+
+            await newUser.update({ currentWorkspaceId: workspace.id }, { transaction });
+            await workspace.update({ userId, dataRetentionLimit, public: true, pendingDeletion: false, deleteAfter: null }, { transaction });
+            await stripeSubscription.update({ stripePlanId: stripePlan.id, stripeId: null, cycleEndsAt: new Date(0), status: 'active' }, { transaction });
+            await this.update({ userId, themes: { light: {} }, isDemo: false }, { transaction });
+
+            return this;
+        });
+    }
+
     async canUseCapability(capability) {
         if (['customDomain', 'branding', 'nativeToken', 'totalSupply', 'statusPage'].indexOf(capability) < 0)
             return false;

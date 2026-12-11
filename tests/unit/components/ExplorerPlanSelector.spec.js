@@ -127,6 +127,60 @@ describe('ExplorerPlanSelector.vue', () => {
         expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('If you cancel now'));
     });
 
+    describe('Free plan', () => {
+        const withFreePlan = [{ slug: 'free', price: 0, capabilities: {} }, ...plans];
+        const mountSelector = props => mount(ExplorerPlanSelector, {
+            props,
+            global: {
+                stubs: ['Explorer-Plan-Card'],
+                plugins: [createTestingPinia({
+                    initialState: {
+                        user: { cryptoPaymentEnabled: false, canTrial: false },
+                        env: { mainDomain: 'ethernal.local:8080' }
+                    }
+                })],
+            }
+        });
+
+        beforeEach(() => {
+            vi.spyOn(server, 'getExplorerPlans').mockResolvedValue({ data: withFreePlan });
+            window.location.assign.mockClear();
+            server.createExplorerSubscription.mockReset();
+            server.migrateDemoExplorerToFreePlan.mockReset();
+        });
+
+        it('Should subscribe an explorer the user owns to the free plan', async () => {
+            vi.spyOn(server, 'createExplorerSubscription').mockResolvedValueOnce();
+            const wrapper = mountSelector({ explorerId: 1 });
+            await flushPromises();
+            wrapper.vm.onPlanSelected('free');
+            await flushPromises();
+            expect(server.createExplorerSubscription).toHaveBeenCalledWith(1, 'free');
+            expect(server.migrateDemoExplorerToFreePlan).not.toHaveBeenCalled();
+        });
+
+        it('Should migrate a demo explorer to the free plan with its demo token', async () => {
+            vi.spyOn(server, 'migrateDemoExplorerToFreePlan').mockResolvedValueOnce();
+            const wrapper = mountSelector({ explorerId: 1, demoToken: 'demo-token' });
+            await flushPromises();
+            wrapper.vm.onPlanSelected('free');
+            await flushPromises();
+            expect(server.migrateDemoExplorerToFreePlan).toHaveBeenCalledWith('demo-token');
+            expect(server.createExplorerSubscription).not.toHaveBeenCalled();
+            expect(window.location.assign).toHaveBeenCalledWith('//ethernal.local:8080/explorers/1');
+        });
+
+        it('Should show the error and stay on the picker if the demo migration fails', async () => {
+            vi.spyOn(server, 'migrateDemoExplorerToFreePlan').mockRejectedValueOnce({ response: { data: 'Invalid token.' }});
+            const wrapper = mountSelector({ explorerId: 1, demoToken: 'demo-token' });
+            await flushPromises();
+            wrapper.vm.onPlanSelected('free');
+            await flushPromises();
+            expect(wrapper.text()).toContain('Invalid token.');
+            expect(window.location.assign).not.toHaveBeenCalled();
+        });
+    });
+
     it('Should start a trial', async () => {
         vi.spyOn(server, 'startTrial').mockResolvedValueOnce();
         const wrapper = mount(ExplorerPlanSelector, {

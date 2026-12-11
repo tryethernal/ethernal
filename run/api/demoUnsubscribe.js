@@ -13,7 +13,14 @@ const logger = require('../lib/logger');
 
 let _unsubscribeKey;
 
-router.get('/unsubscribe', async (req, res) => {
+/**
+ * Unsubscribes the email in the token from all pending drip emails.
+ * Shared by the footer link (GET) and the one-click List-Unsubscribe request (POST).
+ * @param {Object} req - Express request (token in the query string)
+ * @param {Object} res - Express response
+ * @returns {Promise<void>}
+ */
+const unsubscribe = async (req, res) => {
     try {
         const { token } = req.query;
         if (!token)
@@ -47,6 +54,11 @@ router.get('/unsubscribe', async (req, res) => {
         logger.error(error.message, { location: 'api.demoUnsubscribe', error });
         res.status(500).send('Something went wrong');
     }
-});
+};
+
+router.get('/unsubscribe', unsubscribe);
+
+// RFC 8058 one-click: the mail client POSTs "List-Unsubscribe=One-Click" to the List-Unsubscribe URL
+router.post('/unsubscribe', unsubscribe);
 
 module.exports = router;
