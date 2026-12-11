@@ -113,6 +113,7 @@ const publicPlans = [
             'Custom branding & themes',
             'Total supply display',
             'Status page',
+            'Priority support',
             '7-day free trial'
         ],
         ctaText: 'Start Trial',
@@ -124,10 +125,10 @@ const publicPlans = [
         subtitle: 'For high-volume chains',
         quota: 'Unlimited transactions',
         features: [
-            'Custom domain, native token and branding',
-            'Status page and total supply display',
-            'Custom fields on transactions, blocks and logs',
-            'Scoped to your requirements with us'
+            'Everything in App Chain',
+            'On-premise hosting',
+            'Custom integrations',
+            'Dedicated support'
         ],
         ctaText: 'Contact Us'
     }
