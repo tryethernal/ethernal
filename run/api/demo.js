@@ -156,7 +156,11 @@ router.post('/migrateExplorer', authMiddleware, async (req, res, next) => {
         // Cancel any pending drip emails now that the user has upgraded
         await db.skipDripEmailsForExplorer(explorer.id);
 
-        res.status(200).send({ explorerId: explorer.id });
+        const response = { explorerId: explorer.id };
+        if (subscription.trial_end)
+            response.trialEndsAt = new Date(subscription.trial_end * 1000).toISOString();
+
+        res.status(200).send(response);
     } catch(error) {
         unmanagedError(error, req, next);
     }

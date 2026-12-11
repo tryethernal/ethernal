@@ -724,7 +724,7 @@ function redirectSignedInUser() {
 async function onPlanSelected({ planSlug, isTrial }) {
     if (isTrial && createdExplorer.value && planSlug !== 'free' && planSlug !== 'enterprise') {
         try {
-            await $server.startTrial(createdExplorer.value.id, planSlug);
+            await $server.startTrial(createdExplorer.value.id, planSlug, 'onboarding');
         } catch (error) {
             console.error('Failed to start trial:', error);
         }
