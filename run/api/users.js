@@ -253,8 +253,6 @@ router.post('/', async (req, res, next) => {
             passwordSalt: authUser.passwordSalt,
         });
 
-        await enqueue('processUser', `processUser-${data.firebaseUserId}`, { uid: data.firebaseUserId });
-
         res.status(200).json(user);
     } catch(error) {
         unmanagedError(error, req, next);

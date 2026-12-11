@@ -1210,7 +1210,8 @@ router.post('/', authMiddleware, async (req, res, next) => {
             chain: data.chain,
             networkId,
             tracing: data.tracing,
-            frontendRpcServer: data.frontendRpcServer
+            frontendRpcServer: data.frontendRpcServer,
+            onboarding_source: 'dashboard'
         };
 
         if (data.faucet && data.faucet.amount && data.faucet.interval)

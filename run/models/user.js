@@ -306,10 +306,11 @@ module.exports = (sequelize, DataTypes) => {
      * @param {string} [passwordHash] - Hashed password for self-hosted
      * @param {string} [passwordSalt] - Password salt for self-hosted
      * @param {string} [qnId] - QuickNode ID
+     * @param {Object} [signupContext] - Signup context forwarded to the processUser job (source, flow, chain)
      * @returns {Promise<User>} Created user
      * @throws {Error} If email already registered
      */
-    static async safeCreate(firebaseUserId, email, apiKey, stripeCustomerId, plan, explorerSubscriptionId, passwordHash, passwordSalt, qnId) {
+    static async safeCreate(firebaseUserId, email, apiKey, stripeCustomerId, plan, explorerSubscriptionId, passwordHash, passwordSalt, qnId, signupContext) {
         if (!firebaseUserId || !email || !apiKey || !stripeCustomerId || !plan) throw new Error('[User.createUser] Missing parameter');
 
         const existingUser = await User.findOne({
@@ -334,7 +335,7 @@ module.exports = (sequelize, DataTypes) => {
             passwordHash: passwordHash,
             passwordSalt: passwordSalt,
             qnId
-        }));
+        }), { signupContext });
     }
 
     /**
@@ -344,7 +345,8 @@ module.exports = (sequelize, DataTypes) => {
      * @param {string} [options.frontendRpcServer] - Frontend RPC URL
      * @param {string} options.name - Explorer name
      * @param {number} options.networkId - Chain ID
-     * @param {string} [options.chain='ethereum'] - Chain type
+     * @param {string} [options.chain='ethereum'] - Chain type. Also reported (null when absent) on the explorer_create analytics event
+     * @param {string} [options.onboarding_source] - Where the explorer was created from, reported on the explorer_create analytics event
      * @param {string} [options.tracing='other'] - Tracing type
      * @param {Object} [options.faucet] - Faucet configuration
      * @param {string} [options.token] - Native token symbol
@@ -354,7 +356,7 @@ module.exports = (sequelize, DataTypes) => {
      * @param {Object} [options.subscription] - Stripe subscription data
      * @returns {Promise<Explorer>} Created explorer
      */
-    createExplorerFromOptions({ backendRpcServer, frontendRpcServer, name, networkId, chain = 'ethereum', tracing = 'other', faucet, token, slug, totalSupply, branding, qnEndpointId, domains = [], isDemo = false, subscription, integrityCheckStartBlockNumber }) {
+    createExplorerFromOptions({ backendRpcServer, frontendRpcServer, name, networkId, chain, onboarding_source, tracing = 'other', faucet, token, slug, totalSupply, branding, qnEndpointId, domains = [], isDemo = false, subscription, integrityCheckStartBlockNumber }) {
         if (!backendRpcServer || !name || !networkId)
             throw new Error('Missing parameters');
 
@@ -366,7 +368,7 @@ module.exports = (sequelize, DataTypes) => {
             const workspace = await this.createWorkspace(sanitize({
                 name: name,
                 public: true,
-                chain: chain,
+                chain: chain === undefined ? 'ethereum' : chain,
                 networkId: networkId,
                 rpcServer: backendRpcServer,
                 tracing: tracing,
@@ -405,7 +407,7 @@ module.exports = (sequelize, DataTypes) => {
                 rpcServer: frontendRpcServer || backendRpcServer,
                 themes: { 'default': {}},
                 domain: `${explorerSlug}.${process.env.APP_DOMAIN}`
-            }), { transaction });
+            }), { transaction, onboarding_source, chain: chain || null });
 
             let updatedBranding = branding;
             if (isDemo) {
@@ -564,7 +566,9 @@ module.exports = (sequelize, DataTypes) => {
   }, {
     hooks: {
         afterCreate(user, options) {
-            return enqueue('processUser', `processUser-${user.id}`, { id: user.id });
+            // The only place that enqueues processUser, so a signup emits a single auth:user_signup event.
+            // Callers give the signup context (source, flow, chain) through the create options.
+            return enqueue('processUser', `processUser-${user.id}`, { id: user.id, ...options.signupContext });
         },
         afterUpdate(user, options) {
             trigger(`private-cache-users;id=${user.id}`, 'updated', user);

@@ -1294,6 +1294,7 @@ describe(`POST ${BASE_URL}`, () => {
                     { quantity: 2, proration_behavior: 'always_invoice' }
                 );
                 expect(db.createExplorerFromOptions).toHaveBeenCalledWith(1, {
+                    onboarding_source: 'dashboard',
                     backendRpcServer: 'test.rpc',
                     name: 'explorer',
                     networkId: 1,
@@ -1326,6 +1327,7 @@ describe(`POST ${BASE_URL}`, () => {
             .expect(200)
             .then(({ body }) => {
                 expect(db.createExplorerFromOptions).toHaveBeenCalledWith(1, {
+                    onboarding_source: 'dashboard',
                     backendRpcServer: 'test.rpc',
                     name: 'explorer',
                     networkId: 1,
@@ -1351,6 +1353,7 @@ describe(`POST ${BASE_URL}`, () => {
             .expect(200)
             .then(({ body }) => {
                 expect(db.createExplorerFromOptions).toHaveBeenCalledWith(1, {
+                    onboarding_source: 'dashboard',
                     backendRpcServer: 'test.rpc',
                     name: 'explorer',
                     networkId: 1,
@@ -1372,6 +1375,7 @@ describe(`POST ${BASE_URL}`, () => {
             .expect(200)
             .then(({ body }) => {
                 expect(db.createExplorerFromOptions).toHaveBeenCalledWith(1, {
+                    onboarding_source: 'dashboard',
                     backendRpcServer: 'test.rpc',
                     name: 'explorer',
                     networkId: 1
