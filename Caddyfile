@@ -6,6 +6,28 @@
     on_demand_tls {
         ask http://ethernal.internal:8080/api/caddy/validDomain
     }
+
+    # Real client address.
+    # fly.caddy.toml passes TCP straight through (Caddy terminates TLS itself), so without help Caddy sees
+    # Fly's proxy (172.16.x.x) as the client and every visitor looks like the same IP. Fly's proxy
+    # therefore wraps each connection in the PROXY protocol (handlers = ["proxy_proto"]) and Caddy reads
+    # the original address from it, but only from Fly's proxy range: anyone else cannot claim an address.
+    # Fly's own staff recommend 172.16.0.0/16 for this: it is the range its proxy connects from.
+    # The header is optional (default policy "use" for allowed peers, "ignore" for the rest), so
+    # self-hosted installs that reuse this Caddyfile without Fly in front keep working unchanged.
+    # Caddy has no trusted_proxies, so it drops any X-Forwarded-For the client sends and passes the
+    # address it just learned to the backend as the only entry. The backend trusts that header only
+    # from peers on Fly's private network (run/lib/clientIp.js).
+    # `tls` must come after proxy_protocol: the PROXY header precedes the TLS handshake.
+    servers {
+        listener_wrappers {
+            proxy_protocol {
+                timeout 5s
+                allow 172.16.0.0/16
+            }
+            tls
+        }
+    }
 }
 
 blog.tryethernal.com {

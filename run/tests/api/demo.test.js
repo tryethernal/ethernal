@@ -33,6 +33,7 @@ require('../mocks/lib/firebase');
 require('../mocks/middlewares/auth');
 require('../mocks/lib/chains');
 
+const { __limitWithInfo: mockLimitWithInfo } = require('rolling-rate-limiter');
 const db = require('../../lib/firebase');
 const { enqueue } = require('../../lib/queue');
 const { ProviderConnector, DexConnector } = require('../../lib/rpc');
@@ -45,7 +46,11 @@ const request = supertest(app);
 
 const BASE_URL = '/api/demo';
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+    jest.clearAllMocks();
+    mockLimitWithInfo.mockReset();
+    mockLimitWithInfo.mockResolvedValue({ blocked: false });
+});
 
 describe(`POST ${BASE_URL}/explorers/:id/v2_dexes`, () => {
     it('Should throw an error if no explorer', (done) => {
@@ -356,6 +361,44 @@ describe(`POST ${BASE_URL}/explorers`, () => {
                 expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
                 done();
             });
+    });
+
+    it('Should answer 429 and create nothing when the client is over the hourly limit', async () => {
+        mockLimitWithInfo.mockResolvedValueOnce({ blocked: true, millisecondsUntilAllowed: 90000 });
+
+        const response = await request.post(`${BASE_URL}/explorers`)
+            .send({ name: 'demo', rpcServer: 'rpc.demo', nativeToken: 'token', email: 'email@email.com' })
+            .expect(429);
+
+        expect(response.headers['retry-after']).toEqual('90');
+        expect(response.text).toMatch(/Too many demo explorers/);
+        expect(ProviderConnector).not.toHaveBeenCalled();
+        expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
+    });
+
+    it('Should answer 429 when the client is over the daily limit', async () => {
+        mockLimitWithInfo
+            .mockResolvedValueOnce({ blocked: false })
+            .mockResolvedValueOnce({ blocked: true, millisecondsUntilAllowed: 3600000 });
+
+        const response = await request.post(`${BASE_URL}/explorers`)
+            .send({ name: 'demo', rpcServer: 'rpc.demo', nativeToken: 'token', email: 'email@email.com' })
+            .expect(429);
+
+        expect(response.text).toMatch(/today/);
+        expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
+    });
+
+    it('Should count the client by the address the proxy in front of the app reports, not by what the client claims', async () => {
+        mockLimitWithInfo.mockResolvedValue({ blocked: true, millisecondsUntilAllowed: 1000 });
+
+        await request.post(`${BASE_URL}/explorers`)
+            .set('X-Forwarded-For', '1.2.3.4, 8.8.4.4')
+            .send({ rpcServer: 'rpc.demo', email: 'email@email.com' })
+            .expect(429);
+
+        expect(mockLimitWithInfo).toHaveBeenCalledWith('8.8.4.4');
+        expect(mockLimitWithInfo).not.toHaveBeenCalledWith('1.2.3.4');
     });
 
     it('Should return an error if rpc is not reachable', (done) => {

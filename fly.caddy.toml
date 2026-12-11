@@ -4,13 +4,17 @@ primary_region = "ord"
 [build]
   dockerfile = "Dockerfile.caddyfile"
 
-# Caddy needs to see raw TLS handshake, so do NOT use handlers
+# Caddy needs to see raw TLS handshake, so do NOT use the http/tls handlers.
+# The proxy_proto handler only prepends a PROXY protocol header carrying the real client address (before the
+# TLS handshake); Caddy reads it through the proxy_protocol listener wrapper in the Caddyfile. Keep both in
+# step: Caddy tolerates a missing header, but not a header it has not been told to expect.
 [[services]]
   internal_port = 443
   protocol = "tcp"
 
   [[services.ports]]
     port = 443
+    handlers = ["proxy_proto"]
 
 [[services]]
   internal_port = 80
@@ -18,6 +22,7 @@ primary_region = "ord"
 
   [[services.ports]]
     port = 80
+    handlers = ["proxy_proto"]
 
 [[services.tcp_checks]]
   interval = 10000

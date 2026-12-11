@@ -11,6 +11,8 @@
 | `NODE_ENV` | Environment (development, production) | development |
 | `APP_DOMAIN` | Application domain (e.g., ethernal.io) | Required |
 | `APP_URL` | Full application URL (derived from `APP_DOMAIN` if not set) | Optional (cloud) / Required (self-hosted) |
+| `SELF_HOSTED` | Self-hosted install. Also switches off the private-address block on RPC URLs (`run/lib/ssrfGuard.js`) and makes private-range proxies trusted for client IPs. `NODE_ENV=development` does the same | Unset (cloud) |
+| `TRUSTED_PROXIES` | Extra proxies (comma-separated IPs/CIDRs, e.g. `10.0.0.0/8`) whose `X-Forwarded-For` is believed. Cloud trusts Fly's proxy and Caddy on 6PN without it (`run/lib/clientIp.js`) | Optional |
 
 ## Soketi/Pusher (Real-time Updates)
 
