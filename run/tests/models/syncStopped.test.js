@@ -112,7 +112,7 @@ describe('StripeSubscription afterCreate (a plan is chosen again)', () => {
         subscription.getExplorer = jest.fn().mockResolvedValue(explorer);
         subscription.getStripePlan = jest.fn().mockResolvedValue({ slug: 'explorer-150' });
 
-        await StripeSubscription.options.hooks.afterCreate(subscription, {});
+        await StripeSubscription.runHooks('afterCreate', subscription, {});
         return explorer;
     };
 
