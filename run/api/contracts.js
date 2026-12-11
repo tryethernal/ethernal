@@ -312,18 +312,29 @@ router.get('/processable', authMiddleware, async (req, res, next) => {
     }
 });
 
+/**
+ * Updates the watched paths of a contract. Owner only: the user and workspace
+ * come from the workspace middleware, never from the request body.
+ * @param {string} address - The contract address
+ * @param {string} watchedPaths - The watched paths (request body)
+ * @returns {Promise<void>}
+ */
 router.post('/:address/watchedPaths', workspaceAuthMiddleware, async (req, res, next) => {
-    const data = { ...req.query, ...req.body.data };
+    const { firebaseUserId, workspace, authenticated } = req.query;
 
     try {
-        if (!data.firebaseUserId || !data.workspace || !data.watchedPaths)
+        if (!authenticated)
+            return res.sendStatus(404);
+
+        const watchedPaths = req.body.data && req.body.data.watchedPaths;
+        if (!firebaseUserId || !workspace || !watchedPaths)
             return managedError(new Error(`Missing parameters`), req, res);
 
         const sanitizedData = sanitize({
-            watchedPaths: data.watchedPaths,
+            watchedPaths: watchedPaths,
         });
 
-        await db.storeContractData(data.firebaseUserId, data.workspace, req.params.address, sanitizedData);
+        await db.storeContractData(firebaseUserId, workspace.name, req.params.address, sanitizedData);
 
         res.sendStatus(200);
     } catch(error) {
