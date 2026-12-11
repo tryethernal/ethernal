@@ -255,7 +255,7 @@ async function validate() {
     };
 
     try {
-        const data = await $server.initRpcServer({ rpcServer: rpcServer.value });
+        const data = await $server.initRpcServer(rpcServer.value);
         chainInfo.value = data;
         track('onboarding:rpc_check', { ...eventProps, outcome: 'success' });
 

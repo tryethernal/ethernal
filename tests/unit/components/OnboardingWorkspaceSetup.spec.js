@@ -1,12 +1,28 @@
+/**
+ * @fileoverview Tests for OnboardingWorkspaceSetup: RPC check, Local Network Access messages and tracking.
+ */
 import OnboardingWorkspaceSetup from '@/components/OnboardingWorkspaceSetup.vue';
 import flushPromises from 'flush-promises';
 
 const stubs = ['v-tooltip'];
 
+/**
+ * Replaces navigator.permissions for the current test.
+ * @param {object} permissions - Fake Permissions API object
+ */
 const setPermissions = (permissions) => Object.defineProperty(navigator, 'permissions', { value: permissions, configurable: true });
 
+/**
+ * Makes every permission query resolve to the given state.
+ * @param {string} state - 'granted' | 'prompt' | 'denied'
+ */
 const stubPermission = (state) => setPermissions({ query: vi.fn().mockResolvedValue({ state }) });
 
+/**
+ * Mounts the component with an RPC URL and waits for its initial work.
+ * @param {string} [rpc] - Initial RPC URL
+ * @returns {Promise<object>} The mounted wrapper
+ */
 const mountSetup = async (rpc = 'http://127.0.0.1:8545') => {
     const wrapper = mount(OnboardingWorkspaceSetup, {
         props: { initialName: 'My workspace', initialRpc: rpc },
@@ -18,6 +34,10 @@ const mountSetup = async (rpc = 'http://127.0.0.1:8545') => {
     return wrapper;
 };
 
+/**
+ * Submits the setup form and waits for pending promises.
+ * @param {object} wrapper - Mounted component wrapper
+ */
 const submit = async (wrapper) => {
     await wrapper.find('form').trigger('submit');
     await flushPromises();
@@ -25,6 +45,10 @@ const submit = async (wrapper) => {
 
 const originalLocation = window.location;
 
+/**
+ * Returns the captured onboarding:rpc_check PostHog calls.
+ * @returns {Array} Matching capture calls
+ */
 const rpcCheckEvents = () => window.posthog.capture.mock.calls.filter(([name]) => name === 'onboarding:rpc_check');
 
 describe('OnboardingWorkspaceSetup.vue', () => {
@@ -128,6 +152,7 @@ describe('OnboardingWorkspaceSetup.vue', () => {
 
         await submit(wrapper);
 
+        expect(server.initRpcServer).toHaveBeenCalledWith('http://127.0.0.1:8545');
         expect(wrapper.emitted()['workspace-info-ready'][0][0]).toMatchObject({ rpcServer: 'http://127.0.0.1:8545', networkId: 31337 });
         expect(rpcCheckEvents()).toEqual([['onboarding:rpc_check', expect.objectContaining({
             outcome: 'success',

@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Tests for the Local Network Access helpers (address space, permission query, failure classification).
+ */
 import { getAddressSpace, queryLnaPermission, classifyRpcFailure } from '@/lib/localNetworkAccess';
 
 describe('localNetworkAccess', () => {
