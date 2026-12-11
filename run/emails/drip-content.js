@@ -46,12 +46,13 @@ const PLANS = [
 
 /**
  * Trial wording, in one place so it can change with the trial rework.
- * Today: "Keep my explorer" starts a 7-day, card-less trial of App Chain (DEMO_TRIAL_SLUG = explorer-500)
- * for users who can still trial; users who already had one see the plan picker.
+ * Today: "Keep my explorer" starts a 7-day, card-less trial of Team or App Chain (the visitor chooses, Team is
+ * preselected) for users who can still trial; users who already had one see the plan picker.
+ * An unpaid trial ends with the explorer online but not syncing (it is not switched off).
  */
 const TRIAL = {
-    offer: 'Start with a 7-day free trial of App Chain. No card needed.',
-    afterTrial: 'Before the trial ends, choose the plan you want to keep. Starter is free.',
+    offer: 'Start with a 7-day free trial of Team or App Chain. No card needed.',
+    afterTrial: "If you don't choose a plan before the trial ends, your explorer stays online with its data but stops syncing new blocks. Choose a plan any time to resume.",
     alreadyTrialed: 'Already used a trial? You pick a plan right away.'
 };
 

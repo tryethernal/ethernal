@@ -42,8 +42,8 @@ describe('drip-content', () => {
             expect(text).toContain('Free');
             expect(text).toContain('$150 / month');
             expect(text).toContain('$500 / month');
-            expect(text).toContain('7-day free trial of App Chain');
-            expect(text).toContain('No card needed');
+            expect(text).toContain('Start with a 7-day free trial of Team or App Chain. No card needed.');
+            expect(text).toContain("If you don't choose a plan before the trial ends, your explorer stays online with its data but stops syncing new blocks. Choose a plan any time to resume.");
             expect(text).toContain('Keep my explorer');
         }
         expect(content.htmlPart).toContain('https://tryethernal.com/pricing?utm_source=drip');
