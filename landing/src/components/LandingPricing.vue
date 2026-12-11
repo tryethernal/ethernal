@@ -97,7 +97,7 @@ const publicPlans = [
             'Custom domain',
             'Custom native token',
             'No ads',
-            'L2 bridge support',
+            'No data retention limit',
             '7-day free trial'
         ],
         ctaText: 'Start Trial',
@@ -113,7 +113,6 @@ const publicPlans = [
             'Custom branding & themes',
             'Total supply display',
             'Status page',
-            'Priority support',
             '7-day free trial'
         ],
         ctaText: 'Start Trial',
@@ -125,10 +124,10 @@ const publicPlans = [
         subtitle: 'For high-volume chains',
         quota: 'Unlimited transactions',
         features: [
-            'Everything in App Chain',
-            'On-premise hosting',
-            'Custom integrations',
-            'Dedicated support'
+            'Custom domain, native token and branding',
+            'Status page and total supply display',
+            'Custom fields on transactions, blocks and logs',
+            'Scoped to your requirements with us'
         ],
         ctaText: 'Contact Us'
     }
@@ -141,6 +140,7 @@ const privatePlans = [
         subtitle: 'For local development',
         features: [
             '1 workspace',
+            '10 synced contracts',
             '7-day data retention',
             'Transaction decoding & tracing',
             'Contract interaction',
@@ -151,15 +151,18 @@ const privatePlans = [
         ctaUrl: `${appUrl}/auth?flow=private`
     },
     {
-        name: 'Pro',
+        name: 'Premium',
         price: 20,
-        subtitle: 'For multiple projects',
+        subtitle: 'For multiple projects. Sign up free, then subscribe in Settings > Billing.',
         features: [
             'Everything in Free',
-            'Unlimited workspaces'
+            'Unlimited workspaces',
+            'Unlimited synced contracts',
+            'Unlimited data retention'
         ],
-        ctaText: 'Get Pro',
-        ctaUrl: `${appUrl}/auth?flow=private&plan=pro`
+        // The app has no deep link to checkout: the $20 plan is bought from Settings > Billing after sign-up.
+        ctaText: 'Sign Up, Then Upgrade',
+        ctaUrl: `${appUrl}/auth?flow=private`
     }
 ];
 </script>

@@ -253,10 +253,10 @@ import LandingCTA from '@/components/LandingCTA.vue';
 useHead({
     title: 'App Chains — Ethernal Block Explorer',
     meta: [
-        { name: 'description', content: 'Launch a branded block explorer for your appchain. OP Stack, Arbitrum Orbit, and Polygon CDK supported.' },
+        { name: 'description', content: 'Launch a branded block explorer for your appchain. OP Stack and Arbitrum Orbit supported.' },
         { property: 'og:type', content: 'website' },
         { property: 'og:title', content: 'App Chains — Ethernal Block Explorer' },
-        { property: 'og:description', content: 'Launch a branded block explorer for your appchain. OP Stack, Arbitrum Orbit, and Polygon CDK supported.' },
+        { property: 'og:description', content: 'Launch a branded block explorer for your appchain. OP Stack and Arbitrum Orbit supported.' },
         { property: 'og:url', content: 'https://tryethernal.com/app-chains' },
         { property: 'og:image', content: 'https://tryethernal.com/images/og-image.png' },
         { name: 'twitter:card', content: 'summary_large_image' },
@@ -271,7 +271,7 @@ useHead({
                 "@context": "https://schema.org",
                 "@type": "WebPage",
                 "name": "App Chains — Ethernal Block Explorer",
-                "description": "Launch a branded block explorer for your appchain. OP Stack, Arbitrum Orbit, and Polygon CDK supported.",
+                "description": "Launch a branded block explorer for your appchain. OP Stack and Arbitrum Orbit supported.",
                 "url": "https://tryethernal.com/app-chains"
             })
         },

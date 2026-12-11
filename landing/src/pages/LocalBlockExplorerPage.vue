@@ -7,7 +7,7 @@
         so the page says so. Restore trace copy only after @dev switches the CLI to the callTracer and it is re-tested.
       - Confirm behaviour when Anvil restarts (chain reset) with browser sync. Not claimed on this page.
       - Hardhat 3: the hardhat-ethernal plugin declares Hardhat ^2.17.1 as a peer dependency. Do not claim Hardhat 3 support until verified.
-      - Pricing and plan limits: check Pro price and free-plan limits again on the publish date.
+      - Pricing and plan limits: check the Premium price and free-plan limits again on the publish date.
     @component LocalBlockExplorerPage
 -->
 <template>
@@ -118,7 +118,7 @@
             <section class="my-12" aria-labelledby="limits-heading">
                 <h2 id="limits-heading" class="section-title">Limits to know before you start</h2>
                 <ul class="who-list">
-                    <li><strong>Free plan limits.</strong> 1 workspace, 10 synced contracts and 7 days of data retention. The paid private plan costs $20 per month and lifts all three.</li>
+                    <li><strong>Free plan limits.</strong> 1 workspace, 10 synced contracts and 7 days of data retention. The Premium plan costs $20 per month and removes all three limits.</li>
                     <li><strong>No call traces for Anvil yet.</strong> Ethernal does not record call traces for Anvil transactions today. Otterscan can show traces through the Otterscan API that Anvil implements, and <code class="code-inline">cast run</code> prints a trace in your terminal.</li>
                     <li><strong>Your data is hosted.</strong> Blocks and transactions you sync are stored on Ethernal's servers, in a workspace only your account can open. If that is a problem, use Otterscan or the ethui explorer, or <router-link to="/guides/self-host-block-explorer">self-host Ethernal</router-link>.</li>
                     <li><strong>Browser sync is not a background service.</strong> It stops when you close the tab. The CLI does not have that limit.</li>
@@ -223,7 +223,7 @@ const rows = [
         setup: 'Create a private workspace and paste your RPC URL. Browser sync, or the CLI for background sync',
         data: "On Ethernal's servers, in your private workspace. 7 days on the free plan",
         anvil: 'Connects to any JSON-RPC node, including Anvil. No call traces for Anvil transactions yet',
-        price: 'Free: 1 workspace, 10 synced contracts. Paid private plan: $20 per month'
+        price: 'Free: 1 workspace, 10 synced contracts. Premium: $20 per month'
     }
 ];
 
@@ -242,7 +242,7 @@ const faqs = [
     },
     {
         q: 'Is Ethernal free for local development?',
-        a: 'Yes. The free private plan includes 1 workspace, 10 synced contracts and 7 days of data retention, with no credit card required. The paid private plan costs $20 per month and removes those limits.'
+        a: 'Yes. The free private plan includes 1 workspace, 10 synced contracts and 7 days of data retention, with no credit card required. The Premium plan costs $20 per month and removes those limits.'
     }
 ];
 
