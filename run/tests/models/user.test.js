@@ -96,6 +96,13 @@ describe('User', () => {
                 expect(createWorkspace).toHaveBeenCalledWith(expect.objectContaining({ dataRetentionLimit: 0 }), { transaction });
             });
 
+            it('Should not apply the plan default to a public workspace (the retention job would delete its data)', async () => {
+                await buildUser('free').safeCreateWorkspace({ name: 'ws', public: true }, transaction);
+
+                expect(createWorkspace).toHaveBeenCalledTimes(1);
+                expect(createWorkspace.mock.calls[0][0].dataRetentionLimit).toBeUndefined();
+            });
+
             it('Should keep a limit the caller sets explicitly, 0 included', async () => {
                 await buildUser('free').safeCreateWorkspace({ name: 'ws', public: true, dataRetentionLimit: 0 }, transaction);
 

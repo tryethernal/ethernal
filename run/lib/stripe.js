@@ -132,9 +132,23 @@ const updateExplorerSubscription = async (stripeSubscription) => {
 }
 
 /**
+ * Subscription statuses that keep the user on the premium plan. A failed renewal (`past_due`) stays here while
+ * Stripe retries the payment: downgrading would shrink the user's private workspaces to the free retention
+ * limit, and the daily retention job would then delete their history.
+ */
+const PREMIUM_STATUSES = ['active', 'past_due', 'trialing', 'incomplete'];
+
+/**
+ * Subscription statuses that mean the subscription is really over and the user goes back to the free plan.
+ */
+const FREE_STATUSES = ['canceled', 'unpaid', 'incomplete_expired'];
+
+/**
  * Updates user's plan based on subscription status.
+ * Only a real end of subscription (see FREE_STATUSES) downgrades, and only when the user has no other live
+ * (non-explorer) subscription. Statuses we do not know leave the plan unchanged.
  * @param {Object} stripeSubscription - Stripe subscription object
- * @returns {Promise<boolean>} True if plan was updated
+ * @returns {Promise<boolean>} True if the plan was set, false if it was left unchanged
  * @throws {Error} If user not found or plan update fails
  * @private
  */
@@ -146,23 +160,27 @@ const updatePlan = async (stripeSubscription) => {
 
     let plan;
 
-    switch (stripeSubscription.status) {
-        case 'active':
-            plan = 'premium';
-            break;
-        case 'canceled':
-            plan = 'free';
-            break;
-        default:
-            plan = 'free';
-    }
+    if (PREMIUM_STATUSES.includes(stripeSubscription.status))
+        plan = 'premium';
+    else if (FREE_STATUSES.includes(stripeSubscription.status)) {
+        // An event for an old subscription must not downgrade a customer who has another live plan subscription.
+        const subscriptions = await stripe.subscriptions.list({ customer: stripeSubscription.customer, status: 'all', limit: 100 });
+        const hasOtherLivePlan = subscriptions.data.some(subscription =>
+            subscription.id != stripeSubscription.id &&
+            !(subscription.metadata && subscription.metadata.explorerId) &&
+            PREMIUM_STATUSES.includes(subscription.status)
+        );
 
-    if (plan) {
-        await db.updateUserPlan(user.firebaseUserId, plan);
-        return true;
+        if (hasOtherLivePlan)
+            return false;
+
+        plan = 'free';
     }
     else
-        throw new Error("Couldn't update plan.");
+        return false;
+
+    await db.updateUserPlan(user.firebaseUserId, plan);
+    return true;
 }
 
 module.exports = {

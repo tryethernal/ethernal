@@ -547,7 +547,7 @@ module.exports = (sequelize, DataTypes) => {
                 gasLimit: data.settings && data.settings.gasLimit,
                 gasPrice: data.settings && data.settings.gasPrice,
                 tracing: data.tracing,
-                dataRetentionLimit: data.dataRetentionLimit === undefined ? this.getPlanDataRetentionLimit() : data.dataRetentionLimit,
+                dataRetentionLimit: data.dataRetentionLimit === undefined && !data.public ? this.getPlanDataRetentionLimit() : data.dataRetentionLimit,
                 qnEndpointId: data.qnEndpointId
             }), { transaction });
 
