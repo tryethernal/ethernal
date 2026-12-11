@@ -497,6 +497,16 @@ describe(`POST ${BASE_URL}/migrateExplorer plan choice`, () => {
             }));
         });
 
+        it('Should return the date the trial ends, for the confirmation shown to the owner', async () => {
+            mockSubscriptionCreate.mockResolvedValueOnce({ id: 'id', trial_end: 1797000000 });
+
+            const { body } = await request.post(`${BASE_URL}/migrateExplorer`)
+                .send({ data: { token: 'token', stripePlanSlug: 'explorer-150' }})
+                .expect(200);
+
+            expect(body).toEqual({ explorerId: 1, trialEndsAt: '2026-12-11T14:40:00.000Z' });
+        });
+
         it('Should accept App Chain too', async () => {
             await request.post(`${BASE_URL}/migrateExplorer`)
                 .send({ data: { token: 'token', stripePlanSlug: 'explorer-500' }})

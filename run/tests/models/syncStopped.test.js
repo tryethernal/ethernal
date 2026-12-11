@@ -32,7 +32,7 @@ beforeEach(() => {
 describe('Explorer#safeEndSubscription', () => {
     const buildExplorer = (stripeSubscription) => {
         const explorer = Explorer.build({ id: 5, userId: 1, slug: 'kestrel' }, { isNewRecord: false });
-        jest.spyOn(explorer, 'getStripeSubscription').mockResolvedValue(stripeSubscription);
+        explorer.getStripeSubscription = jest.fn().mockResolvedValue(stripeSubscription);
         jest.spyOn(explorer, 'update').mockResolvedValue(explorer);
         return explorer;
     };
@@ -109,8 +109,8 @@ describe('StripeSubscription afterCreate (a plan is chosen again)', () => {
         jest.spyOn(explorer, 'update').mockResolvedValue(explorer);
 
         const subscription = StripeSubscription.build({ id: 3, explorerId: 5, stripePlanId: 2, status: 'active' }, { isNewRecord: false });
-        jest.spyOn(subscription, 'getExplorer').mockResolvedValue(explorer);
-        jest.spyOn(subscription, 'getStripePlan').mockResolvedValue({ slug: 'explorer-150' });
+        subscription.getExplorer = jest.fn().mockResolvedValue(explorer);
+        subscription.getStripePlan = jest.fn().mockResolvedValue({ slug: 'explorer-150' });
 
         await StripeSubscription.options.hooks.afterCreate(subscription, {});
         return explorer;

@@ -10,7 +10,7 @@ const base = { appDomain: 'tryethernal.com', explorerId: 4242, explorerUrl: 'htt
 const trialEnding = () => getTrialEmailContent('trial_ending', { ...base, planPrice: 150, endsAt: new Date('2026-12-18T10:00:00.000Z') });
 const syncStopped = (reason) => getTrialEmailContent('sync_stopped', { ...base, stoppedAt: new Date('2026-12-18T10:00:00.000Z'), reason });
 
-const textOf = html => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&middot;/g, '·').replace(/\s+/g, ' ');
+const textOf = html => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&middot;/g, '·').replace(/\s+/g, ' ').replace(/\s+([.,])/g, '$1');
 
 describe('trial_ending', () => {
     it('Should name the plan, the price and the date of the first charge', () => {
