@@ -112,7 +112,7 @@ const normalize = (address) => {
 /**
  * Checks whether an address belongs to a block list.
  * @param {net.BlockList} list - Block list to check against
- * @param {string} address - IPv4 or IPv6 address
+ * @param {string} ip - IPv4 or IPv6 address
  * @returns {boolean} True if the address is in the list
  */
 const inList = (list, ip) => list.check(ip, net.isIPv4(ip) ? 'ipv4' : 'ipv6');
