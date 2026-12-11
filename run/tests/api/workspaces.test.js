@@ -40,6 +40,23 @@ describe(`GET ${BASE_URL}/:id/tokenTransfers`, () => {
     });
 });
 
+describe(`GET ${BASE_URL}/:id/tokenTransfers scoping`, () => {
+    beforeEach(() => jest.clearAllMocks());
+
+    it('Should use the authorized workspace and ignore one supplied in the request body', (done) => {
+        jest.spyOn(db, 'getWorkspaceTokenTransfers').mockResolvedValueOnce([]);
+
+        request.get(`${BASE_URL}/1/tokenTransfers`)
+            .query({ page: 1, itemsPerPage: 10 })
+            .send({ data: { workspace: { id: 999, name: 'Victim Workspace' }, firebaseUserId: 'victim-uid' } })
+            .expect(200)
+            .then(() => {
+                expect(db.getWorkspaceTokenTransfers).toHaveBeenCalledWith(1, '1', '10', undefined, undefined, undefined);
+                done();
+            });
+    });
+});
+
 describe(`DELETE ${BASE_URL}/:id`, () => {
     beforeEach(() => jest.clearAllMocks());
 

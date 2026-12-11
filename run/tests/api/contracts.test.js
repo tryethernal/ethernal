@@ -10,6 +10,7 @@ require('../mocks/lib/utils');
 require('../mocks/middlewares/workspaceAuth');
 require('../mocks/middlewares/auth');
 const db = require('../../lib/firebase');
+const workspaceAuthMiddleware = require('../../middlewares/workspaceAuth');
 const Lock = require('../../lib/lock');
 const processContractVerification = require('../../lib/processContractVerification');
 
@@ -388,14 +389,50 @@ describe(`GET ${BASE_URL}/:address/logs`, () => {
 });
 
 describe(`POST ${BASE_URL}/:address/watchedPaths`, () => {
-    it('Should update the watchedPaths field', (done) => {
+    const mockAuthorization = (authenticated) => workspaceAuthMiddleware.mockImplementationOnce((req, res, next) => {
+        req.query.firebaseUserId = 'owner-uid';
+        req.query.workspace = { id: 7, name: 'Owner Workspace' };
+        req.query.authenticated = authenticated;
+        next();
+    });
+
+    it('Should update the watchedPaths field for the owner', (done) => {
+        mockAuthorization(true);
+
         request.post(`${BASE_URL}/0x123/watchedPaths`)
-            .send({ data: { workspace: 'My Workspace', address: '0x123', watchedPaths: JSON.stringify([]) }})
+            .send({ data: { workspace: 'Owner Workspace', address: '0x123', watchedPaths: JSON.stringify([]) }})
             .expect(200)
             .then(() => {
-                expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x123', {
+                expect(db.storeContractData).toHaveBeenCalledWith('owner-uid', 'Owner Workspace', '0x123', {
                     watchedPaths: "[]"
                 });
+                done();
+            });
+    });
+
+    it('Should use the authorized user and workspace, not the ones in the request body', (done) => {
+        mockAuthorization(true);
+
+        request.post(`${BASE_URL}/0x123/watchedPaths`)
+            .send({ data: { firebaseUserId: 'victim-uid', workspace: 'Victim Workspace', watchedPaths: JSON.stringify([]) }})
+            .expect(200)
+            .then(() => {
+                expect(db.storeContractData).toHaveBeenCalledTimes(1);
+                expect(db.storeContractData).toHaveBeenCalledWith('owner-uid', 'Owner Workspace', '0x123', {
+                    watchedPaths: "[]"
+                });
+                done();
+            });
+    });
+
+    it('Should return 404 and not write when the caller is not the owner', (done) => {
+        mockAuthorization(false);
+
+        request.post(`${BASE_URL}/0x123/watchedPaths`)
+            .send({ data: { workspace: 'Owner Workspace', watchedPaths: JSON.stringify([]) }})
+            .expect(404)
+            .then(() => {
+                expect(db.storeContractData).not.toHaveBeenCalled();
                 done();
             });
     });
