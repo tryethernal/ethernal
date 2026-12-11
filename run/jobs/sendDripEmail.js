@@ -10,7 +10,7 @@ const db = require('../lib/firebase');
 const Analytics = require('../lib/analytics');
 const { getAppDomain, getMailjetPublicKey, getMailjetPrivateKey, getDemoExplorerSender, getDripUnsubscribeSecret, getNodeEnv } = require('../lib/env');
 const { isDripEmailEnabled } = require('../lib/flags');
-const { getEmailContent } = require('../emails/drip-content');
+const { getEmailContent, STEPS } = require('../emails/drip-content');
 const { encode } = require('../lib/crypto');
 const crypto = require('crypto');
 
@@ -47,7 +47,7 @@ function generateUnsubscribeToken(email) {
  * @param {number} job.data.step - Drip email step number (1, 4, 5 or 6)
  * @param {number} [job.data.scheduleId] - DemoDripSchedule row ID to claim
  * @returns {Promise<void>}
- * @throws {Error} If drip emails are disabled, the step has no content, a migration email has no
+ * @throws {Error} If drip emails are disabled, a migration email has no
  *   explorer to link to, or the Mailjet send fails
  */
 module.exports = async (job) => {
@@ -67,6 +67,14 @@ module.exports = async (job) => {
             logger.info('Drip email skipped (unsubscribed, cancelled, or already sent)', { scheduleId, step });
             return;
         }
+    }
+
+    // A job queued before steps 2 and 3 were removed: skip its row rather than fail until the retries run out
+    if (!STEPS.includes(step)) {
+        if (scheduleId)
+            await db.skipDripEmail(scheduleId);
+        logger.info('Drip email skipped (step no longer exists)', { scheduleId, step });
+        return;
     }
 
     const appDomain = getAppDomain();

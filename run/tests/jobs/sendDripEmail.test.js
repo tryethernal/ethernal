@@ -6,6 +6,7 @@ require('../mocks/models');
 jest.mock('../../lib/firebase', () => ({
     getDripScheduleById: jest.fn(),
     claimDripEmail: jest.fn(),
+    skipDripEmail: jest.fn(),
     releaseDripEmail: jest.fn()
 }));
 
@@ -35,6 +36,7 @@ beforeEach(() => {
     db.getDripScheduleById.mockResolvedValue({ id: 1, explorerId: 10, skipped: false, sentAt: null });
     db.claimDripEmail.mockResolvedValue(true);
     db.releaseDripEmail.mockResolvedValue();
+    db.skipDripEmail.mockResolvedValue(1);
 });
 
 describe('sendDripEmail', () => {
@@ -122,6 +124,13 @@ describe('sendDripEmail', () => {
 
         expect(Mailjet.apiConnect().post).not.toHaveBeenCalled();
         expect(db.claimDripEmail).not.toHaveBeenCalled();
+    });
+
+    it.each([2, 3])('Should skip a job queued for the removed step %i instead of failing', async (step) => {
+        await expect(sendDripEmail(job({ step }))).resolves.toBeUndefined();
+
+        expect(db.skipDripEmail).toHaveBeenCalledWith(1);
+        expect(Mailjet.apiConnect().post).not.toHaveBeenCalled();
     });
 
     it('Should throw if drip emails are not enabled', async () => {
