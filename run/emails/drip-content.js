@@ -427,6 +427,9 @@ const steps = {
 /** Step numbers that have content, in send order. */
 const STEPS = Object.keys(steps).map(Number);
 
+/** Hours after demo creation at which each step is sent (used by createDripSchedule). */
+const SEND_OFFSET_HOURS = { 1: 0, 4: 72, 5: 120, 6: 168 };
+
 /**
  * Gets email content for a drip step.
  * @param {number} step - Step number (1, 4, 5 or 6)
@@ -445,4 +448,4 @@ function getEmailContent(step, data) {
     return generator(data);
 }
 
-module.exports = { getEmailContent, STEPS, PLANS, TRIAL };
+module.exports = { getEmailContent, STEPS, SEND_OFFSET_HOURS, PLANS, TRIAL };

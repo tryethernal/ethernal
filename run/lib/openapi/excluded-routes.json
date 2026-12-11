@@ -38,6 +38,7 @@
     "POST /contracts/verify",
     "POST /demo/explorers",
     "POST /demo/explorers/:id/v2_dexes",
+    "POST /demo/unsubscribe",
     "POST /erc721Tokens/:address/:tokenId/reload",
     "POST /faucets/:id/drip",
     "POST /marketing/feedback",

@@ -395,8 +395,7 @@ describe(`POST ${BASE_URL}/explorers`, () => {
         jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 1 });
         jest.spyOn(db, 'createExplorerFromOptions').mockResolvedValueOnce({ id: 1, slug: 'slug' });
         jest.spyOn(db, 'createDripSchedule').mockResolvedValueOnce([
-            { id: 10, step: 1 }, { id: 11, step: 2 }, { id: 12, step: 3 },
-            { id: 13, step: 4 }, { id: 14, step: 5 }, { id: 15, step: 6 }
+            { id: 10, step: 1 }, { id: 13, step: 4 }, { id: 14, step: 5 }, { id: 15, step: 6 }
         ]);
         ProviderConnector.mockImplementationOnce(() => ({
             fetchNetworkId: jest.fn().mockResolvedValueOnce(1)

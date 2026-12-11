@@ -1,4 +1,4 @@
-const { getEmailContent, STEPS, PLANS } = require('../../emails/drip-content');
+const { getEmailContent, STEPS, SEND_OFFSET_HOURS, PLANS } = require('../../emails/drip-content');
 
 describe('drip-content', () => {
     const utm = (step) => `utm_source=drip&utm_medium=email&utm_campaign=demo_drip_step_${step}`;
@@ -13,6 +13,10 @@ describe('drip-content', () => {
 
     it('Should have exactly the four kept steps', () => {
         expect(STEPS).toEqual([1, 4, 5, 6]);
+    });
+
+    it('Should send them at +0h, +72h, +120h and +168h', () => {
+        expect(SEND_OFFSET_HOURS).toEqual({ 1: 0, 4: 72, 5: 120, 6: 168 });
     });
 
     it('Should throw for removed and unknown steps', () => {
