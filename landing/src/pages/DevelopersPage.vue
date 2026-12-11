@@ -5,7 +5,7 @@
                 <div class="text-overline mb-1" style="letter-spacing: 0.1em; color: #5DAAE0; font-size: 11px;">USE CASE</div>
                 <h1 class="font-heading text-white mb-2" style="font-weight: 700; font-size: clamp(1.5rem, 3vw, 2.2rem); letter-spacing: -0.02em;">Built for Developers</h1>
                 <p style="color: var(--text-secondary); max-width: 500px; line-height: 1.6; font-size: 0.95rem;">
-                    A visual debugger for your local chain. See every transaction, trace reverts, and interact with contracts without writing logging code.
+                    A visual explorer for your local chain. See every transaction, decode calls and events, and interact with contracts without writing logging code.
                 </p>
             </div>
 
@@ -46,7 +46,7 @@
                 compact
                 icon="mdi-bug"
                 title="Debug Failed Transactions"
-                description="When a transaction reverts, see the full call trace with the exact revert reason. Stop guessing why your tests fail. See the complete execution path in one click."
+                description="When a transaction reverts, see the full call trace with the exact revert reason, on chains whose node supports debug tracing. Call traces are not recorded yet for local Anvil chains."
                 :reverse="true"
             >
                 <template #visual>
@@ -153,7 +153,7 @@
             </FeatureSection>
         </v-container>
 
-        <LandingCTA />
+        <LandingCTA flow="private" />
     </LandingLayout>
 </template>
 

@@ -242,7 +242,7 @@ const route = useRoute();
 
 // Pages aimed at local-dev users send the navbar CTA to the private (local chain) onboarding flow.
 // Every other page keeps the public explorer flow.
-const PRIVATE_FLOW_PATHS = ['/anvil-block-explorer', '/hardhat-block-explorer', '/ganache-block-explorer', '/local-block-explorer'];
+const PRIVATE_FLOW_PATHS = ['/anvil-block-explorer', '/hardhat-block-explorer', '/ganache-block-explorer', '/local-block-explorer', '/developers'];
 const ctaFlow = computed(() => PRIVATE_FLOW_PATHS.includes(route.path.replace(/\/$/, '')) ? 'private' : 'public');
 const scrolled = ref(false);
 const drawer = ref(false);
