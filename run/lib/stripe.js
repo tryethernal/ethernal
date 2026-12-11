@@ -134,9 +134,10 @@ const updateExplorerSubscription = async (stripeSubscription) => {
 /**
  * Subscription statuses that keep the user on the premium plan. A failed renewal (`past_due`) stays here while
  * Stripe retries the payment: downgrading would shrink the user's private workspaces to the free retention
- * limit, and the daily retention job would then delete their history.
+ * limit, and the daily retention job would then delete their history. `incomplete` (first payment not made yet)
+ * is deliberately absent: it neither grants nor removes premium.
  */
-const PREMIUM_STATUSES = ['active', 'past_due', 'trialing', 'incomplete'];
+const PREMIUM_STATUSES = ['active', 'past_due', 'trialing'];
 
 /**
  * Subscription statuses that mean the subscription is really over and the user goes back to the free plan.

@@ -374,7 +374,7 @@ describe('User plan from subscription status', () => {
         mockSubscriptionList.mockResolvedValue({ data: [] });
     });
 
-    it.each(['active', 'past_due', 'trialing', 'incomplete'])('Should keep the plan premium when status is %s', async (status) => {
+    it.each(['active', 'past_due', 'trialing'])('Should keep the plan premium when status is %s', async (status) => {
         await handleStripeSubscriptionUpdate({ id: 'sub_1', customer: 'cus_1', metadata: {}, status });
 
         expect(db.updateUserPlan).toHaveBeenCalledTimes(1);
@@ -394,8 +394,8 @@ describe('User plan from subscription status', () => {
         expect(db.updateUserPlan).toHaveBeenCalledWith('abcd', 'free');
     });
 
-    it('Should not change the plan for a status it does not know', async () => {
-        await handleStripeSubscriptionUpdate({ id: 'sub_1', customer: 'cus_1', metadata: {}, status: 'paused' });
+    it.each(['paused', 'incomplete'])('Should not change the plan when status is %s', async (status) => {
+        await handleStripeSubscriptionUpdate({ id: 'sub_1', customer: 'cus_1', metadata: {}, status });
 
         expect(db.updateUserPlan).not.toHaveBeenCalled();
     });

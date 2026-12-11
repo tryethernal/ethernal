@@ -77,6 +77,11 @@ describe('User', () => {
             jest.spyOn(sequelize, 'transaction').mockImplementation(callback => callback(transaction));
         });
 
+        /**
+         * Builds a user instance on the given plan.
+         * @param {string} plan - 'free' or 'premium'
+         * @returns {Object} User model instance
+         */
         const buildUser = (plan) => {
             const user = User.build({ id: 5, plan });
             user.createWorkspace = createWorkspace;
