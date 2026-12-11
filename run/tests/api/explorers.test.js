@@ -1637,6 +1637,24 @@ describe(`GET ${BASE_URL}/search`, () => {
             });
     });
 
+    it('Should not expose the admin user id nor the workspace name', (done) => {
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({
+            stripeSubscription: { stripePlan: { capabilities: {}}},
+            slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}},
+            admin: { firebaseUserId: 'secret-firebase-id' },
+            workspace: { id: 12, name: 'secret-private-workspace', public: false, storageEnabled: true }
+        });
+        request.get(`${BASE_URL}/search?domain=ethernal.ethernal.com`)
+            .expect(200)
+            .then(({ body, text }) => {
+                expect(body.explorer.admin).toBeUndefined();
+                expect(body.explorer.workspace).toEqual({ id: 12, public: false, storageEnabled: true });
+                expect(text).not.toContain('secret-firebase-id');
+                expect(text).not.toContain('secret-private-workspace');
+                done();
+            });
+    });
+
     it('Should return the corresponding explorer when passed a domain', (done) => {
         jest.spyOn(db, 'getPublicExplorerParamsByDomain').mockResolvedValueOnce({
             stripeSubscription: { stripePlan: { capabilities: { nativeToken: true, totalSupply: '1' }}},

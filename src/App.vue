@@ -269,10 +269,9 @@ function setupPublicExplorer(explorer) {
                 }
             });
     }
+    // No user id nor workspace name here: the API resolves the workspace from the host the explorer is served on.
     initWorkspace({
-        firebaseUserId: explorer.admin.firebaseUserId,
         public: explorer.workspace.public,
-        name: explorer.workspace.name,
         networkId: explorer.chainId,
         rpcServer: explorer.rpcServer,
         storageEnabled: explorer.workspace.storageEnabled,

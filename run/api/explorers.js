@@ -46,6 +46,7 @@ const PM2 = require('../lib/pm2');
 const db = require('../lib/firebase');
 const { isChainAllowed } = require('../lib/chains');
 const { getSupportedOpNetworks, isOpNetworkSupported } = require('../lib/opNetworks');
+const { findExplorerByDomain } = require('../lib/explorerHost');
 const authMiddleware = require('../middlewares/auth');
 const stripeMiddleware = require('../middlewares/stripe');
 const secretMiddleware = require('../middlewares/secret');
@@ -1348,8 +1349,6 @@ router.get('/search', async (req, res, next) => {
         if (!data.domain || typeof data.domain !== 'string')
             return managedError(new Error('Missing parameters.'), req, res);
 
-        let explorer;
-
         // Workaround for saas version that is hosted on app.
         if (!isSelfHosted() && data.domain == `app.${getAppDomain()}`)
             return res.sendStatus(200);
@@ -1357,13 +1356,7 @@ router.get('/search', async (req, res, next) => {
         if (data.domain == getAppDomain())
             return res.sendStatus(200);
 
-        if (data.domain.endsWith(getAppDomain())) {
-            const slug = data.domain.split(`.${getAppDomain()}`)[0];
-            explorer = await db.getPublicExplorerParamsBySlug(slug);
-        }
-
-        if (!explorer)
-            explorer = await db.getPublicExplorerParamsByDomain(data.domain); // This method will return null if the current explorer plan doesn't have the "customDomain" capability
+        const explorer = await findExplorerByDomain(data.domain);
 
         if (!explorer)
             return res.status(400).json({ error: "Couldn't find explorer.", mainDomain: getAppDomain() });
@@ -1381,13 +1374,18 @@ router.get('/search', async (req, res, next) => {
             name: explorer.name,
             rpcServer: explorer.rpcServer,
             slug: explorer.slug,
-            admin: explorer.admin,
-            workspace: explorer.workspace,
             gasAnalyticsEnabled: explorer.gasAnalyticsEnabled,
             displayTopAccounts: explorer.displayTopAccounts,
             isDemo: explorer.isDemo,
             mainDomain: getAppDomain()
         };
+
+        // The admin user id and the workspace name are identities used to query workspace data: they must not be served unauthenticated.
+        // The frontend doesn't need them, the workspace is resolved from the request host (see middlewares/workspaceAuth).
+        if (explorer.workspace) {
+            const { name, ...workspace } = explorer.workspace;
+            fields['workspace'] = workspace;
+        }
 
         fields['token'] = capabilities.nativeToken ? explorer.token : 'ether';
         fields['themes'] = capabilities.branding ? explorer.themes : { 'light': {}};

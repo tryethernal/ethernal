@@ -36,6 +36,7 @@ export default ({ mode }) => {
                 '^/api/*': {
                     target: 'http://host.docker.internal:8888',
                     changeOrigin: true,
+                    xfwd: true, // Public explorers are resolved by the API from the original host (X-Forwarded-Host)
                 }
             }
         },

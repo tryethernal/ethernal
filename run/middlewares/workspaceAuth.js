@@ -9,6 +9,7 @@ const db = require('../lib/firebase');
 const { sanitize, getEnv }  = require('../lib/utils');
 const { decrypt, decode, encode } = require('../lib/crypto');
 const logger = require('../lib/logger');
+const { findExplorerByDomain, getRequestHost } = require('../lib/explorerHost');
 
 module.exports = async (req, res, next) => {
     let firebaseUser = {};
@@ -17,10 +18,23 @@ module.exports = async (req, res, next) => {
     const data = { ...req.body.data, ...req.query, ...pusherData };
 
     try {
+        // Public explorers don't send any identity: the workspace is the one of the explorer served on the request host.
+        let resolvedFromHost = false;
+        if (!data.workspace && !data.firebaseUserId) {
+            const host = getRequestHost(req);
+            const explorer = host ? await findExplorerByDomain(host) : null;
+            if (explorer && explorer.stripeSubscription && explorer.admin && explorer.workspace) {
+                data.firebaseUserId = explorer.admin.firebaseUserId;
+                data.workspace = explorer.workspace.name;
+                resolvedFromHost = true;
+            }
+        }
+
         if (!data.workspace)
             throw new Error('Missing parameter');
 
-        if (authorizationHeader) {
+        // When resolved from the host, access is anonymous: credentials sent along (a stale token for instance) are ignored.
+        if (!resolvedFromHost && authorizationHeader) {
             const headerSplit = authorizationHeader.split('Bearer ');
             if (headerSplit.length > 1) {
                 const jwtToken = headerSplit[1];
@@ -40,7 +54,7 @@ module.exports = async (req, res, next) => {
             else
                 throw new Error(`Invalid authorization header`);
         }
-        else if (data.firebaseAuthToken) {
+        else if (!resolvedFromHost && data.firebaseAuthToken) {
             firebaseUser = await getAuth().verifyIdToken(data.firebaseAuthToken);
         }
 
