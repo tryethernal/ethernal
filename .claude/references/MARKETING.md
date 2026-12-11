@@ -379,6 +379,9 @@ Feature flag: `isDripEmailEnabled()` in `run/lib/flags.js`.
 
 ### Identity & attribution
 
+- **The app resets the PostHog identity only when there is an identified user to drop.** `src/stores/user.js` `updateUser(null)` calls `posthog.reset()` only if `posthog.get_property('$user_state') === 'identified'` (logout, expired session). A logged-out page load must not reset: the shared `.tryethernal.com` cookie carries the landing/blog visitor's anonymous id and first-touch data (`$initial_*` UTM and referrer) into signup, and a reset destroys both. `tests/unit/stores/user.spec.js` pins the property name, so an SDK upgrade that drops `$user_state` fails CI.
+- **Landing/blog events are personless** (`person_profiles: 'identified_only'`), so they carry no person properties. Channel reports on anonymous visitors must use event properties (`$referring_domain`, `utm_*`) or `$session_entry_*`, not `$initial_*` person properties, which show "(direct)" by design.
+
 ### App build args & host allowlist
 
 - **The app only sends events if its build has PostHog env vars.** `Dockerfile.caddyfile` (app-build stage) takes `VITE_POSTHOG_API_KEY`, `VITE_POSTHOG_API_HOST` and `VITE_POSTHOG_ALLOWED_HOSTS`; the `deploy_caddy` job in `.github/workflows/test_and_deploy.yml` passes them as literal build args (`phc_...` project key = public, write-only; host `/ingest`, the Caddy proxy; allowlist `app.tryethernal.com`).
@@ -413,10 +416,10 @@ When adding a new outbound link to a tryethernal.com surface from anywhere we co
 
 | Event | Source | Properties |
 |-------|--------|------------|
-| `auth:user_signup` | `run/jobs/processUser.js` | $set: email, plan, can_trial |
+| `auth:user_signup` | `run/jobs/processUser.js`, enqueued once by the `User` afterCreate hook (`run/models/user.js`) | $set: email, plan, can_trial; source, flow, chain (passed by the caller as the `signupContext` create option, default source `direct`) |
 | `auth:user_signin` | `run/api/users.js` | (none) |
 | `workspace:workspace_create` | `run/models/workspace.js` afterCreate hook | (none) |
-| `explorer:explorer_create` | `run/models/explorer.js` afterCreate hook | is_demo, onboarding_source, chain |
+| `explorer:explorer_create` | `run/models/explorer.js` afterCreate hook | is_demo, onboarding_source (`onboarding` or `dashboard`), chain (caller-supplied, null if none); both come from the create options set in `User.createExplorerFromOptions` |
 | `explorer:subscription_create` | `run/models/stripesubscription.js` | is_demo, plan_slug, status, is_onboarding |
 | `explorer:subscription_update` | `run/models/stripesubscription.js` | is_demo, plan_slug, status |
 | `explorer:subscription_delete` | `run/models/stripesubscription.js` | is_demo, plan_slug |

@@ -19,7 +19,6 @@ const { encrypt, firebaseHash, encode } = require('../lib/crypto');
 const { sanitize, withTimeout } = require('../lib/utils');
 const { ProviderConnector } = require('../lib/rpc');
 const db = require('../lib/firebase');
-const { enqueue } = require('../lib/queue');
 const { managedError, unmanagedError } = require('../lib/errors');
 const { isChainAllowed } = require('../lib/chains');
 
@@ -114,6 +113,10 @@ router.post('/setup', setupRateLimit, async (req, res, next) => {
             plan: plan,
             passwordSalt,
             passwordHash
+        }, {
+            source: 'onboarding',
+            flow: data.path,
+            chain: data.chainParam || null
         });
 
         // Create workspace and explorer
@@ -121,7 +124,11 @@ router.post('/setup', setupRateLimit, async (req, res, next) => {
         if (data.path === 'public') {
             // createExplorerFromOptions creates its own workspace internally,
             // so we don't create one separately (would cause duplicate name error)
-            const stripePlan = await db.getStripePlan(getDefaultPlanSlug());
+            // A wizard explorer belongs to a real signed-up user: it starts on the free Starter plan, which never
+            // expires. The default plan (demo) expires after 7 days and the explorer would be deleted 48h later.
+            // "Continue with Free" therefore needs no plan change, and a paid trial moves it from here (startTrial).
+            // Without Stripe (self-hosted) the default plan stays in charge.
+            const stripePlan = await db.getStripePlan(isStripeEnabled() ? 'free' : getDefaultPlanSlug());
 
             const options = sanitize({
                 name: data.explorerName,
@@ -163,14 +170,6 @@ router.post('/setup', setupRateLimit, async (req, res, next) => {
 
         // Generate auth token
         const token = encode({ firebaseUserId: uid, apiKey });
-
-        // Enqueue processUser job
-        await enqueue('processUser', `processUser-${user.id}`, {
-            id: user.id,
-            source: 'onboarding',
-            flow: data.path,
-            chain: data.chainParam || null
-        });
 
         const response = { token, user, workspace };
         if (explorer)

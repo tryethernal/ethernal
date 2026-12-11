@@ -675,7 +675,12 @@ router.post('/:id/startTrial', authMiddleware, async (req, res, next) => {
 
         const customer = await stripe.customers.retrieve(subscription.customer);
 
-        await db.createExplorerSubscription(user.id, explorer.id,  plan.id, { ...subscription, customer });
+        // Explorers created by the signup wizard already have a subscription row (free plan): move it to the trial plan.
+        // A second row would leave the old one in place, and an expiring one gets the explorer deleted.
+        if (explorer.stripeSubscription)
+            await db.updateExplorerSubscription(user.id, explorer.id, plan.id, { ...subscription, customer });
+        else
+            await db.createExplorerSubscription(user.id, explorer.id,  plan.id, { ...subscription, customer });
         await db.disableUserTrial(user.id);
 
         res.sendStatus(200);
@@ -1210,7 +1215,8 @@ router.post('/', authMiddleware, async (req, res, next) => {
             chain: data.chain,
             networkId,
             tracing: data.tracing,
-            frontendRpcServer: data.frontendRpcServer
+            frontendRpcServer: data.frontendRpcServer,
+            onboarding_source: 'dashboard'
         };
 
         if (data.faucet && data.faucet.amount && data.faucet.interval)

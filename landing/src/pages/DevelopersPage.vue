@@ -5,7 +5,7 @@
                 <div class="text-overline mb-1" style="letter-spacing: 0.1em; color: #5DAAE0; font-size: 11px;">USE CASE</div>
                 <h1 class="font-heading text-white mb-2" style="font-weight: 700; font-size: clamp(1.5rem, 3vw, 2.2rem); letter-spacing: -0.02em;">Built for Developers</h1>
                 <p style="color: var(--text-secondary); max-width: 500px; line-height: 1.6; font-size: 0.95rem;">
-                    A visual debugger for your local chain. See every transaction, trace reverts, and interact with contracts without writing logging code.
+                    A visual explorer for your local chain. See every transaction, decode calls and events, and interact with contracts without writing logging code.
                 </p>
             </div>
 
@@ -14,7 +14,7 @@
                 compact
                 icon="mdi-flash"
                 title="Instant Setup"
-                description="Connect any EVM chain with just an RPC URL. For Hardhat and Foundry, install the plugin and every transaction syncs automatically. No infrastructure to manage."
+                description="Connect any EVM chain with just an RPC URL. On Hardhat 2, install the hardhat-ethernal plugin; with Foundry (Anvil) or any other node, run the Ethernal CLI. Either way every transaction syncs automatically. No infrastructure to manage."
             >
                 <template #visual>
                     <div class="browser-preview">
@@ -46,7 +46,7 @@
                 compact
                 icon="mdi-bug"
                 title="Debug Failed Transactions"
-                description="When a transaction reverts, see the full call trace with the exact revert reason. Stop guessing why your tests fail. See the complete execution path in one click."
+                description="When a transaction reverts, see the full call trace with the exact revert reason, on chains whose node supports debug tracing. Call traces are not recorded yet for local Anvil chains."
                 :reverse="true"
             >
                 <template #visual>
@@ -153,7 +153,7 @@
             </FeatureSection>
         </v-container>
 
-        <LandingCTA />
+        <LandingCTA flow="private" />
     </LandingLayout>
 </template>
 
@@ -166,10 +166,10 @@ import LandingCTA from '@/components/LandingCTA.vue';
 useHead({
     title: 'For Developers — Ethernal Block Explorer',
     meta: [
-        { name: 'description', content: 'Hardhat and Foundry integration, API access, WebSocket sync. Build faster with a block explorer that fits your dev workflow.' },
+        { name: 'description', content: 'Hardhat plugin, CLI for Foundry and other nodes, API access, WebSocket sync. Build faster with a block explorer that fits your dev workflow.' },
         { property: 'og:type', content: 'website' },
         { property: 'og:title', content: 'For Developers — Ethernal Block Explorer' },
-        { property: 'og:description', content: 'Hardhat and Foundry integration, API access, WebSocket sync. Build faster with a block explorer that fits your dev workflow.' },
+        { property: 'og:description', content: 'Hardhat plugin, CLI for Foundry and other nodes, API access, WebSocket sync. Build faster with a block explorer that fits your dev workflow.' },
         { property: 'og:url', content: 'https://tryethernal.com/developers' },
         { property: 'og:image', content: 'https://tryethernal.com/images/og-image.png' },
         { name: 'twitter:card', content: 'summary_large_image' },
@@ -184,7 +184,7 @@ useHead({
                 "@context": "https://schema.org",
                 "@type": "WebPage",
                 "name": "For Developers — Ethernal Block Explorer",
-                "description": "Hardhat and Foundry integration, API access, WebSocket sync. Build faster with a block explorer that fits your dev workflow.",
+                "description": "Hardhat plugin, CLI for Foundry and other nodes, API access, WebSocket sync. Build faster with a block explorer that fits your dev workflow.",
                 "url": "https://tryethernal.com/developers"
             })
         },

@@ -4252,12 +4252,13 @@ const getUser = async (id, extraFields = []) => {
  * @param {string} data.apiKey - API key
  * @param {string} [data.stripeCustomerId] - Stripe customer ID
  * @param {string} [data.plan] - User plan
+ * @param {Object} [signupContext] - Signup context (source, flow, chain) reported on the auth:user_signup event
  * @returns {Promise<Object|null>} The created user or null
  */
-const createUser = async (uid, data) => {
+const createUser = async (uid, data, signupContext) => {
     if (!uid || !data) throw new Error('Missing parameter.');
 
-    const user = await User.safeCreate(uid, data.email, data.apiKey, data.stripeCustomerId, data.plan, data.explorerSubscriptionId, data.passwordHash, data.passwordSalt, data.qnId);
+    const user = await User.safeCreate(uid, data.email, data.apiKey, data.stripeCustomerId, data.plan, data.explorerSubscriptionId, data.passwordHash, data.passwordSalt, data.qnId, signupContext);
     return user ? user.toJSON() : null;
 };
 
