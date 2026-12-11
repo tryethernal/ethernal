@@ -17,6 +17,7 @@ const { firebaseHash }  = require('./crypto');
 const { ORBIT_L2_TO_L1_LOG_TOPIC } = require('../constants/orbit');
 const { sanitize, withTimeout } = require('./utils');
 const etherscanQueries = require('./etherscanQueries');
+const { SEND_OFFSET_HOURS: DRIP_SEND_OFFSET_HOURS } = require('../emails/drip-content');
 
 const ACTIVE_WALLET_COUNT_CACHE_TTL_SECONDS = 300;
 // Postgres statement_timeout (ms) applied to every Etherscan query; for getClosestBlockNumber it covers the whole search
@@ -5150,20 +5151,19 @@ const upsertSentryPipelineRun = async (data) => {
 
 /**
  * Creates drip schedule rows for a demo explorer.
- * Inserts 6 rows with pre-calculated sendAt timestamps.
+ * Inserts 4 rows (steps 1, 4, 5 and 6, at +0h, +72h, +120h and +168h) with pre-calculated sendAt timestamps.
+ * Steps 2 and 3 no longer exist, see emails/drip-content.js.
  * @param {number} explorerId - Explorer ID
  * @param {string} email - Recipient email
  * @returns {Promise<DemoDripSchedule[]>} Created schedule rows
  */
 const createDripSchedule = async (explorerId, email) => {
     const now = new Date();
-    // Step offsets in hours: instant, +6h, +24h, +72h, +120h, +168h
-    const offsets = [0, 6, 24, 72, 120, 168];
 
-    const rows = offsets.map((offsetHours, index) => ({
+    const rows = Object.entries(DRIP_SEND_OFFSET_HOURS).map(([step, offsetHours]) => ({
         explorerId,
         email,
-        step: index + 1,
+        step: Number(step),
         sendAt: new Date(now.getTime() + offsetHours * 60 * 60 * 1000),
         skipped: false
     }));
@@ -5185,10 +5185,10 @@ const getPendingDripEmails = async () => {
         include: [{
             model: Explorer,
             as: 'explorer',
-            include: [{
-                model: Workspace,
-                as: 'workspace'
-            }]
+            include: [
+                { model: Workspace, as: 'workspace' },
+                { model: StripeSubscription, as: 'stripeSubscription', include: [{ model: StripePlan, as: 'stripePlan' }] }
+            ]
         }],
         order: [['sendAt', 'ASC']],
         limit: 100
@@ -5196,12 +5196,27 @@ const getPendingDripEmails = async () => {
 };
 
 /**
- * Marks a drip schedule row as sent.
+ * Claims a drip schedule row before its email is sent. The row is marked as sent in a single
+ * conditional update, so when two jobs race for the same row only one gets true and sends.
+ * @param {number} id - DemoDripSchedule ID
+ * @returns {Promise<boolean>} True if this caller got the row, false if it was already sent or skipped
+ */
+const claimDripEmail = async (id) => {
+    const [count] = await DemoDripSchedule.update(
+        { sentAt: new Date() },
+        { where: { id, sentAt: null, skipped: false } }
+    );
+    return count > 0;
+};
+
+/**
+ * Hands a claimed drip schedule row back (sentAt = null) when its email could not be sent,
+ * so processDripEmails picks it up again on its next run.
  * @param {number} id - DemoDripSchedule ID
  * @returns {Promise<void>}
  */
-const markDripEmailSent = async (id) => {
-    await DemoDripSchedule.update({ sentAt: new Date() }, { where: { id } });
+const releaseDripEmail = async (id) => {
+    await DemoDripSchedule.update({ sentAt: null }, { where: { id } });
 };
 
 /**
@@ -5223,6 +5238,20 @@ const skipDripEmailsForEmail = async (email) => {
     const [count] = await DemoDripSchedule.update(
         { skipped: true },
         { where: { email, sentAt: null, skipped: false } }
+    );
+    return count;
+};
+
+/**
+ * Skips one pending drip email.
+ * Used for steps that no longer exist and for emails that don't apply to this explorer (permanent demos).
+ * @param {number} id - DemoDripSchedule ID
+ * @returns {Promise<number>} Number of rows updated
+ */
+const skipDripEmail = async (id) => {
+    const [count] = await DemoDripSchedule.update(
+        { skipped: true },
+        { where: { id, sentAt: null, skipped: false } }
     );
     return count;
 };
@@ -5641,8 +5670,10 @@ module.exports = {
     getOpWithdrawalProof: getOpWithdrawalProof,
     createDripSchedule,
     getPendingDripEmails,
-    markDripEmailSent,
+    claimDripEmail,
+    releaseDripEmail,
     getDripScheduleById,
     skipDripEmailsForEmail,
+    skipDripEmail,
     skipDripEmailsForExplorer
 };

@@ -26,6 +26,7 @@ jest.mock('../../../models/index.js', () => ({
     OpDeposit: require('./OpDeposit').OpDeposit,
     OpWithdrawal: require('./OpWithdrawal').OpWithdrawal,
     SentryPipelineRun: require('./SentryPipelineRun').SentryPipelineRun,
+    DemoDripSchedule: require('./DemoDripSchedule').DemoDripSchedule,
     RpcHealthCheck: require('./RpcHealthCheck').RpcHealthCheck,
     sequelize: {
         transaction: jest.fn(cb => cb()),
@@ -60,6 +61,7 @@ const { OpOutput } = require('./OpOutput');
 const { OpDeposit } = require('./OpDeposit');
 const { OpWithdrawal } = require('./OpWithdrawal');
 const { SentryPipelineRun } = require('./SentryPipelineRun');
+const { DemoDripSchedule } = require('./DemoDripSchedule');
 const { RpcHealthCheck } = require('./RpcHealthCheck');
 
 module.exports = {
@@ -93,5 +95,6 @@ module.exports = {
     OpDeposit,
     OpWithdrawal,
     SentryPipelineRun,
+    DemoDripSchedule,
     RpcHealthCheck
 };

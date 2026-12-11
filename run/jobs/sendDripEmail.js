@@ -12,7 +12,6 @@ const { getAppDomain, getMailjetPublicKey, getMailjetPrivateKey, getDemoExplorer
 const { isDripEmailEnabled } = require('../lib/flags');
 const { getEmailContent } = require('../emails/drip-content');
 const { encode } = require('../lib/crypto');
-const { Explorer } = require('../models');
 const crypto = require('crypto');
 
 /**
@@ -37,20 +36,22 @@ function generateUnsubscribeToken(email) {
 }
 
 /**
- * Sends a drip email for a given step and enqueues the next step if applicable.
+ * Sends a drip email for a given step.
+ * The schedule row is claimed (marked as sent) before the email goes out, so two jobs for the
+ * same row can't both send it. If Mailjet fails, the row is handed back and the job fails;
+ * processDripEmails picks the row up again on its next run.
  * @param {Object} job - BullMQ job object
  * @param {Object} job.data - Job payload
  * @param {string} job.data.email - Recipient email address
  * @param {string} job.data.explorerSlug - Demo explorer slug
- * @param {number} job.data.step - Drip email step number
- * @param {string} [job.data.activitySummary] - Optional activity summary for personalization
- * @param {string} [job.data.teamContext] - Optional team context for personalization
- * @param {number} [job.data.scheduleId] - DemoDripSchedule row ID to mark as sent
+ * @param {number} job.data.step - Drip email step number (1, 4, 5 or 6)
+ * @param {number} [job.data.scheduleId] - DemoDripSchedule row ID to claim
  * @returns {Promise<void>}
- * @throws {Error} If Mailjet is not enabled or send fails
+ * @throws {Error} If drip emails are disabled, the step has no content, a migration email has no
+ *   explorer to link to, or the Mailjet send fails
  */
 module.exports = async (job) => {
-    const { email, explorerSlug, step, activitySummary, teamContext, scheduleId } = job.data;
+    const { email, explorerSlug, step, scheduleId } = job.data;
 
     if (!isDripEmailEnabled())
         throw new Error('Drip emails have not been enabled.');
@@ -68,32 +69,19 @@ module.exports = async (job) => {
         }
     }
 
-    const mailjet = Mailjet.apiConnect(getMailjetPublicKey(), getMailjetPrivateKey());
     const appDomain = getAppDomain();
     const utm = `utm_source=drip&utm_medium=email&utm_campaign=demo_drip_step_${step}`;
     const explorerLink = `https://${explorerSlug}.${appDomain}?${utm}`;
     const unsubscribeToken = generateUnsubscribeToken(email);
     const unsubscribeUrl = `https://${appDomain}/api/demo/unsubscribe?token=${unsubscribeToken}`;
 
-    // Steps 3-6 link to migration flow; steps 1-2 link to the explorer
+    // Step 1 links to the explorer; steps 4-6 ("Keep my explorer") link to the migration flow
     let migrateUrl = `https://app.${appDomain}?${utm}`;
-    if (step >= 3 && schedule && schedule.explorerId) {
+    if (step >= 4) {
+        if (!schedule || !schedule.explorerId)
+            throw new Error(`Cannot build the migration link for drip step ${step} (${explorerSlug}): no explorer on the schedule row.`);
         const explorerToken = encode({ explorerId: schedule.explorerId });
         migrateUrl = `https://app.${appDomain}/?explorerToken=${explorerToken}&${utm}`;
-    }
-
-    // Load enrichment for steps 3+ (personalized copy)
-    let enrichmentData = {};
-    if (step >= 3 && schedule && schedule.explorerId) {
-        const explorer = await Explorer.findByPk(schedule.explorerId, { attributes: ['enrichment'] });
-        if (explorer?.enrichment && !explorer.enrichment.error) {
-            enrichmentData = {
-                teamContext: explorer.enrichment.companyContext,
-                tailoredBenefits: explorer.enrichment.tailoredBenefits,
-                expirationWarning: explorer.enrichment.expirationWarning,
-                recoveryHook: explorer.enrichment.recoveryHook
-            };
-        }
     }
 
     const content = getEmailContent(step, {
@@ -102,10 +90,7 @@ module.exports = async (job) => {
         migrateUrl,
         email,
         unsubscribeUrl,
-        appDomain,
-        activitySummary,
-        teamContext,
-        ...enrichmentData
+        appDomain
     });
 
     const senderRaw = getDemoExplorerSender();
@@ -122,6 +107,11 @@ module.exports = async (job) => {
         To: [{ Email: email }],
         Subject: content.subject,
         TextPart: content.textPart,
+        // One-click unsubscribe (RFC 8058). Mailjet only adds its own List-Unsubscribe when the message has none.
+        Headers: {
+            'List-Unsubscribe': `<${unsubscribeUrl}>`,
+            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'
+        },
         CustomID: `drip-step-${step}-explorer-${explorerSlug}`,
         TrackOpens: isProd ? 'enabled' : 'disabled',
         TrackClicks: isProd ? 'enabled' : 'disabled'
@@ -130,19 +120,29 @@ module.exports = async (job) => {
     if (content.htmlPart)
         message.HTMLPart = content.htmlPart;
 
-    await mailjet.post('send', { version: 'v3.1' })
-        .request({ Messages: [message] })
-        .catch(error => {
-            logger.error(error);
-            throw error;
-        });
+    // Claim the row before sending. A second job for the same row (the step 1 job from demo creation
+    // and processDripEmails both enqueue it, and processDripEmails enqueues again every 15 minutes
+    // while a job waits) gets false here and does not send.
+    if (scheduleId && !(await db.claimDripEmail(scheduleId))) {
+        logger.info('Drip email skipped (claimed by another job)', { scheduleId, step });
+        return;
+    }
 
-    // Mark as sent AFTER successful Mailjet send — don't rethrow on DB failure
-    // (email was already sent; rethrowing would cause BullMQ to retry and send a duplicate)
     try {
-        if (scheduleId)
-            await db.markDripEmailSent(scheduleId);
+        const mailjet = Mailjet.apiConnect(getMailjetPublicKey(), getMailjetPrivateKey());
+        await mailjet.post('send', { version: 'v3.1' }).request({ Messages: [message] });
+    } catch (error) {
+        logger.error(error.message, { location: 'jobs.sendDripEmail.send', scheduleId, step, error });
+        if (scheduleId) {
+            // If handing the row back fails too, the Mailjet error below is still the one that fails the job
+            await db.releaseDripEmail(scheduleId).catch(releaseError =>
+                logger.error(releaseError.message, { location: 'jobs.sendDripEmail.release', scheduleId, step, error: releaseError }));
+        }
+        throw error;
+    }
 
+    // The email is out. A tracking failure must not fail the job: nothing is left to retry.
+    try {
         const analytics = new Analytics();
         analytics.track(
             `explorer:${explorerSlug}`,
@@ -151,6 +151,6 @@ module.exports = async (job) => {
         );
         analytics.shutdown();
     } catch (err) {
-        logger.error(err.message, { location: 'jobs.sendDripEmail.markSent', scheduleId, step });
+        logger.error(err.message, { location: 'jobs.sendDripEmail.track', scheduleId, step });
     }
 };

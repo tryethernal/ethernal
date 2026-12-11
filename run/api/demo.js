@@ -155,8 +155,8 @@ router.post('/migrateExplorer', authMiddleware, async (req, res, next) => {
 
 /*
     Creates a free demo explorer from a RPC server
-    Demo explorers are deleted after 24 hours. They have a banner on the top of the page with
-    a link to convert to a free trial.
+    Demo explorers go offline after 7 days and are deleted 48 hours later (see removeExpiredExplorers).
+    They have a banner on the top of the page with a link to convert to a free trial.
     Some chainIds are blocked from being used for demo explorers. Those are the ones that have a
     high volume of transactions, already have an explorer, and are likely to be rate limited causing
     the explorer to not function properly.
@@ -230,7 +230,7 @@ router.post('/explorers', async (req, res, next) => {
         if (!explorer)
             return managedError(new Error('Could not create explorer. Please retry.'), req, res);
 
-        // Create drip email schedule (steps 1-6) and send step 1 immediately,
+        // Create drip email schedule (steps 1, 4, 5, 6) and send step 1 immediately,
         // or fall back to the legacy welcome email when drip is not configured
         if (isDripEmailEnabled()) {
             try {
