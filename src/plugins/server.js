@@ -1236,9 +1236,17 @@ export default {
                 return axios.post(resource, { email });
             },
 
-            signUp(email, password, explorerToken) {
+            /**
+             * Creates a user account.
+             * @param {string} email - User email
+             * @param {string} password - User password
+             * @param {string} [explorerToken] - Demo explorer token
+             * @param {{ source?: string, flow?: string }} [signupContext] - Where the signup comes from, reported on the auth:user_signup analytics event
+             * @returns {Promise<{ data: { user: object }}>}
+             */
+            signUp(email, password, explorerToken, signupContext = {}) {
                 const resource = `${envStore.apiRoot}/api/users/signup`;
-                return axios.post(resource, { email, password, explorerToken });
+                return axios.post(resource, { email, password, explorerToken, source: signupContext.source, flow: signupContext.flow });
             },
 
             signIn(email, password, explorerToken) {

@@ -427,7 +427,7 @@ When adding a new outbound link to a tryethernal.com surface from anywhere we co
 
 | Event | Source | Properties |
 |-------|--------|------------|
-| `auth:user_signup` | `run/jobs/processUser.js`, enqueued once by the `User` afterCreate hook (`run/models/user.js`) | $set: email, plan, can_trial; source, flow, chain (passed by the caller as the `signupContext` create option, default source `direct`) |
+| `auth:user_signup` | `run/jobs/processUser.js`, enqueued once by the `User` afterCreate hook (`run/models/user.js`) | $set: email, plan, can_trial; source, flow, chain (passed by the caller as the `signupContext` create option, default source `direct`). Sources: `onboarding` (`/api/onboarding/setup`), `demo_migration` (demo → account via `/api/users/signup`, sent by the migration modal; the route only accepts known values), `quicknode` (`/webhooks/quicknode/provision`). Other signups (e.g. self-hosted setup) report `direct` |
 | `auth:user_signin` | `run/api/users.js` | (none) |
 | `workspace:workspace_create` | `run/models/workspace.js` afterCreate hook | (none) |
 | `explorer:explorer_create` | `run/models/explorer.js` afterCreate hook | is_demo, onboarding_source (`onboarding` or `dashboard`), chain (caller-supplied, null if none); both come from the create options set in `User.createExplorerFromOptions` |

@@ -281,7 +281,7 @@ const signIn = () => {
 const signUp = () => {
     loading.value = true;
     errorMessage.value = null;
-    server.signUp(email.value, password.value)
+    server.signUp(email.value, password.value, undefined, { source: 'demo_migration', flow: 'public' })
         .then(({ data: { user }}) => {
             userStore.updateUser(user);
             migrateExplorer(user.apiToken);
