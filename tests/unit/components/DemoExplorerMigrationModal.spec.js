@@ -84,7 +84,6 @@ describe('DemoExplorerMigrationModal.vue', () => {
     });
 
     it('Should name the plan in the sign-up button and follow the radio', async () => {
-        server.checkEmail.mockRejectedValueOnce(new Error('no account'));
         const wrapper = await mountModal();
 
         wrapper.vm.$.setupState.email = 'owner@example.com';
@@ -125,9 +124,9 @@ describe('DemoExplorerMigrationModal.vue', () => {
         await flushPromises();
 
         const text = body().textContent.replace(/\s+/g, ' ');
+        const summary = [...body().querySelectorAll('.trial-summary dt, .trial-summary dd')].map(e => e.textContent.trim());
         expect(text).toContain('Your explorer is now ready!');
-        expect(text).toContain('Team trial, then $150 / month');
-        expect(text).toContain('Trial ends Dec 18, 2026');
+        expect(summary).toEqual(['Plan', 'Team trial, then $150 / month', 'Trial ends', 'Dec 18, 2026']);
         expect(text).toContain('Add a payment method before Dec 18, 2026 to keep syncing. Without one, your explorer stays online but stops synchronizing blocks.');
         expect(buttonLabels()).toContain('Continue To Dashboard');
     });
@@ -141,7 +140,7 @@ describe('DemoExplorerMigrationModal.vue', () => {
         state.signUp();
         await flushPromises();
 
-        expect(body().textContent.replace(/\s+/g, ' ')).toContain('Trial ends in 7 days');
+        expect(body().querySelector('.trial-summary dd:last-of-type').textContent.trim()).toEqual('in 7 days');
     });
 
     it('Should keep the plan, the email and the password when the trial cannot start', async () => {

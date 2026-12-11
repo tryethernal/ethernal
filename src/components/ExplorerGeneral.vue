@@ -144,7 +144,7 @@ onBeforeUnmount(() => {
     if (refreshInterval.value) clearInterval(refreshInterval.value);
 });
 </script>
-<style scoped>
+<style>
 /* The warning colour fails contrast as text on its own tint: keep the text high-emphasis */
 .trial-alert {
     color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
