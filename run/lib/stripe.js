@@ -10,6 +10,7 @@ const Analytics = require('./analytics');
 const db = require('./firebase');
 const { enqueue } = require('./queue');
 const models = require('../models');
+const { TRIAL_ENDED, getEndReason } = require('./syncStopped');
 const analytics = new Analytics();
 
 /**
@@ -43,7 +44,9 @@ const renewSubscriptionCycle = async (stripeInvoice) => {
 
 /**
  * Handles subscription deletion/cancellation.
- * Removes subscription record from explorer.
+ * Removes the subscription record (which stops syncing) and marks the explorer as "not syncing",
+ * so it stays online and public. A notice for a Stripe subscription that is not the explorer's current
+ * one, or for an explorer that was already ended, changes nothing.
  * @param {Object} stripeSubscription - Stripe subscription object
  * @returns {Promise<string|undefined>} Error message if deletion failed
  * @private
@@ -65,7 +68,57 @@ const deleteExplorerSubscription = async (stripeSubscription) => {
     if (!explorer || !explorer.stripeSubscription || explorer.stripeSubscription.stripeId != stripeSubscription.id)
         return 'Cannot find explorer';
 
-    await db.deleteExplorerSubscription(user.id, explorerId);
+    const reason = getEndReason(explorer.stripeSubscription, stripeSubscription);
+    const ended = await db.endExplorerSubscription(user.id, explorerId, reason);
+    if (!ended)
+        return 'Cannot find explorer';
+
+    if (reason == TRIAL_ENDED)
+        analytics.track(user.id, 'explorer:trial_ended_unsynced', {
+            explorer_id: explorerId,
+            previous_plan_slug: explorer.stripeSubscription.stripePlan.slug,
+            had_card: explorer.stripeSubscription.status == 'trial_with_card'
+        });
+
+    await enqueue('sendTrialEmail', `sendTrialEmail-sync_stopped-${explorerId}-${stripeSubscription.id}`, {
+        type: 'sync_stopped',
+        explorerId,
+        planName: explorer.stripeSubscription.stripePlan.name
+    }, 1, undefined, undefined, true);
+}
+
+/**
+ * Queues the "your trial ends in 3 days" email, for trials without a payment method only.
+ * Stripe sends this notice 3 days before a trial ends. A trial that has a card (on the subscription or as
+ * the customer's default) is charged at the end, so the email would tell the owner to add what they added.
+ * @param {Object} stripeSubscription - Stripe subscription object
+ * @returns {Promise<string|undefined>} Why no email was queued, if none was
+ * @private
+ */
+const sendTrialEndingEmail = async (stripeSubscription) => {
+    if (stripeSubscription.status != 'trialing')
+        return 'Subscription is not trialing';
+
+    const explorerId = parseInt(stripeSubscription.metadata.explorerId);
+    if (!explorerId)
+        return 'Invalid explorer id';
+
+    const user = await db.getUserbyStripeCustomerId(stripeSubscription.customer);
+    if (!user)
+        return 'Cannot find user';
+
+    const explorer = await db.getExplorerById(user.id, explorerId);
+    if (!explorer || !explorer.stripeSubscription || explorer.stripeSubscription.stripeId != stripeSubscription.id)
+        return 'Cannot find explorer';
+
+    const customer = await stripe.customers.retrieve(stripeSubscription.customer);
+    if (stripeSubscription.default_payment_method || customer.default_source || (customer.invoice_settings && customer.invoice_settings.default_payment_method))
+        return 'Trial has a payment method';
+
+    await enqueue('sendTrialEmail', `sendTrialEmail-trial_ending-${explorerId}-${stripeSubscription.id}`, {
+        type: 'trial_ending',
+        explorerId
+    }, 1, undefined, undefined, true);
 }
 
 /**
@@ -103,6 +156,7 @@ const updateExplorerSubscription = async (stripeSubscription) => {
         return 'Cannot find plan';
 
     const stripeCustomer = await stripe.customers.retrieve(stripeSubscription.customer);
+    const wasTrialing = !!explorer.stripeSubscription && ['trial', 'trial_with_card'].indexOf(explorer.stripeSubscription.status) > -1;
 
     if (explorer.stripeSubscription) {
         if (explorer.isDemo && !explorer.stripeSubscription.stripeId) {
@@ -115,14 +169,23 @@ const updateExplorerSubscription = async (stripeSubscription) => {
                 is_trial: stripeSubscription.status == 'trialing',
                 plan_slug: stripePlan.slug
             });
+            if (stripeSubscription.status == 'trialing')
+                analytics.track(user.id, 'explorer:trial_start', { explorer_id: explorerId, plan_slug: stripePlan.slug, source: 'demo' });
         }
         if (explorer.stripeSubscription.isPendingCancelation && stripeSubscription.cancel_at_period_end == false)
             await db.revertExplorerSubscriptionCancelation(user.id, explorerId);
         else
             await db.updateExplorerSubscription(user.id, explorerId, stripePlan.id, { ...stripeSubscription, customer: stripeCustomer });
+
+        // A trial subscription that Stripe now reports as active has had its first paid invoice.
+        if (wasTrialing && stripeSubscription.status == 'active')
+            analytics.track(user.id, 'explorer:trial_converted', { explorer_id: explorerId, plan_slug: stripePlan.slug });
     }
-    else
+    else {
         await db.createExplorerSubscription(user.id, explorerId, stripePlan.id, { ...stripeSubscription, customer: stripeCustomer });
+        if (stripeSubscription.status == 'trialing')
+            analytics.track(user.id, 'explorer:trial_start', { explorer_id: explorerId, plan_slug: stripePlan.slug, source: 'dashboard' });
+    }
 
     if (explorer.v2Dex)
         await enqueue('processExplorerV2Dex', `processExplorerV2Dex-${explorer.v2Dex.id}`, { explorerDexId: explorer.v2Dex.id });
@@ -209,6 +272,17 @@ module.exports = {
             return await deleteExplorerSubscription(data);
         else
             await updatePlan(data);
+    },
+
+    /**
+     * Handles the Stripe notice sent 3 days before a trial ends.
+     * Queues the reminder email for explorer trials that have no payment method.
+     * @param {Object} data - Stripe subscription object
+     * @returns {Promise<string|undefined>} Why no email was queued, if none was
+     */
+    handleStripeTrialWillEnd: async (data) => {
+        if (data.metadata.explorerId)
+            return await sendTrialEndingEmail(data);
     },
 
     /**

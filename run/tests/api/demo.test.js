@@ -1,4 +1,6 @@
 jest.mock('@sentry/node');
+const mockTrack = jest.fn();
+jest.mock('../../lib/analytics', () => jest.fn().mockImplementation(() => ({ track: mockTrack, shutdown: jest.fn() })));
 const mockSubscriptionCreate = jest.fn().mockResolvedValue({ id: 'id' });
 jest.mock('random-word-slugs', () => ({
     generateSlug: jest.fn()
@@ -474,6 +476,56 @@ describe(`POST ${BASE_URL}/migrateExplorerToFreePlan`, () => {
     });
 });
 
+describe(`POST ${BASE_URL}/migrateExplorer plan choice`, () => {
+    describe('with a plan the trial can start on', () => {
+        beforeEach(() => {
+            jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+            jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: true, workspaceId: 3 });
+            jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1, canTrial: true, stripeCustomerId: 'cus_1' });
+            jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ stripePriceId: 'price_chosen' });
+        });
+
+        it('Should start the trial on the plan the visitor chose', async () => {
+            await request.post(`${BASE_URL}/migrateExplorer`)
+                .send({ data: { token: 'token', stripePlanSlug: 'explorer-150' }})
+                .expect(200);
+
+            expect(db.getStripePlan).toHaveBeenCalledWith('explorer-150');
+            expect(mockSubscriptionCreate).toHaveBeenCalledWith(expect.objectContaining({
+                items: [{ price: 'price_chosen' }],
+                metadata: { explorerId: 1 }
+            }));
+        });
+
+        it('Should accept App Chain too', async () => {
+            await request.post(`${BASE_URL}/migrateExplorer`)
+                .send({ data: { token: 'token', stripePlanSlug: 'explorer-500' }})
+                .expect(200);
+
+            expect(db.getStripePlan).toHaveBeenCalledWith('explorer-500');
+        });
+
+        it('Should fall back to the DEMO_TRIAL_SLUG plan when no plan is sent, for a window opened before the change', async () => {
+            await request.post(`${BASE_URL}/migrateExplorer`)
+                .send({ data: { token: 'token' }})
+                .expect(200);
+
+            expect(db.getStripePlan).toHaveBeenCalledWith('slug');
+        });
+    });
+
+    it.each(['free', 'enterprise', 'demo', 'quicknode'])('Should refuse %s as a trial plan', async (slug) => {
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+
+        await request.post(`${BASE_URL}/migrateExplorer`)
+            .send({ data: { token: 'token', stripePlanSlug: slug }})
+            .expect(400)
+            .then(({ text }) => expect(text).toEqual('Invalid plan.'));
+
+        expect(mockSubscriptionCreate).not.toHaveBeenCalled();
+    });
+});
+
 describe(`POST ${BASE_URL}/explorers`, () => {
     mockAxiosGet.mockResolvedValueOnce({ data: 'export default { "1": "ethereum" }' });
 
@@ -602,6 +654,22 @@ describe(`POST ${BASE_URL}/explorers`, () => {
                 expect(text).toEqual('Error setting up the explorer. Please retry.');
                 done();
             });
+    });
+
+    it('Should send the demo_create event, keyed on the explorer because a demo has no account', async () => {
+        jest.spyOn(db, 'getUserById').mockResolvedValueOnce({ id: 123 });
+        jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'createExplorerFromOptions').mockResolvedValueOnce({ id: 4, slug: 'slug' });
+        jest.spyOn(db, 'createDripSchedule').mockResolvedValueOnce([{ id: 10, step: 1 }]);
+        ProviderConnector.mockImplementationOnce(() => ({
+            fetchNetworkId: jest.fn().mockResolvedValueOnce(1337)
+        }));
+
+        await request.post(`${BASE_URL}/explorers`)
+            .send({ name: 'demo', rpcServer: 'rpc.demo', nativeToken: 'token', email: 'email@email.com' })
+            .expect(200);
+
+        expect(mockTrack).toHaveBeenCalledWith('demo:4', 'explorer:demo_create', { explorer_id: 4, chain_id: 1337 });
     });
 
     it('Should create the demo explorer', (done) => {

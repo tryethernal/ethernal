@@ -99,7 +99,7 @@ module.exports = (sequelize, DataTypes) => {
      */
     static findBySlug(slug) {
         return Explorer.findOne({
-            attributes: ['id', 'chainId', 'domain', 'name', 'rpcServer', 'slug', 'token', 'themes', 'userId', 'workspaceId', 'gasAnalyticsEnabled', 'isDemo', 'totalSupply', 'displayTopAccounts'],
+            attributes: ['id', 'chainId', 'domain', 'name', 'rpcServer', 'slug', 'token', 'themes', 'userId', 'workspaceId', 'gasAnalyticsEnabled', 'isDemo', 'totalSupply', 'displayTopAccounts', 'syncStoppedAt'],
             where: { slug },
             include: [
                 {
@@ -772,6 +772,41 @@ module.exports = (sequelize, DataTypes) => {
             return stripeSubscription.destroy();
     }
 
+    /**
+     * Ends the subscription and marks the explorer as "not syncing", in one transaction.
+     * Removing the subscription stops syncing (the StripeSubscription destroy hook stops it); the marker
+     * keeps the explorer online and public, and remembers why it stopped. Nothing else is touched:
+     * branding, token, domains, faucet, DEX and data stay saved.
+     * @param {string} reason - lib/syncStopped TRIAL_ENDED or PLAN_ENDED
+     * @returns {Promise<StripeSubscription|null>} The ended subscription (with its plan), or null if there was none
+     */
+    async safeEndSubscription(reason) {
+        if (!reason) throw new Error('Missing parameter');
+
+        return sequelize.transaction(async transaction => {
+            const stripeSubscription = await this.getStripeSubscription({ include: ['stripePlan'], transaction });
+            if (!stripeSubscription)
+                return null;
+
+            await this.update({ syncStoppedAt: new Date(), syncStoppedReason: reason }, { transaction });
+            await stripeSubscription.destroy({ transaction });
+            return stripeSubscription;
+        });
+    }
+
+    /**
+     * Clears the "not syncing" marker once the explorer has a subscription again.
+     * @returns {Promise<{stoppedAt: Date, reason: string}|null>} What the marker held, or null if the explorer was not marked
+     */
+    async clearSyncStopped() {
+        if (!this.syncStoppedAt)
+            return null;
+
+        const marker = { stoppedAt: this.syncStoppedAt, reason: this.syncStoppedReason };
+        await this.update({ syncStoppedAt: null, syncStoppedReason: null });
+        return marker;
+    }
+
     async safeUpdateSettings(settings) {
         const ALLOWED_SETTINGS = ['name', 'slug', 'token', 'totalSupply', 'rpcServer'];
 
@@ -863,6 +898,8 @@ module.exports = (sequelize, DataTypes) => {
     syncFailedAttempts: DataTypes.INTEGER,
     syncDisabledAt: DataTypes.DATE,
     syncDisabledReason: DataTypes.STRING,
+    syncStoppedAt: DataTypes.DATE,
+    syncStoppedReason: DataTypes.STRING,
     recoveryAttempts: DataTypes.INTEGER,
     nextRecoveryCheckAt: DataTypes.DATE,
     enrichment: DataTypes.JSON

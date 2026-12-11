@@ -29,6 +29,10 @@ router.post('/', stripeMiddleware, async (req, res) => {
             case 'customer.subscription.deleted':
                 response = await stripeLib.handleStripeSubscriptionDeletion(event.data.object);
                 break;
+
+            case 'customer.subscription.trial_will_end':
+                response = await stripeLib.handleStripeTrialWillEnd(event.data.object);
+                break;
         }
 
         res.status(200).send(response);
