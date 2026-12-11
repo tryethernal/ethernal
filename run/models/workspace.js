@@ -3869,7 +3869,7 @@ module.exports = (sequelize, DataTypes) => {
 
     async safeDestroyAccounts() {
         return sequelize.transaction(async transaction => {
-            const accounts = await sequelize.models.Account.findAll();
+            const accounts = await sequelize.models.Account.findAll({ where: { workspaceId: this.id }, transaction });
             for (let i = 0; i < accounts.length; i++)
                 await accounts[i].destroy({ transaction });
         });
