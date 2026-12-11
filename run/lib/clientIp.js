@@ -42,6 +42,11 @@ const PRIVATE_RANGES = [
     ['10.0.0.0', 8, 'ipv4'], ['172.16.0.0', 12, 'ipv4'], ['192.168.0.0', 16, 'ipv4'], ['fc00::', 7, 'ipv6']
 ];
 
+/**
+ * Builds a block list from address ranges.
+ * @param {Array<[string, number, string]>} ranges - [address, prefix length, 'ipv4' | 'ipv6'] tuples
+ * @returns {net.BlockList} Block list containing every range
+ */
 const buildList = (ranges) => {
     const list = new net.BlockList();
     ranges.forEach(([address, prefix, family]) => list.addSubnet(address, prefix, family));
@@ -104,6 +109,12 @@ const normalize = (address) => {
     return net.isIP(ip) ? ip : null;
 };
 
+/**
+ * Checks whether an address belongs to a block list.
+ * @param {net.BlockList} list - Block list to check against
+ * @param {string} address - IPv4 or IPv6 address
+ * @returns {boolean} True if the address is in the list
+ */
 const inList = (list, ip) => list.check(ip, net.isIPv4(ip) ? 'ipv4' : 'ipv6');
 
 /**
