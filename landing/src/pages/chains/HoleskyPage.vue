@@ -200,7 +200,7 @@
                 </h2>
                 <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.7; max-width: 640px;">
                     The Starter plan (free) is often all you need for a Holesky testnet explorer. It includes contract verification, token tracking, a built-in faucet, and unlimited transactions.
-                    For custom domains and branding, the Team plan starts at $150/month.
+                    For a custom domain, a custom native token symbol and no ads, the Team plan starts at $150/month.
                 </p>
                 <v-btn
                     class="btn-outline mt-6"
@@ -317,7 +317,7 @@ useHead({
                 "url": "https://tryethernal.com/chains/holesky",
                 "offers": [
                     { "@type": "Offer", "name": "Starter", "price": "0", "priceCurrency": "USD", "description": "Free testnet explorer with contract verification, token tracking, faucet, unlimited transactions" },
-                    { "@type": "Offer", "name": "Team", "price": "150", "priceCurrency": "USD", "priceSpecification": { "@type": "UnitPriceSpecification", "billingDuration": "P1M" }, "description": "Custom domain, native token, L1 explorer, 100k tx included" }
+                    { "@type": "Offer", "name": "Team", "price": "150", "priceCurrency": "USD", "priceSpecification": { "@type": "UnitPriceSpecification", "billingDuration": "P1M" }, "description": "Custom domain, native token, no ads, 100k tx included" }
                 ]
             })
         },
