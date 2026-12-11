@@ -394,6 +394,24 @@ describe(`POST ${BASE_URL}/:id/startTrial`, () => {
                 done();
             });
     });
+
+    it('Should move the explorer\'s existing subscription to the trial plan instead of adding a second one', (done) => {
+        jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1, canTrial: true });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, stripeSubscription: { id: 9, stripePlanId: 47 }});
+        jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 2, stripePriceId: 'id' });
+        mockSubscriptionCreate.mockResolvedValueOnce({ id: 'subscription' });
+        mockCustomersRetrieve.mockResolvedValueOnce({ id: 'customer' })
+
+        request.post(`${BASE_URL}/1/startTrial`)
+            .send({ data: { stripePlanSlug: 'slug' }})
+            .expect(200)
+            .then(() => {
+                expect(db.updateExplorerSubscription).toHaveBeenCalledWith(1, 1, 2, { id: 'subscription', customer: { id: 'customer' }});
+                expect(db.createExplorerSubscription).not.toHaveBeenCalled();
+                expect(db.disableUserTrial).toHaveBeenCalledWith(1);
+                done();
+            });
+    });
 });
 
 describe(`POST ${BASE_URL}/syncExplorers`, () => {

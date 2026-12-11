@@ -124,7 +124,11 @@ router.post('/setup', setupRateLimit, async (req, res, next) => {
         if (data.path === 'public') {
             // createExplorerFromOptions creates its own workspace internally,
             // so we don't create one separately (would cause duplicate name error)
-            const stripePlan = await db.getStripePlan(getDefaultPlanSlug());
+            // A wizard explorer belongs to a real signed-up user: it starts on the free Starter plan, which never
+            // expires. The default plan (demo) expires after 7 days and the explorer would be deleted 48h later.
+            // "Continue with Free" therefore needs no plan change, and a paid trial moves it from here (startTrial).
+            // Without Stripe (self-hosted) the default plan stays in charge.
+            const stripePlan = await db.getStripePlan(isStripeEnabled() ? 'free' : getDefaultPlanSlug());
 
             const options = sanitize({
                 name: data.explorerName,
