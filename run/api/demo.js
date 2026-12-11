@@ -178,9 +178,9 @@ router.post('/explorers', async (req, res, next) => {
             name = generateSlug();
         }
 
-        const provider = new ProviderConnector(data.rpcServer);
         let networkId;
         try {
+            const provider = new ProviderConnector(data.rpcServer);
             networkId = await withTimeout(provider.fetchNetworkId());
         } catch(error) {
             networkId = null;

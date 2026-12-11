@@ -123,8 +123,8 @@ router.post('/', authMiddleware, async (req, res, next) => {
 
         let networkId;
         if (data.workspaceData.public) {
-            const provider = new ProviderConnector(data.workspaceData.rpcServer);
             try {
+                const provider = new ProviderConnector(data.workspaceData.rpcServer);
                 networkId = await withTimeout(provider.fetchNetworkId());
             } catch(error) {
                 return managedError(new Error(`Our servers can't query this rpc, please use a rpc that is reachable from the internet.`), req, res);
@@ -171,8 +171,8 @@ router.post('/settings', authMiddleware, async (req, res, next) => {
 
         const workspace = await db.getWorkspaceByNameLight(data.uid, data.workspace);
         if (workspace.public && data.settings.rpcServer && data.settings.rpcServer !== workspace.rpcServer) {
-            const provider = new ProviderConnector(data.settings.rpcServer);
             try {
+                const provider = new ProviderConnector(data.settings.rpcServer);
                 const networkId = await withTimeout(provider.fetchNetworkId());
                 data.settings.networkId = networkId;
             } catch(error) {

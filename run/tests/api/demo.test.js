@@ -343,6 +343,21 @@ describe(`POST ${BASE_URL}/explorers`, () => {
             });
     });
 
+    it('Should return an error if the rpc url is refused as private or internal', (done) => {
+        ProviderConnector.mockImplementationOnce(() => {
+            throw new Error('This RPC URL is not allowed: it must be a publicly reachable address');
+        });
+
+        request.post(`${BASE_URL}/explorers`)
+            .send({ name: 'demo', rpcServer: 'http://169.254.169.254', nativeToken: 'token', email: 'email@email.com' })
+            .expect(400)
+            .then(({ text }) => {
+                expect(text).toEqual(`Our servers can't query this rpc, please use a rpc that is reachable from the internet.`);
+                expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
+                done();
+            });
+    });
+
     it('Should return an error if rpc is not reachable', (done) => {
         ProviderConnector.mockImplementationOnce(() => ({
             fetchNetworkId: jest.fn().mockRejectedValue()

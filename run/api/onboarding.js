@@ -68,8 +68,8 @@ router.post('/setup', setupRateLimit, async (req, res, next) => {
         // Validate RPC for public path before creating anything
         let networkId;
         if (data.path === 'public') {
-            const provider = new ProviderConnector(data.rpcServer);
             try {
+                const provider = new ProviderConnector(data.rpcServer);
                 networkId = await withTimeout(provider.fetchNetworkId());
             } catch {
                 networkId = null;

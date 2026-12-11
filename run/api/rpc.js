@@ -39,9 +39,9 @@ router.post('/validate', validateRateLimit, async (req, res, next) => {
             return managedError(new Error('Invalid RPC URL.'), req, res);
         }
 
-        const provider = new ProviderConnector(rpcServer);
         let networkId;
         try {
+            const provider = new ProviderConnector(rpcServer);
             networkId = await withTimeout(provider.fetchNetworkId());
         } catch {
             return managedError(new Error("Our servers can't query this RPC. Please use an RPC that is reachable from the internet."), req, res);
