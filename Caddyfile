@@ -12,7 +12,12 @@
     # Fly's proxy (172.16.x.x) as the client and every visitor looks like the same IP. Fly's proxy
     # therefore wraps each connection in the PROXY protocol (handlers = ["proxy_proto"]) and Caddy reads
     # the original address from it, but only from Fly's proxy range: anyone else cannot claim an address.
-    # Fly's own staff recommend 172.16.0.0/16 for this: it is the range its proxy connects from.
+    # Fly's proxy connects from 172.16.x.x today, but the range is not published as stable (another team
+    # has seen 172.19.x), so allow the whole private 172.16.0.0/12 block. Any IPv4 peer in it can only be
+    # Fly's proxy: machines talk to each other over IPv6 (6PN) only. If the range ever drifted outside,
+    # nothing would break, Caddy would just ignore the header and every visitor would look like one client.
+    # This applies to the :443 servers only. The :80 server (redirect to HTTPS + ACME) is created by
+    # Automatic HTTPS and gets no listener wrappers, so fly.caddy.toml does not send PROXY there.
     # The header is optional (default policy "use" for allowed peers, "ignore" for the rest), so
     # self-hosted installs that reuse this Caddyfile without Fly in front keep working unchanged.
     # Caddy has no trusted_proxies, so it drops any X-Forwarded-For the client sends and passes the
@@ -23,7 +28,7 @@
         listener_wrappers {
             proxy_protocol {
                 timeout 5s
-                allow 172.16.0.0/16
+                allow 172.16.0.0/12
             }
             tls
         }
@@ -32,6 +37,15 @@
 
 blog.tryethernal.com {
     redir * https://tryethernal.com/blog{uri} permanent
+}
+
+# Reverse proxy to the backend. Fly-Client-IP is set by Fly's own proxy, never by Caddy, so any value that
+# arrives here was written by the client: drop it. (The backend only reads it from Fly's proxy peers, so a
+# forged value was never trusted; this is defence in depth.)
+(backend) {
+    reverse_proxy ethernal.internal:8080 {
+        header_up -Fly-Client-IP
+    }
 }
 
 (common) {
@@ -70,7 +84,7 @@ blog.tryethernal.com {
     }
     handle @checkVerifyStatus {
         rewrite * /api/contracts/verificationStatus
-        reverse_proxy ethernal.internal:8080
+        import backend
     }
 
     @getSourceCode {
@@ -81,7 +95,7 @@ blog.tryethernal.com {
     }
     handle @getSourceCode {
         rewrite * /api/contracts/sourceCode
-        reverse_proxy ethernal.internal:8080
+        import backend
     }
 
     @getAbi {
@@ -92,7 +106,7 @@ blog.tryethernal.com {
     }
     handle @getAbi {
         rewrite * /api/contracts/getabi
-        reverse_proxy ethernal.internal:8080
+        import backend
     }
 
     handle_path /ingest/* {
@@ -122,11 +136,11 @@ blog.tryethernal.com {
         path /api* /webhooks*
     }
     handle @fallbackApi {
-        reverse_proxy ethernal.internal:8080
+        import backend
     }
 
     handle_path /bull* {
-        reverse_proxy ethernal.internal:8080
+        import backend
     }
 
     # Soketi websocket. Upstream must be the Fly private DNS name

@@ -5,9 +5,13 @@ primary_region = "ord"
   dockerfile = "Dockerfile.caddyfile"
 
 # Caddy needs to see raw TLS handshake, so do NOT use the http/tls handlers.
-# The proxy_proto handler only prepends a PROXY protocol header carrying the real client address (before the
-# TLS handshake); Caddy reads it through the proxy_protocol listener wrapper in the Caddyfile. Keep both in
+# On 443 the proxy_proto handler only prepends a PROXY protocol header carrying the real client address (before
+# the TLS handshake); Caddy reads it through the proxy_protocol listener wrapper in the Caddyfile. Keep both in
 # step: Caddy tolerates a missing header, but not a header it has not been told to expect.
+# Port 80 must NOT get proxy_proto: the Caddyfile's global `servers { listener_wrappers }` does not apply to the
+# :80 server that Automatic HTTPS creates (it only exists to redirect to HTTPS and answer ACME challenges), so
+# that server cannot parse a PROXY header and answers 400 to every request that carries one. It never needs
+# the client address.
 [[services]]
   internal_port = 443
   protocol = "tcp"
@@ -22,7 +26,6 @@ primary_region = "ord"
 
   [[services.ports]]
     port = 80
-    handlers = ["proxy_proto"]
 
 [[services.tcp_checks]]
   interval = 10000
