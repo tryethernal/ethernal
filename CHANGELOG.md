@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.10] - 2026-12-11
+### Fixed
+- fix(security): RPC SSRF guard, real client IP + demo rate limits, BuildBear fail-soft (#1426)
+
+
 ## [5.19.9] - 2026-12-11
 ### Fixed
 - fix(onboarding): handle Chrome Local Network Access in the private flow (#1425)

@@ -84,10 +84,17 @@ const findPatterns = async (rpcServer, contractAddress, abi) => {
     return tokenData;
 };
 
+/** Timeout for scanner calls, in ms. */
+const SCANNER_TIMEOUT = 30000;
+/** BuildBear has been hibernating since 2026-08-31, so its scanner gets a short timeout and never fails the job. */
+const BUILDBEAR_SCANNER_TIMEOUT = 10000;
+
 const fetchEtherscanData = async (address, workspace) => {
     let scannerHost = 'api.etherscan.io/api';
     let apiKey = getScannerKey('ETHERSCAN');
     let headers = {};
+    let timeout = SCANNER_TIMEOUT;
+    const isBuildbear = workspace.chain === 'buildbear';
 
     switch (workspace.chain) {
         case 'arbitrum':
@@ -110,6 +117,7 @@ const fetchEtherscanData = async (address, workspace) => {
             scannerHost = `api.buildbear.io/v1/explorer/slimy-jugsgernaut-ea0852a40`;
             apiKey = getScannerKey('BUILDBEAR');
             headers['Authorization'] = `Bearer ${apiKey}`;
+            timeout = BUILDBEAR_SCANNER_TIMEOUT;
             break;
         default:
         break;
@@ -121,11 +129,22 @@ const fetchEtherscanData = async (address, workspace) => {
     const endpoint = `https://${scannerHost}?module=contract&action=getsourcecode&address=${address}&apikey=${apiKey}`;
     try {
         const response = await withTimeout(
-            axios.get(endpoint, { headers }),
-            30000 // 30 second timeout for external API calls
+            axios.get(endpoint, { headers, timeout }),
+            timeout
         );
         return response ? response.data : null;
     } catch (error) {
+        if (isBuildbear) {
+            // BuildBear is gone: skip its metadata instead of failing (and retrying) the whole job.
+            logger.warn(`BuildBear scanner unavailable, skipping scanner metadata: ${error.message}`, {
+                location: 'jobs.contractProcessing.buildbearScanner',
+                address,
+                workspaceId: workspace.id,
+                status: error.response ? error.response.status : null
+            });
+            return null;
+        }
+
         if (error.response && error.response.status >= 400)
             return error.response;
 

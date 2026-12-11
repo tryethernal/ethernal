@@ -17,12 +17,16 @@ const queues = require('./queues');
 const api = require('./api');
 const { etherscanDispatcher } = require('./lib/etherscanDispatch');
 const webhooks = require('./webhooks');
+const { clientIpMiddleware, isTrustedProxyAddress } = require('./lib/clientIp');
 
 require('./scheduler');
 
 initializeApp();
 
-app.set('trust proxy', true);
+// Never `true`: that believes X-Forwarded-For from anyone, so a client could pick its own rate-limit key.
+// req.ip comes from clientIpMiddleware, which only believes the proxies actually in front of the app.
+app.set('trust proxy', isTrustedProxyAddress);
+app.use(clientIpMiddleware);
 
 app.use(express.json({
     limit: '25mb',

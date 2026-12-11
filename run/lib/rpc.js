@@ -15,6 +15,7 @@ const logger = require('./logger');
 const { withTimeout, sanitize } = require('../lib/utils');
 const abiChecker = require('../lib/contract');
 const rpcCapabilityCache = require('./rpcCapabilityCache');
+const { guardRpcUrl } = require('./ssrfGuard');
 
 /** Module-level bytecode cache shared across Tracer instances (immutable data) */
 const bytecodeCache = new LRUCache({ max: 5000, ttl: 3600000 });
@@ -131,6 +132,9 @@ let providers = {};
  * @returns {ethers.providers.JsonRpcProvider|ethers.providers.WebSocketProvider} Provider instance
  */
 const getProvider = function(url, timeout) {
+    // User-supplied URL: refuse private/internal targets before anything connects (also arms the DNS check)
+    guardRpcUrl(url);
+
     // Use different cache keys for different timeouts to avoid mixing providers
     const cacheKey = timeout ? `${url}#timeout=${timeout}` : url;
     if (providers[cacheKey])
@@ -418,6 +422,8 @@ class ProviderConnector {
             const httpResponse = await withTimeout(
                 fetch(url, {
                     method: 'POST',
+                    // A redirect would resolve a hostname the DNS guard has never seen
+                    redirect: 'error',
                     headers,
                     body: JSON.stringify(batchRequest)
                 })
