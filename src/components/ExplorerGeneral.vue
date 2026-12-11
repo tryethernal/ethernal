@@ -8,15 +8,20 @@
                     size="16"
                     width="2"
                     color="primary"></v-progress-circular>
-                Your subscripion is being activated. The explorer will be ready soon.
+                Your subscription is being activated. The explorer will be ready soon.
             </v-card-text>
         </v-card>
     </template>
     <template v-else-if="explorer">
-        <v-alert class="my-2" text type="warning" v-if="explorer.stripeSubscription && explorer.stripeSubscription.isTrialing">
-            This explorer is on a free trial plan. To keep it running once it's over, add a payment method.
+        <v-alert class="my-2 trial-alert" type="warning" variant="tonal" v-if="explorer.stripeSubscription && explorer.stripeSubscription.isTrialing">
+            <div class="font-weight-bold">Your {{ explorer.stripeSubscription.stripePlan.name }} trial ends on {{ trialEndDate }}.</div>
+            Add a payment method to keep syncing: {{ explorer.stripeSubscription.stripePlan.name }} is {{ formatPrice(explorer.stripeSubscription.stripePlan.price) }} / month from {{ trialEndDate }}. Without one, your explorer stays online but stops synchronizing blocks.
         </v-alert>
-        <v-alert class="my-2" text type="error" v-if="!explorer.stripeSubscription">
+        <v-alert class="my-2 trial-alert" type="warning" variant="tonal" v-if="!explorer.stripeSubscription && explorer.syncStoppedAt">
+            <div class="font-weight-bold">{{ explorer.syncStoppedReason == 'plan_ended' ? 'Your plan has ended.' : 'Your trial has ended.' }}</div>
+            Your explorer is still online, but it is not synchronizing blocks. Choose a plan to resume syncing: the blocks you missed will be synced too, and your custom domain and branding come back on plans that include them.
+        </v-alert>
+        <v-alert class="my-2" text type="error" v-if="!explorer.stripeSubscription && !explorer.syncStoppedAt">
             This explorer is not active. To activate it, start a subscription.
         </v-alert>
         <div class="text-body-2 mt-4">
@@ -71,6 +76,7 @@ import { ref, computed, watch, onBeforeUnmount, inject } from 'vue';
 import { useRoute } from 'vue-router';
 import { useEnvStore } from '../stores/env';
 import { shortRpcUrl } from '../lib/utils';
+import { formatPrice } from '../lib/trialPlans';
 import ExplorerSettings from './ExplorerSettings.vue';
 import ExplorerSync from './ExplorerSync.vue';
 import ExplorerBilling from './ExplorerBilling.vue';
@@ -114,6 +120,12 @@ function loadExplorer(id) {
         .catch(console.log);
 }
 
+const trialEndDate = computed(() => {
+    if (!explorer.value || !explorer.value.stripeSubscription)
+        return '';
+    return new Date(explorer.value.stripeSubscription.cycleEndsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+});
+
 const justCreated = computed(() => {
     if (!explorer.value)
         return false;
@@ -132,3 +144,9 @@ onBeforeUnmount(() => {
     if (refreshInterval.value) clearInterval(refreshInterval.value);
 });
 </script>
+<style scoped>
+/* The warning colour fails contrast as text on its own tint: keep the text high-emphasis */
+.trial-alert {
+    color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
+}
+</style>

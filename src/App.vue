@@ -11,7 +11,8 @@
             <v-overlay persistent class="d-flex justify-center align-center" :model-value="isWalletConnecting" scrim="primary" :opacity="0.2">
             </v-overlay>
 
-            <v-system-bar height="40" v-html="banner" v-if="banner" class="d-flex justify-start font-weight-bold" color="primary"></v-system-bar>
+            <Sync-Stopped-Notice v-if="explorerStore.syncStoppedAt" />
+            <v-system-bar height="40" v-html="banner" v-else-if="banner" class="d-flex justify-start font-weight-bold" color="primary"></v-system-bar>
 
             <component :is="appBarComponent" :styles="styles" @toggleMenu="toggleMenu" v-if="canDisplaySides"></component>
 
@@ -51,6 +52,7 @@ import BrowserSyncExplainerModal from './components/BrowserSyncExplainerModal';
 import MigrateExplorerModal from './components/MigrateExplorerModal';
 import DemoExplorerMigrationModal from './components/DemoExplorerMigrationModal';
 import MainNavBar from './components/MainNavBar';
+import SyncStoppedNotice from './components/SyncStoppedNotice.vue';
 import RpcConnector from './components/RpcConnector.vue';
 import PrivateExplorerFooter from './components/PrivateExplorerFooter.vue';
 import PublicExplorerFooter from './components/PublicExplorerFooter.vue';

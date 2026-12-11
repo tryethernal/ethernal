@@ -181,6 +181,53 @@ describe('ExplorerPlanSelector.vue', () => {
         });
     });
 
+    describe('cancel confirmation', () => {
+        const mountSelector = async (props) => {
+            const wrapper = mount(ExplorerPlanSelector, {
+                global: {
+                    stubs: ['Explorer-Plan-Card'],
+                    plugins: [createTestingPinia({ initialState: { user: { cryptoPaymentEnabled: false }, env: { mainDomain: 'ethernal.local:8080' }}})],
+                },
+                props: { explorerId: 1, currentPlanSlug: '100', pendingCancelation: false, ...props },
+            });
+            await flushPromises();
+            return wrapper;
+        };
+
+        beforeEach(() => {
+            vi.spyOn(server, 'cancelExplorerSubscription').mockResolvedValue();
+            window.confirm.mockClear();
+        });
+
+        it('Should say a cancelled trial keeps syncing until its end date, then stays online but stops syncing', async () => {
+            const wrapper = await mountSelector({ isTrialing: true, cycleEndsAt: '2026-12-18T10:00:00.000Z' });
+            wrapper.vm.onPlanSelected();
+
+            expect(window.confirm).toHaveBeenCalledWith(
+                "This will cancel your trial and you won't be charged. Your explorer keeps syncing until the end of the trial (Dec 18, 2026). After that, it stays online but stops synchronizing blocks.\n\nAre you sure you want to cancel?"
+            );
+        });
+
+        it('Should say a cancelled paid plan keeps syncing until the end of the billing period, with the real date', async () => {
+            const wrapper = await mountSelector({ isTrialing: false, cycleEndsAt: '2027-01-03T10:00:00.000Z' });
+            wrapper.vm.onPlanSelected();
+
+            const message = window.confirm.mock.calls[0][0];
+            expect(message).toEqual(
+                'If you cancel now, your explorer keeps syncing until the end of the current billing period (Jan 3, 2027). After that, it stays online with its data but stops synchronizing blocks. Choose a plan any time to resume.\n\nAre you sure you want to cancel?'
+            );
+            expect(message).not.toContain('2023');
+            expect(message).not.toContain('accessible publicly');
+        });
+
+        it('Should not print a date when the end of the period is unknown', async () => {
+            const wrapper = await mountSelector({ isTrialing: false, cycleEndsAt: null });
+            wrapper.vm.onPlanSelected();
+
+            expect(window.confirm.mock.calls[0][0]).toContain('until the end of the current billing period. After that');
+        });
+    });
+
     it('Should start a trial', async () => {
         vi.spyOn(server, 'startTrial').mockResolvedValueOnce();
         const wrapper = mount(ExplorerPlanSelector, {

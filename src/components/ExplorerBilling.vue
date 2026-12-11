@@ -3,12 +3,19 @@
         <Update-Explorer-Plan-Modal ref="updateExplorerPlanModal" />
         <Explorer-Quota-Management-Modal ref="explorerQuotaManagementModal" />
         <v-card-text v-if="explorer.stripeSubscription">
-            <div>Plan: <b>{{ explorer.stripeSubscription.stripePlan.name }}</b></div>
+            <div>
+                Plan: <b>{{ explorer.stripeSubscription.stripePlan.name }}</b>
+                <template v-if="planPrice > 0"> &middot; {{ formatPrice(planPrice) }} / month</template>
+            </div>
             <div>
                 Status: <b :class="{'success--text': activeSubscription, 'warning--text': pendingCancelation }">{{ formattedExplorerStatus }}</b>
-                <template v-if="trial">
-                    | Add a payment method to keep the explorer up after your trial period.
-                </template>
+                <template v-if="(trial || trialWithCard || pendingCancelation) && endDate"> &middot; ends {{ endDate }}</template>
+            </div>
+            <div v-if="trial">
+                First charge: {{ formatPrice(planPrice) }} on {{ endDate }}, if a payment method is added
+            </div>
+            <div v-else-if="trialWithCard">
+                First charge: {{ formatPrice(planPrice) }} on {{ endDate }}
             </div>
             <div>
                 Monthly Transaction Quota:
@@ -21,7 +28,7 @@
             <v-btn class="mt-2 ml-2" v-if="trial && !sso" :loading="stripePortalLoading" color="primary" @click="openStripePortal()">Add Payment Method</v-btn>
         </v-card-text>
         <v-card-text v-else>
-            <v-btn color="primary" @click="openUpdateExplorerPlanModal()">Start Subscription</v-btn>
+            <v-btn color="primary" @click="openUpdateExplorerPlanModal()">Choose a Plan</v-btn>
         </v-card-text>
     </v-card>
 </template>
@@ -37,6 +44,7 @@
  */
 <script setup>
 import { ref, computed, inject } from 'vue';
+import { formatPrice } from '../lib/trialPlans';
 import UpdateExplorerPlanModal from './UpdateExplorerPlanModal.vue';
 import ExplorerQuotaManagementModal from './ExplorerQuotaManagementModal.vue';
 
@@ -68,6 +76,13 @@ const hasTxLimit = computed(() => {
   return props.explorer.stripeSubscription.stripePlan.capabilities.txLimit && props.explorer.stripeSubscription.stripePlan.capabilities.txLimit > 0;
 });
 
+const planPrice = computed(() => props.explorer.stripeSubscription ? props.explorer.stripeSubscription.stripePlan.price : 0);
+const endDate = computed(() => {
+  const subscription = props.explorer.stripeSubscription;
+  if (!subscription || !subscription.cycleEndsAt || new Date(subscription.cycleEndsAt).getTime() <= 0) return null;
+  return new Date(subscription.cycleEndsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+});
+
 const formattedExplorerStatus = computed(() => {
   if (activeSubscription.value) return 'Active';
   else if (pendingCancelation.value) return 'Pending Cancelation';
@@ -87,7 +102,8 @@ function openUpdateExplorerPlanModal() {
     explorerId: props.explorer.id,
     currentPlanSlug: props.explorer.stripeSubscription && props.explorer.stripeSubscription.stripePlan.slug,
     pendingCancelation: pendingCancelation.value,
-    isTrialing: trial.value || trialWithCard.value
+    isTrialing: trial.value || trialWithCard.value,
+    cycleEndsAt: props.explorer.stripeSubscription && props.explorer.stripeSubscription.cycleEndsAt
   }).then(refresh => {
     if (refresh)
       emit('updated');
