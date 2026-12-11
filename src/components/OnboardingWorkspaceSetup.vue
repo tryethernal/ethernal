@@ -30,7 +30,7 @@
             </li>
         </ul>
         <div v-if="noNetworks" class="no-networks">
-            No networks detected. Make sure your node is running on port 7545, 8545, or 9545.
+            {{ detectReason ? permissionMessages[detectReason] : 'No networks detected. Make sure your node is running on port 7545, 8545, or 9545.' }}
         </div>
 
         <v-form @submit.prevent="validate" v-model="formValid">
@@ -89,10 +89,21 @@
                 </div>
             </v-slide-y-transition>
 
+            <div v-if="permissionPending" id="lna-asking" class="lna-asking" role="status">
+                <v-icon size="16" color="#3D95CE">mdi-information-outline</v-icon>
+                <span>Your browser is asking whether Ethernal can connect to nodes on your computer. Choose <strong>Allow</strong> in the prompt near the address bar to continue.</span>
+            </div>
+
             <v-slide-y-transition>
-                <div v-if="corsWarning" class="cors-warning">
+                <div v-if="failureReason" id="rpc-failure" class="cors-warning" role="alert">
                     <v-icon size="16" color="#F59E0B">mdi-alert</v-icon>
-                    <span>We couldn't validate this RPC. You can continue anyway but you might need to allow CORS requests if you want to sync blocks from your browser.</span>
+                    <span>
+                        {{ failureMessages[failureReason] }}
+                        <span class="cli-fallback">
+                            Or skip the browser: install the <a href="https://github.com/tryethernal/ethernal-cli" target="_blank" rel="noopener">CLI</a>
+                            (<code>npm install -g ethernal</code>) and run <code>ethernal listen</code> after signing up.
+                        </span>
+                    </span>
                 </div>
             </v-slide-y-transition>
 
@@ -104,13 +115,13 @@
                     color="#3D95CE"
                     size="large"
                     rounded="lg"
-                    :type="corsWarning ? 'button' : 'submit'"
+                    :type="failureReason ? 'button' : 'submit'"
                     :loading="loading"
                     :disabled="!formValid"
                     class="continue-btn"
-                    @click="corsWarning ? continueAnyway() : null"
+                    @click="failureReason ? continueAnyway() : null"
                 >
-                    {{ corsWarning ? 'Continue Anyway' : 'Continue' }}
+                    {{ failureReason ? 'Continue Anyway' : 'Continue' }}
                     <v-icon end>mdi-arrow-right</v-icon>
                 </v-btn>
             </div>
@@ -124,7 +135,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, inject } from 'vue';
 import { useEnvStore } from '@/stores/env';
-import ipaddr from 'ipaddr.js';
+import { getAddressSpace, queryLnaPermission, classifyRpcFailure } from '@/lib/localNetworkAccess';
 
 const props = defineProps({
     initialName: { type: String, default: '' },
@@ -143,11 +154,32 @@ const formValid = ref(false);
 const loading = ref(false);
 const rpcError = ref('');
 const chainInfo = ref(null);
-const corsWarning = ref(false);
-const localNetwork = ref(false);
+const failureReason = ref(null);
+const permissionPending = ref(false);
 const detectedNetworks = ref([]);
 const noNetworks = ref(false);
+const detectReason = ref(null);
 const availableChains = ref([]);
+
+const permissionMessages = {
+    permission_denied: 'Your browser is blocking Ethernal from reaching your local network. Open Site settings for this page (lock icon in the address bar), set Local network and Loopback network to Allow, then edit the URL above to try again.',
+    permission_not_granted: 'Your browser asked to let Ethernal connect to your local network and it wasn\'t allowed. Edit the URL above to be asked again, and choose Allow.'
+};
+
+const failureMessages = {
+    ...permissionMessages,
+    unreachable: 'We couldn\'t reach a node at this address. Make sure it\'s running and accepts requests from this site (CORS). You can continue anyway, but syncing blocks from your browser needs this to work.',
+    rpc_error: 'We couldn\'t validate this RPC. You can continue anyway but you might need to allow CORS requests if you want to sync blocks from your browser.'
+};
+
+/**
+ * Sends a PostHog event when analytics is loaded.
+ * @param {string} event - Event name
+ * @param {Object} props - Event properties (never include the RPC URL, it can hold credentials)
+ */
+function track(event, props = {}) {
+    if (window.posthog) window.posthog.capture(event, props);
+}
 
 onMounted(() => {
     availableChains.value = Object.values(envStore.chains).map((c) => ({
@@ -167,24 +199,59 @@ function isUrlValid(url) {
     }
 }
 
-function detectNetwork() {
+/**
+ * Probes the usual local node ports. Triggered by a click, so the browser can show its
+ * local network permission prompt; explains the prompt while it is open and says so
+ * when access is blocked instead of reporting "no networks".
+ */
+async function detectNetwork() {
     noNetworks.value = false;
-    $server.searchForLocalChains().then((res) => {
+    detectReason.value = null;
+    const permissionBefore = await queryLnaPermission('loopback');
+    permissionPending.value = permissionBefore === 'prompt';
+    try {
+        const res = await $server.searchForLocalChains();
         detectedNetworks.value = res;
-        if (!res.length) noNetworks.value = true;
-    });
+        if (!res.length) {
+            noNetworks.value = true;
+            const reason = classifyRpcFailure('loopback', await queryLnaPermission('loopback'));
+            detectReason.value = reason === 'unreachable' ? null : reason;
+        }
+        track('onboarding:rpc_detect', {
+            found: res.length,
+            reason: res.length ? null : (detectReason.value || 'none'),
+            permission_before: permissionBefore
+        });
+    } finally {
+        permissionPending.value = false;
+    }
 }
 
+/**
+ * Checks the RPC from the browser. Triggered by a click, so the browser can show its
+ * local network permission prompt (the request stays pending until the user answers).
+ * Tracks the outcome and, on failure, the reason, so drop-off at this step is measurable.
+ */
 async function validate() {
     if (!formValid.value) return;
     loading.value = true;
     rpcError.value = '';
     chainInfo.value = null;
-    corsWarning.value = false;
+    failureReason.value = null;
+
+    const space = getAddressSpace(rpcServer.value);
+    const permissionBefore = await queryLnaPermission(space);
+    permissionPending.value = permissionBefore === 'prompt';
+    const eventProps = {
+        target_space: space,
+        rpc_protocol: new URL(rpcServer.value).protocol.slice(0, -1),
+        permission_before: permissionBefore
+    };
 
     try {
         const data = await $server.initRpcServer({ rpcServer: rpcServer.value });
         chainInfo.value = data;
+        track('onboarding:rpc_check', { ...eventProps, outcome: 'success' });
 
         emit('workspace-info-ready', {
             name: workspaceName.value,
@@ -192,19 +259,23 @@ async function validate() {
             chain: chain.value,
             networkId: data.networkId || null
         });
-    } catch (error) {
-        corsWarning.value = true;
-        if (localNetwork.value && (rpcServer.value.startsWith('http://') || rpcServer.value.startsWith('ws://'))) {
-            rpcError.value = '';
-        } else {
-            rpcError.value = '';
-        }
+    } catch {
+        const permissionAfter = await queryLnaPermission(space);
+        failureReason.value = classifyRpcFailure(space, permissionAfter);
+        track('onboarding:rpc_check', {
+            ...eventProps,
+            outcome: 'failed',
+            reason: failureReason.value,
+            permission_after: permissionAfter
+        });
     } finally {
         loading.value = false;
+        permissionPending.value = false;
     }
 }
 
 function continueAnyway() {
+    track('onboarding:rpc_continue_anyway', { reason: failureReason.value });
     emit('workspace-info-ready', {
         name: workspaceName.value,
         rpcServer: rpcServer.value,
@@ -213,20 +284,8 @@ function continueAnyway() {
     });
 }
 
-watch(rpcServer, (newVal) => {
-    corsWarning.value = false;
-    try {
-        if (!isUrlValid(newVal)) return;
-        const hostname = new URL(newVal).hostname;
-        const localStrings = ['private', 'linkLocal', 'loopback', 'carrierGradeNat', 'localhost'];
-        if (hostname === 'localhost') {
-            localNetwork.value = true;
-        } else {
-            localNetwork.value = ipaddr.isValid(hostname) && localStrings.indexOf(ipaddr.parse(hostname).range()) > -1;
-        }
-    } catch {
-        // ignore
-    }
+watch(rpcServer, () => {
+    failureReason.value = null;
 });
 </script>
 
@@ -326,6 +385,31 @@ watch(rpcServer, (newVal) => {
     color: #F59E0B;
     font-size: 13px;
     font-weight: 500;
+}
+
+.lna-asking {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background: rgba(61, 149, 206, 0.08);
+    border: 1px solid rgba(61, 149, 206, 0.2);
+    border-radius: 8px;
+    margin-bottom: 20px;
+    color: #5DAAE0;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.cli-fallback {
+    display: block;
+    margin-top: 6px;
+    font-weight: 400;
+}
+
+.cli-fallback a {
+    color: inherit;
+    text-decoration: underline;
 }
 
 .step-actions {

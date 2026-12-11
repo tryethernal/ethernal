@@ -1,0 +1,172 @@
+import OnboardingWorkspaceSetup from '@/components/OnboardingWorkspaceSetup.vue';
+import flushPromises from 'flush-promises';
+
+const stubs = ['v-tooltip'];
+
+const setPermissions = (permissions) => Object.defineProperty(navigator, 'permissions', { value: permissions, configurable: true });
+
+const stubPermission = (state) => setPermissions({ query: vi.fn().mockResolvedValue({ state }) });
+
+const mountSetup = async (rpc = 'http://127.0.0.1:8545') => {
+    const wrapper = mount(OnboardingWorkspaceSetup, {
+        props: { initialName: 'My workspace', initialRpc: rpc },
+        global: { stubs }
+    });
+    await flushPromises();
+    wrapper.vm.formValid = true;
+    await flushPromises();
+    return wrapper;
+};
+
+const submit = async (wrapper) => {
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+};
+
+const rpcCheckEvents = () => window.posthog.capture.mock.calls.filter(([name]) => name === 'onboarding:rpc_check');
+
+describe('OnboardingWorkspaceSetup.vue', () => {
+    beforeEach(() => {
+        window.posthog.capture.mockClear();
+        vi.spyOn(server, 'initRpcServer').mockReset();
+    });
+
+    afterEach(() => {
+        delete navigator.permissions;
+    });
+
+    it('Should tell the user the browser is asking for access while the permission prompt is open', async () => {
+        stubPermission('prompt');
+        let answerPrompt;
+        server.initRpcServer.mockReturnValueOnce(new Promise((resolve) => { answerPrompt = resolve; }));
+        const wrapper = await mountSetup();
+
+        await submit(wrapper);
+        expect(wrapper.find('#lna-asking').exists()).toBe(true);
+        expect(wrapper.find('#lna-asking').text()).toContain('Allow');
+
+        answerPrompt({ networkId: 31337 });
+        await flushPromises();
+        expect(wrapper.find('#lna-asking').exists()).toBe(false);
+    });
+
+    it('Should not show the permission message for a remote RPC', async () => {
+        stubPermission('prompt');
+        server.initRpcServer.mockReturnValueOnce(new Promise(() => {}));
+        const wrapper = await mountSetup('https://rpc.example.com');
+
+        await submit(wrapper);
+        expect(wrapper.find('#lna-asking').exists()).toBe(false);
+    });
+
+    it('Should explain how to unblock and offer the CLI when the browser blocks local network access', async () => {
+        stubPermission('denied');
+        server.initRpcServer.mockRejectedValueOnce(new Error('Failed to fetch'));
+        const wrapper = await mountSetup();
+
+        await submit(wrapper);
+
+        const message = wrapper.find('#rpc-failure').text();
+        expect(message).toContain('blocking');
+        expect(message).toContain('Site settings');
+        expect(message).toContain('ethernal listen');
+        expect(wrapper.text()).toContain('Continue Anyway');
+        expect(rpcCheckEvents()).toEqual([['onboarding:rpc_check', expect.objectContaining({
+            outcome: 'failed',
+            reason: 'permission_denied',
+            target_space: 'loopback',
+            rpc_protocol: 'http',
+            permission_before: 'denied',
+            permission_after: 'denied'
+        })]]);
+    });
+
+    it('Should say so when the permission prompt was dismissed without an answer', async () => {
+        stubPermission('prompt');
+        server.initRpcServer.mockRejectedValueOnce(new Error('Failed to fetch'));
+        const wrapper = await mountSetup();
+
+        await submit(wrapper);
+
+        expect(wrapper.find('#rpc-failure').text()).toContain('Allow');
+        expect(rpcCheckEvents()[0][1]).toMatchObject({ outcome: 'failed', reason: 'permission_not_granted', permission_before: 'prompt', permission_after: 'prompt' });
+    });
+
+    it('Should not blame the permission when it was granted but the node does not answer', async () => {
+        stubPermission('granted');
+        server.initRpcServer.mockRejectedValueOnce(new Error('Failed to fetch'));
+        const wrapper = await mountSetup();
+
+        await submit(wrapper);
+
+        const message = wrapper.find('#rpc-failure').text();
+        expect(message).not.toContain('blocking');
+        expect(message).toContain('running');
+        expect(message).toContain('ethernal listen');
+        expect(rpcCheckEvents()[0][1]).toMatchObject({ outcome: 'failed', reason: 'unreachable' });
+    });
+
+    it('Should keep the generic failure (with CLI fallback) in browsers without the permission', async () => {
+        setPermissions({ query: vi.fn().mockRejectedValue(new TypeError('invalid')) });
+        server.initRpcServer.mockRejectedValueOnce(new Error('Failed to fetch'));
+        const wrapper = await mountSetup();
+
+        await submit(wrapper);
+
+        expect(wrapper.find('#rpc-failure').text()).toContain('ethernal listen');
+        expect(rpcCheckEvents()[0][1]).toMatchObject({ outcome: 'failed', reason: 'unreachable', permission_before: 'unsupported', permission_after: 'unsupported' });
+    });
+
+    it('Should track a successful check and move on', async () => {
+        stubPermission('granted');
+        server.initRpcServer.mockResolvedValueOnce({ networkId: 31337 });
+        const wrapper = await mountSetup();
+
+        await submit(wrapper);
+
+        expect(wrapper.emitted()['workspace-info-ready'][0][0]).toMatchObject({ rpcServer: 'http://127.0.0.1:8545', networkId: 31337 });
+        expect(rpcCheckEvents()).toEqual([['onboarding:rpc_check', expect.objectContaining({
+            outcome: 'success',
+            target_space: 'loopback',
+            rpc_protocol: 'http',
+            permission_before: 'granted'
+        })]]);
+        expect(JSON.stringify(window.posthog.capture.mock.calls)).not.toContain('127.0.0.1');
+    });
+
+    it('Should track when the user continues despite a failed check', async () => {
+        stubPermission('denied');
+        server.initRpcServer.mockRejectedValueOnce(new Error('Failed to fetch'));
+        const wrapper = await mountSetup();
+        await submit(wrapper);
+
+        await wrapper.find('.continue-btn').trigger('click');
+
+        expect(wrapper.emitted()['workspace-info-ready']).toBeTruthy();
+        expect(window.posthog.capture).toHaveBeenCalledWith('onboarding:rpc_continue_anyway', { reason: 'permission_denied' });
+    });
+
+    it('Should explain that detection is blocked instead of saying no network was found', async () => {
+        stubPermission('denied');
+        vi.spyOn(server, 'searchForLocalChains').mockResolvedValueOnce([]);
+        const wrapper = await mountSetup('');
+
+        await wrapper.find('.detect-link').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('.no-networks').text()).toContain('blocking');
+        expect(wrapper.find('.no-networks').text()).not.toContain('No networks detected');
+        expect(window.posthog.capture).toHaveBeenCalledWith('onboarding:rpc_detect', expect.objectContaining({ found: 0, reason: 'permission_denied' }));
+    });
+
+    it('Should keep the plain message when detection finds nothing and access is allowed', async () => {
+        stubPermission('granted');
+        vi.spyOn(server, 'searchForLocalChains').mockResolvedValueOnce([]);
+        const wrapper = await mountSetup('');
+
+        await wrapper.find('.detect-link').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('.no-networks').text()).toContain('No networks detected');
+    });
+});

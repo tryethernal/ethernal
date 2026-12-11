@@ -1,0 +1,83 @@
+import { getAddressSpace, queryLnaPermission, classifyRpcFailure } from '@/lib/localNetworkAccess';
+
+describe('localNetworkAccess', () => {
+    const setPermissions = (permissions) => Object.defineProperty(navigator, 'permissions', { value: permissions, configurable: true });
+
+    afterEach(() => {
+        delete navigator.permissions;
+    });
+
+    describe('getAddressSpace', () => {
+        it.each([
+            ['http://localhost:8545', 'loopback'],
+            ['ws://localhost:8545', 'loopback'],
+            ['http://anvil.localhost:8545', 'loopback'],
+            ['http://127.0.0.1:8545', 'loopback'],
+            ['http://127.1.2.3:8545', 'loopback'],
+            ['http://[::1]:8545', 'loopback'],
+            ['http://192.168.1.20:8545', 'local'],
+            ['http://10.0.0.5:8545', 'local'],
+            ['http://172.16.4.4:8545', 'local'],
+            ['http://169.254.1.1:8545', 'local'],
+            ['http://[fd00::1]:8545', 'local'],
+            ['ws://devbox.local:8545', 'local'],
+            ['https://rpc.example.com', 'public'],
+            ['http://8.8.8.8:8545', 'public'],
+            ['not a url', null]
+        ])('classifies %s as %s', (url, expected) => {
+            expect(getAddressSpace(url)).toBe(expected);
+        });
+    });
+
+    describe('queryLnaPermission', () => {
+        it('queries loopback-network for loopback targets, never the legacy combined name', async () => {
+            const query = vi.fn().mockResolvedValue({ state: 'prompt' });
+            setPermissions({ query });
+
+            expect(await queryLnaPermission('loopback')).toBe('prompt');
+            expect(query).toHaveBeenCalledTimes(1);
+            expect(query).toHaveBeenCalledWith({ name: 'loopback-network' });
+        });
+
+        it('queries local-network for LAN targets', async () => {
+            const query = vi.fn().mockResolvedValue({ state: 'denied' });
+            setPermissions({ query });
+
+            expect(await queryLnaPermission('local')).toBe('denied');
+            expect(query).toHaveBeenCalledWith({ name: 'local-network' });
+        });
+
+        it('returns unsupported, without querying, for public targets', async () => {
+            const query = vi.fn();
+            setPermissions({ query });
+
+            expect(await queryLnaPermission('public')).toBe('unsupported');
+            expect(query).not.toHaveBeenCalled();
+        });
+
+        it('returns unsupported when the browser does not know the permission name (Firefox, Safari)', async () => {
+            setPermissions({ query: vi.fn().mockRejectedValue(new TypeError('not a valid PermissionName')) });
+
+            expect(await queryLnaPermission('loopback')).toBe('unsupported');
+        });
+
+        it('returns unsupported when the Permissions API is missing', async () => {
+            delete navigator.permissions;
+
+            expect(await queryLnaPermission('loopback')).toBe('unsupported');
+        });
+    });
+
+    describe('classifyRpcFailure', () => {
+        it.each([
+            ['loopback', 'denied', 'permission_denied'],
+            ['local', 'denied', 'permission_denied'],
+            ['loopback', 'prompt', 'permission_not_granted'],
+            ['loopback', 'granted', 'unreachable'],
+            ['loopback', 'unsupported', 'unreachable'],
+            ['public', 'unsupported', 'rpc_error']
+        ])('%s target with permission %s is %s', (space, permission, expected) => {
+            expect(classifyRpcFailure(space, permission)).toBe(expected);
+        });
+    });
+});
