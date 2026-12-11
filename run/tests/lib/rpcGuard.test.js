@@ -69,3 +69,16 @@ describe('RPC URLs that are allowed', () => {
         expect(() => new ProviderConnector('http://localhost:8599')).toThrow(BlockedRpcUrlError);
     });
 });
+
+describe('batch receipt fetch', () => {
+    const originalFetch = global.fetch;
+    afterEach(() => { global.fetch = originalFetch; });
+
+    it('does not follow redirects, since the target host would never have been checked', async () => {
+        global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => [{ id: 0, result: { status: '0x1' } }] });
+
+        await new ProviderConnector('https://rpc.example.com/key').fetchTransactionReceiptsBatch(['0xabc']);
+
+        expect(global.fetch).toHaveBeenCalledWith('https://rpc.example.com/key', expect.objectContaining({ redirect: 'error' }));
+    });
+});
