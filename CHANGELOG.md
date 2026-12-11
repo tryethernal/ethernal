@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.8] - 2026-12-11
+### Fixed
+- URGENT: wizard explorers start on free Starter instead of the expiring demo plan (#14) (#1428)
+- fix(landing): dev-tool pages match the product; local block explorer comparison page (#1424)
+- fix(analytics): keep landing PostHog identity into signup; one signup event; explorer_create source (#1422)
+
+
 ## [5.19.7] - 2026-12-11
 ### Fixed
 - Tighter authorization scoping on workspace API routes (#1423)
