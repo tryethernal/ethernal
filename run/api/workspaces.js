@@ -34,7 +34,7 @@ const { managedError, unmanagedError } = require('../lib/errors');
  * @returns {Promise<Array>} - A list of token transfers
 **/
 router.get('/:id/tokenTransfers', workspaceAuthMiddleware, async (req, res, next) => {
-    const data = { ...req.query, ...req.body.data };
+    const data = req.query;
 
     try {
         const tokenTransfers = await db.getWorkspaceTokenTransfers(data.workspace.id, data.page, data.itemsPerPage, data.orderBy, data.order, data.tokenTypes);
