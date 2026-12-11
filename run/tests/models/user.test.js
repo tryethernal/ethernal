@@ -1,0 +1,101 @@
+/**
+ * @fileoverview Tests for how the User model hands analytics context to the signup and explorer creation hooks.
+ *
+ * - The afterCreate hook is the only place enqueuing processUser (one auth:user_signup event per signup).
+ * - createExplorerFromOptions passes the caller's onboarding_source and chain in the Sequelize create options,
+ *   where the Explorer afterCreate hook reads them for the explorer:explorer_create event.
+ *
+ * Uses an unconnected Sequelize instance: every query is mocked.
+ */
+
+require('../mocks/lib/queue');
+jest.mock('../../lib/pusher');
+
+const { Sequelize, DataTypes } = require('sequelize');
+const { enqueue } = require('../../lib/queue');
+
+describe('User', () => {
+    let sequelize, User;
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        sequelize = new Sequelize('postgres://user:password@localhost:5432/database', { logging: false });
+        User = require('../../models/user')(sequelize, DataTypes);
+        // The INSERT returns the instance being saved, with the generated id
+        jest.spyOn(sequelize, 'query').mockImplementation(async (sql, options) => {
+            options.instance.set('id', 7);
+            return [options.instance, 1];
+        });
+    });
+
+    describe('afterCreate', () => {
+        const values = { firebaseUserId: 'uid', email: 'a@b.c', apiKey: 'key', stripeCustomerId: 'cus', plan: 'free' };
+
+        it('Should enqueue processUser once, with the signup context given in the create options', async () => {
+            await User.create(values, { signupContext: { source: 'onboarding', flow: 'public', chain: 'base' } });
+
+            expect(enqueue).toHaveBeenCalledTimes(1);
+            expect(enqueue).toHaveBeenCalledWith('processUser', 'processUser-7', {
+                id: 7,
+                source: 'onboarding',
+                flow: 'public',
+                chain: 'base'
+            });
+        });
+
+        it('Should enqueue processUser with the user id only when there is no signup context', async () => {
+            await User.create(values);
+
+            expect(enqueue).toHaveBeenCalledTimes(1);
+            expect(enqueue).toHaveBeenCalledWith('processUser', 'processUser-7', { id: 7 });
+        });
+    });
+
+    describe('safeCreate', () => {
+        it('Should pass the signup context to the create options', async () => {
+            sequelize.models.Workspace = {};
+            jest.spyOn(User, 'findOne').mockResolvedValueOnce(null);
+
+            await User.safeCreate('uid', 'a@b.c', 'key', 'cus', 'free', undefined, undefined, undefined, undefined, { source: 'onboarding', flow: 'private', chain: null });
+
+            expect(enqueue).toHaveBeenCalledTimes(1);
+            expect(enqueue).toHaveBeenCalledWith('processUser', 'processUser-7', { id: 7, source: 'onboarding', flow: 'private', chain: null });
+        });
+    });
+
+    describe('createExplorerFromOptions', () => {
+        let user, createExplorer, createWorkspace, transaction;
+
+        beforeEach(() => {
+            transaction = { id: 'fake-transaction' };
+            createExplorer = jest.fn().mockResolvedValue({ id: 1 });
+            createWorkspace = jest.fn().mockResolvedValue({ id: 2, name: 'My Explorer', networkId: 1, createExplorer });
+            sequelize.models.Workspace = { findOne: jest.fn().mockResolvedValue(null) };
+            sequelize.models.Explorer = { findOne: jest.fn().mockResolvedValue(null) };
+            jest.spyOn(sequelize, 'transaction').mockImplementation(callback => callback(transaction));
+            user = User.build({ id: 5, currentWorkspaceId: 2 });
+            user.createWorkspace = createWorkspace;
+        });
+
+        const baseOptions = { backendRpcServer: 'http://rpc.test', name: 'My Explorer', networkId: 1 };
+
+        it('Should pass onboarding_source and chain to the explorer create options, next to the transaction', async () => {
+            await user.createExplorerFromOptions({ ...baseOptions, onboarding_source: 'onboarding', chain: 'base' });
+
+            expect(createExplorer).toHaveBeenCalledWith(
+                expect.objectContaining({ userId: 5 }),
+                { transaction, onboarding_source: 'onboarding', chain: 'base' }
+            );
+        });
+
+        it('Should report a null chain when the caller gave none, and keep the ethereum default on the workspace', async () => {
+            await user.createExplorerFromOptions({ ...baseOptions, onboarding_source: 'dashboard' });
+
+            expect(createExplorer).toHaveBeenCalledWith(
+                expect.anything(),
+                { transaction, onboarding_source: 'dashboard', chain: null }
+            );
+            expect(createWorkspace).toHaveBeenCalledWith(expect.objectContaining({ chain: 'ethereum' }), { transaction });
+        });
+    });
+});
