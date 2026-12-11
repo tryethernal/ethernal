@@ -4,12 +4,29 @@
             <div class="page-title-bar">
                 <div class="text-overline mb-1" style="letter-spacing: 0.1em; color: #5DAAE0; font-size: 11px;">INTEGRATION</div>
                 <h1 class="font-heading text-white mb-2" style="font-weight: 700; font-size: clamp(1.5rem, 3vw, 2.2rem); letter-spacing: -0.02em;">Anvil Block Explorer</h1>
-                <p style="color: var(--text-secondary); max-width: 500px; line-height: 1.6; font-size: 0.95rem;">
-                    A visual block explorer for Foundry's Anvil. See every transaction, trace calls, and inspect contracts from a clean web UI.
+                <p style="color: var(--text-secondary); max-width: 560px; line-height: 1.6; font-size: 0.95rem;">
+                    Ethernal is a block explorer for Foundry's Anvil. Create a free private workspace, paste your Anvil RPC URL, and see every transaction, call trace and contract in a web UI.
                 </p>
+                <div class="hero-cta">
+                    <v-btn
+                        size="large"
+                        class="btn-primary hero-cta-btn"
+                        :href="heroCtaUrl"
+                        rounded="xl"
+                        @click="trackHeroCta"
+                    >
+                        Create a free private explorer
+                        <v-icon end size="18">mdi-arrow-right</v-icon>
+                    </v-btn>
+                    <p class="hero-cta-note">Free plan: 1 workspace, 10 synced contracts, 7-day data retention. No credit card required.</p>
+                    <p class="hero-cta-note">
+                        Comparing options?
+                        <router-link to="/local-block-explorer">See how Ethernal compares with Otterscan, Blockscout and the ethui explorer.</router-link>
+                    </p>
+                </div>
             </div>
 
-            <FeatureSection inline-icon compact icon="mdi-flash" title="Connect in Seconds" description="Start Anvil, paste the RPC URL into Ethernal, and you're exploring. No plugins, no config. Ethernal polls your node and syncs blocks automatically.">
+            <FeatureSection inline-icon compact icon="mdi-flash" title="Connect in Seconds" description="Start Anvil, create a free private workspace, and paste http://127.0.0.1:8545 as the RPC URL. Your browser connects to your local node and syncs blocks while the Ethernal tab is open. To keep syncing with the tab closed, run the Ethernal CLI (ethernal listen). No plugin needed to get started.">
                 <template #visual>
                     <div class="browser-preview">
                         <div class="preview-header"><div class="d-flex align-center ga-2"><span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span></div><div class="preview-url-bar"><v-icon size="12" style="color: var(--text-muted);">mdi-lock</v-icon>terminal</div><div style="width: 42px;"></div></div>
@@ -81,7 +98,13 @@
             </FeatureSection>
         </v-container>
 
-        <LandingCTA flow="private" />
+        <LandingCTA
+            flow="private"
+            campaign="anvil_page"
+            title="See your Anvil transactions in a block explorer"
+            subtitle="Create a free private workspace, paste your Anvil RPC URL, and your local chain shows up with decoded transactions and call traces. No credit card required."
+            primary-label="Create a free private explorer"
+        />
     </LandingLayout>
 </template>
 
@@ -91,13 +114,26 @@ import LandingLayout from '@/components/LandingLayout.vue';
 import FeatureSection from '@/components/FeatureSection.vue';
 import LandingCTA from '@/components/LandingCTA.vue';
 
+const heroCtaUrl = `${__APP_URL__}/auth?flow=private&utm_source=landing&utm_medium=hero_cta&utm_campaign=anvil_page`;
+
+/**
+ * Records the hero CTA click in PostHog (same event name and shape as the navbar and footer CTAs).
+ */
+function trackHeroCta() {
+    if (window.posthog) window.posthog.capture('landing:cta_click', {
+        cta_type: 'get_started',
+        cta_position: 'hero',
+        flow: 'private'
+    });
+}
+
 useHead({
     title: 'Anvil Block Explorer — Ethernal',
     meta: [
-        { name: 'description', content: 'Real-time block explorer for Foundry Anvil. Decoded transactions, contract verification, and call traces for local dev.' },
+        { name: 'description', content: 'Free private block explorer for Foundry Anvil. Decoded transactions, contract interaction, and call traces for your local chain. Connect from your browser in a minute.' },
         { property: 'og:type', content: 'website' },
         { property: 'og:title', content: 'Anvil Block Explorer — Ethernal' },
-        { property: 'og:description', content: 'Real-time block explorer for Foundry Anvil. Decoded transactions, contract verification, and call traces for local dev.' },
+        { property: 'og:description', content: 'Free private block explorer for Foundry Anvil. Decoded transactions, contract interaction, and call traces for your local chain. Connect from your browser in a minute.' },
         { property: 'og:url', content: 'https://tryethernal.com/anvil-block-explorer' },
         { property: 'og:image', content: 'https://tryethernal.com/images/og-image.png' },
         { name: 'twitter:card', content: 'summary_large_image' },
@@ -115,8 +151,8 @@ useHead({
                 "description": "A visual block explorer for Foundry's Anvil with decoded transactions and call traces.",
                 "step": [
                     { "@type": "HowToStep", "name": "Start Anvil", "text": "Run anvil to start your local Foundry node." },
-                    { "@type": "HowToStep", "name": "Connect to Ethernal", "text": "Paste your Anvil RPC URL (http://127.0.0.1:8545) into Ethernal." },
-                    { "@type": "HowToStep", "name": "Start exploring", "text": "Ethernal syncs blocks automatically. See transactions, traces, and contracts in a visual UI." }
+                    { "@type": "HowToStep", "name": "Connect to Ethernal", "text": "Create a free private workspace in Ethernal and paste your Anvil RPC URL (http://127.0.0.1:8545)." },
+                    { "@type": "HowToStep", "name": "Start exploring", "text": "Ethernal syncs blocks from your browser while the tab is open, or from the CLI. See transactions, traces, and contracts in a visual UI." }
                 ]
             })
         },
@@ -137,6 +173,10 @@ useHead({
 
 <style scoped>
 .page-title-bar { padding-bottom: 24px; margin-bottom: 8px; border-bottom: 1px solid var(--drawer-divider); }
+.hero-cta { margin-top: 20px; }
+.hero-cta-btn { padding-inline: 28px !important; height: auto !important; min-height: 48px !important; }
+.hero-cta-note { margin: 12px 0 0; color: var(--text-muted); font-size: 0.85rem; line-height: 1.5; max-width: 560px; }
+.hero-cta-note a { color: #5DAAE0; text-decoration: underline; text-underline-offset: 2px; }
 .browser-preview { background: var(--glass-bg); backdrop-filter: blur(16px); border: 1px solid var(--border-subtle); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-card); }
 .preview-header { background: var(--bg-surface); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); }
 .preview-url-bar { display: flex; align-items: center; gap: 6px; background: var(--glass-bg-strong); border-radius: 6px; padding: 4px 12px; color: var(--text-muted); font-size: 11px; font-family: 'JetBrains Mono', monospace; }

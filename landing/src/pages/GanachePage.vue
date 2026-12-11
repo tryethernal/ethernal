@@ -7,6 +7,7 @@
                 <p style="color: var(--text-secondary); max-width: 500px; line-height: 1.6; font-size: 0.95rem;">
                     A full-featured block explorer for Ganache. Browse blocks, decode transactions, and inspect contracts on your local chain.
                 </p>
+                <p style="margin-top: 10px; font-size: 0.85rem; color: var(--text-muted);">Choosing a local explorer? <router-link to="/local-block-explorer" style="color: #5DAAE0;">Compare Ethernal with Otterscan, Blockscout and the ethui explorer.</router-link></p>
             </div>
 
             <FeatureSection inline-icon compact icon="mdi-connection" title="Just Paste Your RPC" description="Start Ganache CLI or the desktop app, copy the RPC URL, and paste it into Ethernal. Blocks sync automatically. No plugins, no setup scripts.">

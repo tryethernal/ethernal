@@ -25,6 +25,7 @@
 - [Hardhat](https://tryethernal.com/hardhat-block-explorer): Hardhat plugin for automatic contract syncing and local development
 - [Anvil](https://tryethernal.com/anvil-block-explorer): Foundry Anvil integration for local chain exploration
 - [Ganache](https://tryethernal.com/ganache-block-explorer): Ganache integration for Truffle-based development
+- [Local Block Explorers Compared](https://tryethernal.com/local-block-explorer): Otterscan, Blockscout, the ethui explorer and Ethernal compared for Anvil and other local dev chains: setup, where chain data lives, and price
 - [GitHub Actions](https://tryethernal.com/github-actions): CI/CD integration for automated explorer setup
 - [Chainstack](https://tryethernal.com/chainstack): Chainstack managed node integration
 - [Kaleido](https://tryethernal.com/kaleido): Kaleido enterprise blockchain integration

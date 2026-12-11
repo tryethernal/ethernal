@@ -7,6 +7,7 @@
                 <p style="color: var(--text-secondary); max-width: 500px; line-height: 1.6; font-size: 0.95rem;">
                     The missing block explorer for Hardhat. Install the plugin and see every transaction, contract deployment, and event in a visual UI.
                 </p>
+                <p style="margin-top: 10px; font-size: 0.85rem; color: var(--text-muted);">Choosing a local explorer? <router-link to="/local-block-explorer" style="color: #5DAAE0;">Compare Ethernal with Otterscan, Blockscout and the ethui explorer.</router-link></p>
             </div>
 
             <FeatureSection
