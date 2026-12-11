@@ -389,6 +389,11 @@ describe(`GET ${BASE_URL}/:address/logs`, () => {
 });
 
 describe(`POST ${BASE_URL}/:address/watchedPaths`, () => {
+    /**
+     * Makes the next request pass the workspace middleware with the given ownership.
+     * @param {boolean} authenticated - Whether the caller is the workspace owner
+     * @returns {jest.Mock} The workspace middleware mock
+     */
     const mockAuthorization = (authenticated) => workspaceAuthMiddleware.mockImplementationOnce((req, res, next) => {
         req.query.firebaseUserId = 'owner-uid';
         req.query.workspace = { id: 7, name: 'Owner Workspace' };

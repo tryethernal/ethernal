@@ -13,6 +13,10 @@ const request = supertest(app);
 
 const BASE_URL = '/api/accounts';
 
+/**
+ * Makes the next request pass the workspace middleware as the workspace owner.
+ * @returns {jest.Mock} The workspace middleware mock
+ */
 const asOwner = () => workspaceAuthMiddleware.mockImplementationOnce((req, res, next) => {
     req.query.firebaseUserId = 'owner-uid';
     req.query.workspace = { id: 7, name: 'Owner Workspace' };
@@ -20,6 +24,10 @@ const asOwner = () => workspaceAuthMiddleware.mockImplementationOnce((req, res, 
     next();
 });
 
+/**
+ * Makes the next request pass the workspace middleware as an anonymous visitor of a public workspace.
+ * @returns {jest.Mock} The workspace middleware mock
+ */
 const asAnonymousVisitor = () => workspaceAuthMiddleware.mockImplementationOnce((req, res, next) => {
     req.query.firebaseUserId = 'owner-uid';
     req.query.workspace = { id: 7, name: 'Public Workspace' };
