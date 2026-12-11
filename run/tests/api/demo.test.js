@@ -401,6 +401,17 @@ describe(`POST ${BASE_URL}/explorers`, () => {
         expect(mockLimitWithInfo).not.toHaveBeenCalledWith('1.2.3.4');
     });
 
+    it('Should fall back to the connection address when the forwarded address is not an IP', async () => {
+        mockLimitWithInfo.mockResolvedValue({ blocked: true, millisecondsUntilAllowed: 1000 });
+
+        await request.post(`${BASE_URL}/explorers`)
+            .set('X-Forwarded-For', 'not-an-ip')
+            .send({ rpcServer: 'rpc.demo', email: 'email@email.com' })
+            .expect(429);
+
+        expect(mockLimitWithInfo).toHaveBeenCalledWith('127.0.0.1');
+    });
+
     it('Should return an error if rpc is not reachable', (done) => {
         ProviderConnector.mockImplementationOnce(() => ({
             fetchNetworkId: jest.fn().mockRejectedValue()
