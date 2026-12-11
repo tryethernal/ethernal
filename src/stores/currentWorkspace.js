@@ -53,7 +53,8 @@ export const useCurrentWorkspaceStore = defineStore('currentWorkspace', {
             rpcListenerWorker.postMessage({
                 rpcServer: this.rpcServer,
                 apiToken: userStore.apiToken,
-                workspace: this.name
+                workspace: this.name,
+                tracing: this.tracing
             });
 
             privateCurrentWorkspaceStore.rpcListenerWorker = rpcListenerWorker;
