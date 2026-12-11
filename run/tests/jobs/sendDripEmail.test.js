@@ -25,15 +25,14 @@ const sendDripEmail = require('../../jobs/sendDripEmail');
 beforeEach(() => jest.clearAllMocks());
 
 describe('sendDripEmail', () => {
-    it('Should send a drip email for step 2', async () => {
+    it('Should send a drip email for step 4', async () => {
         db.getDripScheduleById.mockResolvedValue({ id: 1, skipped: false });
         db.markDripEmailSent.mockResolvedValue();
 
         await sendDripEmail({ data: {
             email: 'dev@example.com',
             explorerSlug: 'my-chain',
-            step: 2,
-            activitySummary: '12 token transfers',
+            step: 4,
             scheduleId: 1
         }});
 
@@ -46,7 +45,7 @@ describe('sendDripEmail', () => {
         expect(analyticsInstance.track).toHaveBeenCalledWith(
             'explorer:my-chain',
             'email:drip_sent',
-            { step: 2, explorerSlug: 'my-chain' }
+            { step: 4, explorerSlug: 'my-chain' }
         );
         expect(analyticsInstance.shutdown).toHaveBeenCalled();
     });
@@ -57,7 +56,7 @@ describe('sendDripEmail', () => {
         await sendDripEmail({ data: {
             email: 'dev@example.com',
             explorerSlug: 'my-chain',
-            step: 3,
+            step: 4,
             scheduleId: 1
         }});
 
@@ -72,7 +71,7 @@ describe('sendDripEmail', () => {
         await sendDripEmail({ data: {
             email: 'dev@example.com',
             explorerSlug: 'my-chain',
-            step: 3,
+            step: 4,
             scheduleId: 1
         }});
 

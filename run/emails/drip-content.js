@@ -1,28 +1,117 @@
 /**
- * @fileoverview Per-step content generators for the demo drip email sequence.
- * All steps emit a plain-text fallback and branded HTML via the shared template.
- * Steps 1-2 link to the explorer. Steps 3-6 link to the migration flow.
+ * @fileoverview Per-step content for the demo explorer drip email sequence.
+ *
+ * Four emails, keyed by the step numbers already stored in `demo_drip_schedules`:
+ *   1 (+0h)    Your demo is live            → links to the explorer
+ *   4 (+72h)   Plans and prices             → links to the migration flow
+ *   5 (+120h)  Goes offline in 2 days       → links to the migration flow
+ *   6 (+168h)  Offline, deleted in 48 hours → links to the migration flow
+ * Steps 2 and 3 were removed (2026-12 rewrite). Copy is fixed text: no AI-generated
+ * personalisation is rendered, even if enrichment fields are passed in.
+ *
+ * Every email has an HTML part (shared template `drip-base.html`, table layout,
+ * inline styles, dark mode) and a plain-text part with the same words.
  * @module emails/drip-content
  */
 
 const fs = require('fs');
 const path = require('path');
 
+/** Demo lifetime and grace period, as enforced by the demo plan and removeExpiredExplorers. */
+const DEMO_DAYS = 7;
+const GRACE_HOURS = 48;
+
 /**
- * Escapes HTML special characters in AI-generated content.
+ * Plans shown in the plans email. Checked against `stripe_plans` (public = true) on 2026-12-11:
+ * free $0, explorer-150 $150, explorer-500 $500, and their capability flags.
+ * Update here if the plans change.
+ */
+const PLANS = [
+    {
+        name: 'Starter',
+        price: 'Free',
+        description: 'Unlimited transactions, contract verification, token tracking and a faucet. Shows ads and Ethernal branding.'
+    },
+    {
+        name: 'Team',
+        price: '$150 / month',
+        description: 'No ads. Your own domain and native token symbol. 100,000 transactions a month included.'
+    },
+    {
+        name: 'App Chain',
+        price: '$500 / month',
+        description: 'Everything in Team, plus your logo and colors, a status page and total supply. 5,000,000 transactions a month included.'
+    }
+];
+
+/**
+ * Trial wording, in one place so it can change with the trial rework.
+ * Today: "Keep my explorer" starts a 7-day, card-less trial of App Chain (DEMO_TRIAL_SLUG = explorer-500)
+ * for users who can still trial; users who already had one see the plan picker.
+ */
+const TRIAL = {
+    offer: 'Start with a 7-day free trial of App Chain. No card needed.',
+    afterTrial: 'Before the trial ends, choose the plan you want to keep. Starter is free.',
+    alreadyTrialed: 'Already used a trial? You pick a plan right away.'
+};
+
+const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace";
+
+const COLOR = {
+    heading: '#0F172A',
+    text: '#334155',
+    muted: '#64748B',
+    rule: '#E2E8F0',
+    link: '#29648E',
+    button: '#29648E',
+    statusBg: '#F8FAFC',
+    noteBg: '#F0F7FC',
+    noteBorder: '#CFE3F2',
+    live: '#16A34A',
+    ending: '#D97706',
+    offline: '#94A3B8'
+};
+
+/**
+ * Escapes HTML special characters.
  * @param {string} str - Raw text to escape
  * @returns {string} HTML-safe string
  */
 function escapeHtml(str) {
     if (!str) return '';
-    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/**
+ * Returns the bare host of a URL (no protocol, path or query), for display.
+ * @param {string} url - Full URL
+ * @returns {string} Host, or the input if it can't be parsed
+ */
+function hostOf(url) {
+    try {
+        return new URL(url).host;
+    } catch (_) {
+        return url || '';
+    }
+}
+
+/**
+ * Appends utm_content to a URL that already carries the drip UTM parameters.
+ * @param {string} url - URL
+ * @param {string} content - utm_content value (where in the email the link sits)
+ * @returns {string} URL with utm_content
+ */
+function withContent(url, content) {
+    if (!url) return '';
+    return `${url}${url.includes('?') ? '&' : '?'}utm_content=${content}`;
 }
 
 let baseTemplate;
 
 /**
  * Loads and caches the base HTML template.
- * @returns {string} HTML template string with {{subject}}, {{content}}, {{unsubscribeUrl}}, and {{appDomain}} placeholders
+ * @returns {string} Template with {{subject}}, {{preheader}}, {{content}}, {{unsubscribeUrl}}, {{appDomain}} and {{utmCampaign}} placeholders
  */
 function getBaseTemplate() {
     if (!baseTemplate) {
@@ -32,159 +121,323 @@ function getBaseTemplate() {
 }
 
 /**
- * Wraps content in the branded HTML template.
- * @param {string} content - Inner HTML content
- * @param {string} subject - Email subject for title tag (will be HTML-escaped)
- * @param {string} unsubscribeUrl - Unsubscribe link
- * @param {string} appDomain - App domain for header/footer brand links
+ * Wraps content in the branded HTML template. Substitution is single-pass, so
+ * placeholders inside substituted values are never expanded.
+ * @param {Object} opts
+ * @param {string} opts.content - Inner HTML content (already escaped)
+ * @param {string} opts.subject - Email subject, for the title tag
+ * @param {string} opts.preheader - Inbox preview text
+ * @param {string} opts.unsubscribeUrl - Unsubscribe link
+ * @param {string} opts.appDomain - App domain for header/footer links
+ * @param {string} opts.utmCampaign - utm_campaign of this email
  * @returns {string} Complete HTML email
  */
-function wrapInTemplate(content, subject, unsubscribeUrl, appDomain) {
+function wrapInTemplate({ content, subject, preheader, unsubscribeUrl, appDomain, utmCampaign }) {
     const replacements = {
         content,
         subject: escapeHtml(subject),
+        preheader: escapeHtml(preheader),
         unsubscribeUrl: escapeHtml(unsubscribeUrl),
-        appDomain: escapeHtml(appDomain)
+        appDomain: escapeHtml(appDomain),
+        utmCampaign: escapeHtml(utmCampaign)
     };
     return getBaseTemplate().replace(/\{\{(\w+)\}\}/g, (_, key) =>
         Object.prototype.hasOwnProperty.call(replacements, key) ? replacements[key] : ''
     );
 }
 
+// ---- Building blocks (inline styles; dark-mode classes are defined in drip-base.html) ----
+
+/**
+ * @param {string} text - Heading text
+ * @returns {string} HTML
+ */
+function heading(text) {
+    return `<h1 class="e-h1" style="margin:0 0 20px 0; font-family:${FONT}; font-size:24px; line-height:30px; font-weight:700; letter-spacing:-0.3px; color:${COLOR.heading};">${escapeHtml(text)}</h1>`;
+}
+
+/**
+ * @param {string} html - Paragraph content (already escaped)
+ * @param {Object} [opts]
+ * @param {boolean} [opts.muted] - Smaller, secondary text
+ * @param {string} [opts.margin] - CSS margin
+ * @returns {string} HTML
+ */
+function para(html, { muted = false, margin = '0 0 16px 0' } = {}) {
+    const style = muted
+        ? `font-size:14px; line-height:22px; color:${COLOR.muted};`
+        : `font-size:16px; line-height:24px; color:${COLOR.text};`;
+    return `<p class="${muted ? 'e-muted' : 'e-text'}" style="margin:${margin}; font-family:${FONT}; ${style}">${html}</p>`;
+}
+
+/**
+ * The demo's address and state, shown near the top of every email.
+ * State is spelled out in words; the dot colour only repeats it.
+ * @param {string} host - Explorer host
+ * @param {string} state - "Live" or "Offline"
+ * @param {string} detail - e.g. "7 days left"
+ * @param {'live'|'ending'|'offline'} tone - Dot colour
+ * @returns {string} HTML
+ */
+function statusStrip(host, state, detail, tone) {
+    return `<table role="presentation" class="e-status" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; margin:0 0 20px 0; background-color:${COLOR.statusBg}; border:1px solid ${COLOR.rule}; border-radius:8px;">
+<tr><td style="padding:12px 16px; font-family:${FONT};">
+<span class="e-status-host" style="font-family:${MONO}; font-size:14px; line-height:20px; color:${COLOR.heading}; word-break:break-all;">${escapeHtml(host)}</span><br>
+<span class="e-muted" style="font-size:13px; line-height:20px; color:${COLOR.muted};"><span style="display:inline-block; width:8px; height:8px; border-radius:4px; background-color:${COLOR[tone]}; vertical-align:middle; margin-right:6px;"></span><strong class="e-strong" style="font-weight:600; color:${COLOR.heading};">${escapeHtml(state)}</strong> &middot; ${escapeHtml(detail)}</span>
+</td></tr></table>`;
+}
+
+/**
+ * Bulletproof button: a padded link inside a coloured cell (works in Outlook without VML).
+ * @param {string} url - Target URL
+ * @param {string} label - Button text
+ * @returns {string} HTML
+ */
+function button(url, label) {
+    return `<table role="presentation" class="e-btn-wrap" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 8px 0;">
+<tr><td class="e-btn" bgcolor="${COLOR.button}" style="border-radius:8px; background-color:${COLOR.button};">
+<a href="${escapeHtml(url)}" style="display:inline-block; padding:13px 24px; font-family:${FONT}; font-size:16px; line-height:20px; font-weight:600; color:#FFFFFF; text-decoration:none; border:1px solid ${COLOR.button}; border-radius:8px; background-color:${COLOR.button};">${escapeHtml(label)}</a>
+</td></tr></table>`;
+}
+
+/**
+ * Inline text link.
+ * @param {string} url - Target URL
+ * @param {string} text - Link text
+ * @returns {string} HTML
+ */
+function link(url, text) {
+    return `<a href="${escapeHtml(url)}" class="e-link" style="color:${COLOR.link}; text-decoration:underline;">${escapeHtml(text)}</a>`;
+}
+
+/**
+ * Tinted note box (1px border, no side stripe).
+ * @param {string} html - Content (already escaped)
+ * @returns {string} HTML
+ */
+function note(html) {
+    return `<table role="presentation" class="e-note" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; margin:4px 0 0 0; background-color:${COLOR.noteBg}; border:1px solid ${COLOR.noteBorder}; border-radius:8px;">
+<tr><td class="e-text" style="padding:14px 16px; font-family:${FONT}; font-size:15px; line-height:22px; color:${COLOR.text};">${html}</td></tr></table>`;
+}
+
+/**
+ * Plans list: name and price on the left, what it includes on the right; stacks on mobile.
+ * @returns {string} HTML
+ */
+function plansTable() {
+    const rows = PLANS.map(plan => `<tr>
+<td class="e-plan-name e-rule" width="32%" valign="top" style="padding:14px 16px 14px 0; border-top:1px solid ${COLOR.rule}; font-family:${FONT};">
+<span class="e-strong" style="font-size:16px; line-height:22px; font-weight:600; color:${COLOR.heading};">${escapeHtml(plan.name)}</span><br>
+<span class="e-muted" style="font-size:14px; line-height:20px; color:${COLOR.muted};">${escapeHtml(plan.price)}</span>
+</td>
+<td class="e-plan-desc e-rule e-text" valign="top" style="padding:14px 0; border-top:1px solid ${COLOR.rule}; font-family:${FONT}; font-size:15px; line-height:22px; color:${COLOR.text};">${escapeHtml(plan.description)}</td>
+</tr>`).join('\n');
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; margin:4px 0 20px 0;">
+${rows}
+</table>`;
+}
+
+/**
+ * Plain-text version of the plans list.
+ * @returns {string} Text
+ */
+function plansText() {
+    return PLANS.map(plan => `${plan.name}, ${plan.price}\n${plan.description}`).join('\n\n');
+}
+
+/**
+ * Sign-off shared by all emails.
+ * @param {string} [lead] - Optional line before the name
+ * @returns {string} HTML
+ */
+function signoff(lead) {
+    const leadHtml = lead ? `${escapeHtml(lead)}<br><br>` : '';
+    return para(`${leadHtml}<span class="e-strong" style="font-weight:600; color:${COLOR.heading};">Antoine</span><br>Ethernal`, { margin: '28px 0 0 0' });
+}
+
+/**
+ * Builds the result object for one step.
+ * @param {Object} data - Template data
+ * @param {number} step - Step number
+ * @param {Object} parts
+ * @param {string} parts.subject
+ * @param {string} parts.preheader
+ * @param {string} parts.html - Inner HTML
+ * @param {string} parts.text - Plain-text body (without the unsubscribe footer)
+ * @returns {{ subject: string, textPart: string, htmlPart: string }}
+ */
+function build(data, step, { subject, preheader, html, text }) {
+    const utmCampaign = `demo_drip_step_${step}`;
+    return {
+        subject,
+        textPart: `${text}\n\n-- \nYou get this because you created a demo explorer on Ethernal.\nUnsubscribe: ${data.unsubscribeUrl}`,
+        htmlPart: wrapInTemplate({
+            content: html,
+            subject,
+            preheader,
+            unsubscribeUrl: data.unsubscribeUrl,
+            appDomain: data.appDomain,
+            utmCampaign
+        })
+    };
+}
+
 const steps = {
+    // +0h. Delivers the link. Copy kept from the previous version.
     1: (data) => {
-        const subject = 'Your Ethernal demo is live';
-        const content = `
-            <h1>Your Ethernal demo is live</h1>
-            <p>Your demo explorer is up and syncing. Deploy a contract or send a transaction and it'll show up in a few seconds.</p>
-            <div class="cta-wrap"><a href="${escapeHtml(data.explorerLink)}" class="cta">Open explorer &rarr;</a></div>
-            <hr class="divider" />
-            <p class="sig">Reply if something looks off.</p>
-            <p class="sig"><span class="sig-name">Antoine</span><br>Ethernal</p>
-        `;
-        return {
-            subject,
-            textPart: `Your Ethernal demo explorer is up and syncing: ${data.explorerLink}\n\nDeploy a contract or send a transaction and it'll show up in a few seconds.\n\nReply if something looks off.\n\nAntoine, Ethernal`,
-            htmlPart: wrapInTemplate(content, subject, data.unsubscribeUrl, data.appDomain)
-        };
+        const host = hostOf(data.explorerLink);
+        const cta = withContent(data.explorerLink, 'cta');
+        return build(data, 1, {
+            subject: 'Your Ethernal demo is live',
+            preheader: `Open your demo explorer. It runs for ${DEMO_DAYS} days.`,
+            html: [
+                heading('Your Ethernal demo is live'),
+                statusStrip(host, 'Live', `${DEMO_DAYS} days left`, 'live'),
+                para('Your demo explorer is up and syncing. Deploy a contract or send a transaction and it&#39;ll show up in a few seconds.'),
+                button(cta, 'Open explorer'),
+                signoff('Reply if something looks off.')
+            ].join('\n'),
+            text: [
+                'Your Ethernal demo is live',
+                '',
+                `Your demo explorer is up and syncing: ${cta}`,
+                `It runs for ${DEMO_DAYS} days.`,
+                '',
+                'Deploy a contract or send a transaction and it\'ll show up in a few seconds.',
+                '',
+                'Reply if something looks off.',
+                '',
+                'Antoine',
+                'Ethernal'
+            ].join('\n')
+        });
     },
 
-    2: (data) => {
-        const summary = data.activitySummary || 'new blocks';
-        const subject = `${summary} synced on your demo`;
-        const content = `
-            <h1>${escapeHtml(summary)} synced on your demo</h1>
-            <p>Your demo <code>${escapeHtml(data.explorerSlug)}</code> has indexed ${escapeHtml(summary)}. You can already poke at decoded transaction inputs, verified contract source, and token transfers per address.</p>
-            <div class="cta-wrap"><a href="${escapeHtml(data.explorerLink)}" class="cta">Open explorer &rarr;</a></div>
-        `;
-        return {
-            subject,
-            textPart: `Your demo ${data.explorerSlug} has indexed ${summary}. Open it: ${data.explorerLink}\n\nUnsubscribe: ${data.unsubscribeUrl}`,
-            htmlPart: wrapInTemplate(content, subject, data.unsubscribeUrl, data.appDomain)
-        };
-    },
-
-    3: (data) => {
-        const subject = 'What the paid plan adds';
-        const benefitsIntro = data.tailoredBenefits
-            ? `<p>${escapeHtml(data.tailoredBenefits)}</p>`
-            : '';
-        const content = `
-            <h1>What the paid plan adds</h1>
-            ${benefitsIntro}
-            <p>The demo is capped at 7 days and runs with Ethernal branding. Paid plans drop both, plus a few things you probably want once the chain is real:</p>
-            <table class="compare">
-                <tr><th>Feature</th><th>Demo</th><th class="mark"></th><th>Paid</th></tr>
-                <tr><td>Data retention</td><td class="dim">7 days</td><td class="mark"><span class="check">&#10003;</span></td><td class="strong">Unlimited</td></tr>
-                <tr><td>Custom branding</td><td class="dim"><span class="dash">&mdash;</span></td><td class="mark"><span class="check">&#10003;</span></td><td class="strong">Included</td></tr>
-                <tr><td>Custom domain</td><td class="dim"><span class="dash">&mdash;</span></td><td class="mark"><span class="check">&#10003;</span></td><td class="strong">Included</td></tr>
-                <tr><td>Historical sync</td><td class="dim"><span class="dash">&mdash;</span></td><td class="mark"><span class="check">&#10003;</span></td><td class="strong">Included</td></tr>
-                <tr><td>API access</td><td class="dim">Limited</td><td class="mark"><span class="check">&#10003;</span></td><td class="strong">Full</td></tr>
-                <tr><td>Explorer lifetime</td><td class="dim">7 days</td><td class="mark"><span class="check">&#10003;</span></td><td class="strong">Permanent</td></tr>
-            </table>
-            <div class="cta-wrap"><a href="${escapeHtml(data.migrateUrl)}" class="cta">Start free trial &rarr;</a></div>
-        `;
-        return {
-            subject,
-            textPart: `The demo is capped at 7 days and runs with Ethernal branding. Paid plans drop both, plus unlimited retention, custom domain, historical sync, and full API access. Start a free trial: ${data.migrateUrl}\n\nUnsubscribe: ${data.unsubscribeUrl}`,
-            htmlPart: wrapInTemplate(content, subject, data.unsubscribeUrl, data.appDomain)
-        };
-    },
-
+    // +72h. Replaces the old steps 3 and 4: honest plans and prices, and what the trial is.
     4: (data) => {
-        const subject = 'Who else is running Ethernal';
-        const teamIntro = data.teamContext
-            ? `<p>${escapeHtml(data.teamContext)}</p>`
-            : '';
-        const content = `
-            <h1>Who else is running Ethernal</h1>
-            ${teamIntro}
-            <p>Ethernal runs as the block explorer for production L2s, appchains, and private networks. Same product, any EVM chain.</p>
-            <div class="cta-wrap"><a href="${escapeHtml(data.migrateUrl)}" class="cta">Start free trial &rarr;</a></div>
-        `;
-        return {
-            subject,
-            textPart: `Ethernal runs as the block explorer for production L2s, appchains, and private networks. Same product, any EVM chain.\n\nStart a free trial: ${data.migrateUrl}\n\nUnsubscribe: ${data.unsubscribeUrl}`,
-            htmlPart: wrapInTemplate(content, subject, data.unsubscribeUrl, data.appDomain)
-        };
+        const host = hostOf(data.explorerLink) || data.explorerSlug;
+        const cta = withContent(data.migrateUrl, 'cta');
+        const pricing = `https://${data.appDomain}/pricing?utm_source=drip&utm_medium=email&utm_campaign=demo_drip_step_4&utm_content=pricing`;
+        const daysLeft = DEMO_DAYS - 3;
+        return build(data, 4, {
+            subject: 'Keeping your demo: plans and prices',
+            preheader: 'Starter is free. Team is $150 a month, App Chain $500 a month.',
+            html: [
+                heading('Plans and prices, if you want to keep it'),
+                statusStrip(host, 'Live', `${daysLeft} days left`, 'live'),
+                para(`Your demo has the App Chain features switched on so you can try them. To keep the explorer after the ${DEMO_DAYS} days, it needs a plan:`),
+                plansTable(),
+                note(`<strong class="e-strong" style="font-weight:600; color:${COLOR.heading};">${escapeHtml(TRIAL.offer)}</strong><br>Your demo moves to your account with the same chain connection, so there is nothing to set up again. ${escapeHtml(TRIAL.afterTrial)} ${escapeHtml(TRIAL.alreadyTrialed)}`),
+                button(cta, 'Keep my explorer'),
+                para(`Full comparison on the ${link(pricing, 'pricing page')}.`, { muted: true }),
+                signoff('Not sure which plan fits? Reply and tell me what you are building.')
+            ].join('\n'),
+            text: [
+                'Plans and prices, if you want to keep it',
+                '',
+                `Your demo (${host}) has ${daysLeft} days left. It has the App Chain features switched on so you can try them. To keep the explorer after the ${DEMO_DAYS} days, it needs a plan:`,
+                '',
+                plansText(),
+                '',
+                TRIAL.offer,
+                `Your demo moves to your account with the same chain connection, so there is nothing to set up again. ${TRIAL.afterTrial} ${TRIAL.alreadyTrialed}`,
+                '',
+                `Keep my explorer: ${cta}`,
+                `Full comparison: ${pricing}`,
+                '',
+                'Not sure which plan fits? Reply and tell me what you are building.',
+                '',
+                'Antoine',
+                'Ethernal'
+            ].join('\n')
+        });
     },
 
+    // +120h. Plain deadline, no invented stakes.
     5: (data) => {
-        const subject = 'Your demo expires in 2 days';
-        const alertBody = data.expirationWarning
-            ? escapeHtml(data.expirationWarning)
-            : "Start the trial before then and your config carries over, no re-adding the chain.";
-        const content = `
-            <h1>Your demo expires in 2 days</h1>
-            <p><code>${escapeHtml(data.explorerSlug)}</code> shuts down in 2 days.</p>
-            <div class="alert">${alertBody}</div>
-            <div class="cta-wrap"><a href="${escapeHtml(data.migrateUrl)}" class="cta">Start free trial &rarr;</a></div>
-            <p class="fineprint">After that, the explorer and its data are deleted.</p>
-        `;
-        return {
-            subject,
-            textPart: `${data.explorerSlug} shuts down in 2 days. Start the trial before then and your config carries over: ${data.migrateUrl}\n\nAfter that, the explorer and its data are deleted.\n\nUnsubscribe: ${data.unsubscribeUrl}`,
-            htmlPart: wrapInTemplate(content, subject, data.unsubscribeUrl, data.appDomain)
-        };
+        const host = hostOf(data.explorerLink) || data.explorerSlug;
+        const cta = withContent(data.migrateUrl, 'cta');
+        return build(data, 5, {
+            subject: 'Your demo goes offline in 2 days',
+            preheader: 'Keep it, or do nothing and it is deleted on its own.',
+            html: [
+                heading('Your demo goes offline in 2 days'),
+                statusStrip(host, 'Live', '2 days left', 'ending'),
+                para(`Your demo reaches the end of its ${DEMO_DAYS} days in 2 days and goes offline. ${GRACE_HOURS}&nbsp;hours later, the explorer and its data are deleted.`),
+                para('To keep it, move it to your account. It keeps the same chain connection, so there is nothing to set up again.'),
+                note(`<strong class="e-strong" style="font-weight:600; color:${COLOR.heading};">${escapeHtml(TRIAL.offer)}</strong><br>${escapeHtml(TRIAL.afterTrial)} ${escapeHtml(TRIAL.alreadyTrialed)}`),
+                button(cta, 'Keep my explorer'),
+                para('Don&#39;t need it anymore? Do nothing. It is deleted on its own.', { muted: true }),
+                signoff()
+            ].join('\n'),
+            text: [
+                'Your demo goes offline in 2 days',
+                '',
+                `Your demo (${host}) reaches the end of its ${DEMO_DAYS} days in 2 days and goes offline. ${GRACE_HOURS} hours later, the explorer and its data are deleted.`,
+                '',
+                'To keep it, move it to your account. It keeps the same chain connection, so there is nothing to set up again.',
+                `${TRIAL.offer} ${TRIAL.afterTrial} ${TRIAL.alreadyTrialed}`,
+                '',
+                `Keep my explorer: ${cta}`,
+                '',
+                'Don\'t need it anymore? Do nothing. It is deleted on its own.',
+                '',
+                'Antoine',
+                'Ethernal'
+            ].join('\n')
+        });
     },
 
+    // +168h. The demo is offline; last chance before deletion.
     6: (data) => {
-        const subject = 'Your demo expired, 48h to recover';
-        const urgentBody = data.recoveryHook
-            ? escapeHtml(data.recoveryHook)
-            : "We're holding your config for 48 hours. Start a trial and it comes back with the same setup.";
-        const content = `
-            <h1>Your demo expired, 48h to recover</h1>
-            <p><code>${escapeHtml(data.explorerSlug)}</code> expired.</p>
-            <div class="urgent">${urgentBody}</div>
-            <div class="cta-wrap"><a href="${escapeHtml(data.migrateUrl)}" class="cta">Restore explorer &rarr;</a></div>
-            <p class="fineprint">After 48 hours, it's deleted for good.</p>
-        `;
-        return {
-            subject,
-            textPart: `${data.explorerSlug} expired. We're holding your config for 48 hours. Start a trial and it comes back with the same setup: ${data.migrateUrl}\n\nAfter 48 hours, it's deleted for good.\n\nUnsubscribe: ${data.unsubscribeUrl}`,
-            htmlPart: wrapInTemplate(content, subject, data.unsubscribeUrl, data.appDomain)
-        };
+        const host = hostOf(data.explorerLink) || data.explorerSlug;
+        const cta = withContent(data.migrateUrl, 'cta');
+        return build(data, 6, {
+            subject: `Your demo is offline and will be deleted in ${GRACE_HOURS} hours`,
+            preheader: 'You can still keep it until then.',
+            html: [
+                heading('Your demo is offline'),
+                statusStrip(host, 'Offline', `deleted in ${GRACE_HOURS} hours`, 'offline'),
+                para(`Your demo reached the end of its ${DEMO_DAYS} days. We keep it for ${GRACE_HOURS}&nbsp;more hours, then delete the explorer and its data.`),
+                para('You can still keep it: move it to your account before then and it won&#39;t be deleted.'),
+                note(`<strong class="e-strong" style="font-weight:600; color:${COLOR.heading};">${escapeHtml(TRIAL.offer)}</strong><br>${escapeHtml(TRIAL.afterTrial)} ${escapeHtml(TRIAL.alreadyTrialed)}`),
+                button(cta, 'Keep my explorer'),
+                para(`After ${GRACE_HOURS} hours, this can&#39;t be undone. This is the last email about this demo.`, { muted: true }),
+                signoff()
+            ].join('\n'),
+            text: [
+                'Your demo is offline',
+                '',
+                `Your demo (${host}) reached the end of its ${DEMO_DAYS} days. We keep it for ${GRACE_HOURS} more hours, then delete the explorer and its data.`,
+                '',
+                'You can still keep it: move it to your account before then and it won\'t be deleted.',
+                `${TRIAL.offer} ${TRIAL.afterTrial} ${TRIAL.alreadyTrialed}`,
+                '',
+                `Keep my explorer: ${cta}`,
+                '',
+                `After ${GRACE_HOURS} hours, this can't be undone. This is the last email about this demo.`,
+                '',
+                'Antoine',
+                'Ethernal'
+            ].join('\n')
+        });
     }
 };
 
+/** Step numbers that have content, in send order. */
+const STEPS = Object.keys(steps).map(Number);
+
 /**
- * Gets email content for a specific drip step.
- * @param {number} step - Step number (1-6)
+ * Gets email content for a drip step.
+ * @param {number} step - Step number (1, 4, 5 or 6)
  * @param {Object} data - Template data
  * @param {string} data.explorerSlug - Explorer slug
- * @param {string} data.explorerLink - Full explorer URL
- * @param {string} data.migrateUrl - Migration URL with JWT token (steps 3-6)
- * @param {string} data.email - Recipient email
+ * @param {string} data.explorerLink - Explorer URL, with drip UTM parameters
+ * @param {string} [data.migrateUrl] - Migration URL with explorer token and drip UTM parameters (steps 4-6)
  * @param {string} data.unsubscribeUrl - Unsubscribe URL
- * @param {string} data.appDomain - App domain for header/footer brand links
- * @param {string} [data.activitySummary] - Activity summary for step 2
- * @param {string} [data.teamContext] - Team/company context for step 4 (enrichment: companyContext)
- * @param {string} [data.tailoredBenefits] - Personalized benefits for step 3
- * @param {string} [data.expirationWarning] - Personalized "about to lose" message for step 5
- * @param {string} [data.recoveryHook] - Personalized "still recoverable" message for step 6
+ * @param {string} data.appDomain - App domain for header/footer/pricing links
  * @returns {{ subject: string, textPart: string, htmlPart: string }}
- * @throws {Error} If step is not 1-6
+ * @throws {Error} If the step has no content (including removed steps 2 and 3)
  */
 function getEmailContent(step, data) {
     const generator = steps[step];
@@ -192,4 +445,4 @@ function getEmailContent(step, data) {
     return generator(data);
 }
 
-module.exports = { getEmailContent };
+module.exports = { getEmailContent, STEPS, PLANS, TRIAL };
