@@ -62,6 +62,8 @@ export default {
     stopExplorerSync: vi.fn(),
     startExplorerSync: vi.fn(),
     migrateDemoExplorer: vi.fn(),
+    migrateDemoExplorerToFreePlan: vi.fn(),
+    createExplorerSubscription: vi.fn(),
     startTrial: vi.fn(),
     getCurrentUser: vi.fn(),
     createDemoExplorer: vi.fn(),

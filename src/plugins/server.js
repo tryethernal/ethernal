@@ -1083,6 +1083,11 @@ export default {
                 return axios.post(resource, { data: { token }});
             },
 
+            migrateDemoExplorerToFreePlan(token) {
+                const resource = `${envStore.apiRoot}/api/demo/migrateExplorerToFreePlan`;
+                return axios.post(resource, { data: { token }});
+            },
+
             getExplorerFromToken(token) {
                 const resource = `${envStore.apiRoot}/api/demo/explorers`;
                 return axios.get(resource, { params: { token }});

@@ -1596,6 +1596,32 @@ describe('makeExplorerDemo', () => {
     });
 });
 
+describe('migrateDemoExplorerToFreePlan', () => {
+    it('Should throw an error if a parameter is missing', async () => {
+        await expect(db.migrateDemoExplorerToFreePlan(1, 1)).rejects.toThrow('Missing parameter');
+    });
+
+    it('Should throw an error if no user', async () => {
+        jest.spyOn(User, 'findByPk').mockResolvedValueOnce(null);
+        await expect(db.migrateDemoExplorerToFreePlan(1, 1, { id: 1 })).rejects.toThrow('Cannot find user');
+    });
+
+    it('Should throw an error if no explorer', async () => {
+        jest.spyOn(User, 'findByPk').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(Explorer, 'findByPk').mockResolvedValueOnce(null);
+        await expect(db.migrateDemoExplorerToFreePlan(1, 1, { id: 1 })).rejects.toThrow('Cannot find explorer');
+    });
+
+    it('Should call the explorer migration function', async () => {
+        const migrateDemoToFreePlan = jest.fn();
+        const plan = { id: 1, price: 0 };
+        jest.spyOn(User, 'findByPk').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(Explorer, 'findByPk').mockResolvedValueOnce({ migrateDemoToFreePlan });
+        await db.migrateDemoExplorerToFreePlan(1, 1, plan);
+        expect(migrateDemoToFreePlan).toHaveBeenCalledWith(1, plan);
+    });
+});
+
 describe('migrateDemoExplorer', () => {
     it('Should throw an error if no user', (done) => {
         jest.spyOn(User, 'findByPk').mockResolvedValueOnce(null);

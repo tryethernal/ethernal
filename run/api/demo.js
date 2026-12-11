@@ -6,6 +6,7 @@
  * @route POST /explorers/:id/v2_dexes - Create V2 DEX for demo explorer
  * @route GET /explorers - Get demo explorer by token
  * @route POST /migrateExplorer - Migrate demo explorer to user account with trial
+ * @route POST /migrateExplorerToFreePlan - Migrate demo explorer to user account on the free plan
  * @route POST /explorers - Create new demo explorer
  */
 
@@ -26,6 +27,8 @@ const { managedError, unmanagedError } = require('../lib/errors');
 const { isChainAllowed } = require('../lib/chains');
 const logger = require('../lib/logger');
 const { isDripEmailEnabled, isProspectingEnabled } = require('../lib/flags');
+
+const FREE_PLAN_SLUG = 'free';
 
 /*
     Creates a uniswap v2 dex for a demo explorer
@@ -146,6 +149,55 @@ router.post('/migrateExplorer', authMiddleware, async (req, res, next) => {
 
         // Cancel any pending drip emails now that the user has upgraded
         await db.skipDripEmailsForExplorer(explorer.id);
+
+        res.status(200).send({ explorerId: explorer.id });
+    } catch(error) {
+        unmanagedError(error, req, next);
+    }
+});
+
+/*
+    Moves a demo explorer to the signed-in user on the free plan (no Stripe), for users who can't start a trial.
+    Same authorization as /migrateExplorer: a valid demo token and a signed-in user.
+    Puts the explorer on the free plan, makes it public again, clears the demo/deletion flags and stops the drip emails.
+
+    @param {string} token - The demo explorer token
+    @returns {object} - { explorerId }
+*/
+router.post('/migrateExplorerToFreePlan', authMiddleware, async (req, res, next) => {
+    const data = req.body.data;
+    try {
+        if (!data.token)
+            return managedError(new Error('Missing parameter.'), req, res);
+
+        const decodedToken = decode(data.token);
+        if (!decodedToken || !decodedToken.explorerId)
+            return managedError(new Error('Invalid token.'), req, res);
+
+        const explorer = await db.getExplorerById(getDemoUserId(), decodedToken.explorerId);
+        if (!explorer)
+            return managedError(new Error('Could not find explorer.'), req, res);
+
+        if (!explorer.isDemo)
+            return managedError(new Error('This token has already been used. Please create another demo explorer and try again.'), req, res);
+
+        const user = await db.getUser(data.uid);
+        if (!user)
+            return managedError(new Error('Could not find user.'), req, res);
+
+        const plan = await db.getStripePlan(FREE_PLAN_SLUG);
+        if (!plan || plan.price !== 0)
+            return managedError(new Error('Could not find plan.'), req, res);
+
+        await db.migrateDemoExplorerToFreePlan(explorer.id, user.id, plan);
+
+        // Cancel any pending drip emails now that the explorer is kept
+        await db.skipDripEmailsForExplorer(explorer.id);
+
+        // The explorer changed owner: restart its sync process, like the paid migration does
+        await enqueue('updateExplorerSyncingProcess', `updateExplorerSyncingProcess-${explorer.id}`, {
+            explorerSlug: explorer.slug, reset: true
+        });
 
         res.status(200).send({ explorerId: explorer.id });
     } catch(error) {

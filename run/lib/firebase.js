@@ -2322,6 +2322,28 @@ const migrateDemoExplorer = async (explorerId, userId, stripeSubscription) => {
 };
 
 /**
+ * Migrates a demo explorer to a real user on a free plan (no Stripe subscription involved).
+ * @param {number} explorerId - The explorer ID
+ * @param {number} userId - The user ID
+ * @param {Object} stripePlan - The free plan
+ * @returns {Promise<Explorer>} The migrated explorer
+ * @throws {Error} If a parameter is missing or the user or explorer can't be found
+ */
+const migrateDemoExplorerToFreePlan = async (explorerId, userId, stripePlan) => {
+    if (!explorerId || !userId || !stripePlan) throw new Error('Missing parameter');
+
+    const user = await User.findByPk(userId);
+    if (!user)
+        throw new Error('Cannot find user');
+
+    const explorer = await Explorer.findByPk(explorerId);
+    if (!explorer)
+        throw new Error('Cannot find explorer');
+
+    return explorer.migrateDemoToFreePlan(userId, stripePlan);
+};
+
+/**
  * Creates an explorer with its associated workspace.
  * @param {number} userId - The user ID
  * @param {Object} workspaceData - Workspace configuration
@@ -5554,6 +5576,7 @@ module.exports = {
     startExplorerSync: startExplorerSync,
     createExplorerWithWorkspace: createExplorerWithWorkspace,
     migrateDemoExplorer: migrateDemoExplorer,
+    migrateDemoExplorerToFreePlan: migrateDemoExplorerToFreePlan,
     makeExplorerDemo: makeExplorerDemo,
     resetExplorerTransactionQuota: resetExplorerTransactionQuota,
     workspaceNeedsBatchReset: workspaceNeedsBatchReset,

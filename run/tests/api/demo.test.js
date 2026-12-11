@@ -325,6 +325,150 @@ describe(`POST ${BASE_URL}/migrateExplorer`, () => {
     });
 });
 
+describe(`POST ${BASE_URL}/migrateExplorerToFreePlan`, () => {
+    const freePlan = { id: 7, slug: 'free', price: 0 };
+
+    it('Should fail if token is missing', (done) => {
+        request.post(`${BASE_URL}/migrateExplorerToFreePlan`)
+            .send({ data: {}})
+            .expect(400)
+            .then(({ text }) => {
+                expect(text).toEqual('Missing parameter.');
+                expect(db.migrateDemoExplorerToFreePlan).not.toHaveBeenCalled();
+                done();
+            });
+    });
+
+    it('Should fail if token is invalid', (done) => {
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce(null);
+
+        request.post(`${BASE_URL}/migrateExplorerToFreePlan`)
+            .send({ data: { token: 'token' }})
+            .expect(400)
+            .then(({ text }) => {
+                expect(text).toEqual('Invalid token.');
+                expect(db.migrateDemoExplorerToFreePlan).not.toHaveBeenCalled();
+                done();
+            });
+    });
+
+    it('Should fail if the explorer is not owned by the demo account', (done) => {
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce(null);
+
+        request.post(`${BASE_URL}/migrateExplorerToFreePlan`)
+            .send({ data: { token: 'token' }})
+            .expect(400)
+            .then(({ text }) => {
+                expect(text).toEqual('Could not find explorer.');
+                expect(db.getExplorerById).toHaveBeenCalledWith(1, 1);
+                expect(db.migrateDemoExplorerToFreePlan).not.toHaveBeenCalled();
+                done();
+            });
+    });
+
+    it('Should fail if explorer is not a demo anymore', (done) => {
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: false });
+
+        request.post(`${BASE_URL}/migrateExplorerToFreePlan`)
+            .send({ data: { token: 'token' }})
+            .expect(400)
+            .then(({ text }) => {
+                expect(text).toEqual('This token has already been used. Please create another demo explorer and try again.');
+                expect(db.migrateDemoExplorerToFreePlan).not.toHaveBeenCalled();
+                done();
+            });
+    });
+
+    it('Should fail if no user', (done) => {
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: true });
+        jest.spyOn(db, 'getUser').mockResolvedValueOnce(null);
+
+        request.post(`${BASE_URL}/migrateExplorerToFreePlan`)
+            .send({ data: { token: 'token' }})
+            .expect(400)
+            .then(({ text }) => {
+                expect(text).toEqual('Could not find user.');
+                expect(db.migrateDemoExplorerToFreePlan).not.toHaveBeenCalled();
+                done();
+            });
+    });
+
+    it('Should fail if the free plan does not exist', (done) => {
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: true });
+        jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 2 });
+        jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(null);
+
+        request.post(`${BASE_URL}/migrateExplorerToFreePlan`)
+            .send({ data: { token: 'token' }})
+            .expect(400)
+            .then(({ text }) => {
+                expect(db.getStripePlan).toHaveBeenCalledWith('free');
+                expect(text).toEqual('Could not find plan.');
+                expect(db.migrateDemoExplorerToFreePlan).not.toHaveBeenCalled();
+                done();
+            });
+    });
+
+    it('Should not move the explorer to a plan that is not free', (done) => {
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: true });
+        jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 2 });
+        jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 8, slug: 'free', price: 150 });
+
+        request.post(`${BASE_URL}/migrateExplorerToFreePlan`)
+            .send({ data: { token: 'token' }})
+            .expect(400)
+            .then(({ text }) => {
+                expect(text).toEqual('Could not find plan.');
+                expect(db.migrateDemoExplorerToFreePlan).not.toHaveBeenCalled();
+                done();
+            });
+    });
+
+    it('Should move the explorer to the user on the free plan and stop the drip emails', (done) => {
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, slug: 'my-chain', isDemo: true });
+        jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 2 });
+        jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(freePlan);
+        jest.spyOn(db, 'migrateDemoExplorerToFreePlan').mockResolvedValueOnce();
+
+        request.post(`${BASE_URL}/migrateExplorerToFreePlan`)
+            .send({ data: { token: 'token' }})
+            .expect(200)
+            .then(({ body }) => {
+                expect(body).toEqual({ explorerId: 1 });
+                expect(db.getUser).toHaveBeenCalledWith('123');
+                expect(db.migrateDemoExplorerToFreePlan).toHaveBeenCalledWith(1, 2, freePlan);
+                expect(db.skipDripEmailsForExplorer).toHaveBeenCalledWith(1);
+                expect(enqueue).toHaveBeenCalledWith('updateExplorerSyncingProcess', 'updateExplorerSyncingProcess-1', {
+                    explorerSlug: 'my-chain', reset: true
+                });
+                done();
+            });
+    });
+
+    it('Should not report success if the migration fails', (done) => {
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, slug: 'my-chain', isDemo: true });
+        jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 2 });
+        jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(freePlan);
+        jest.spyOn(db, 'migrateDemoExplorerToFreePlan').mockRejectedValueOnce(new Error('Not allowed'));
+
+        request.post(`${BASE_URL}/migrateExplorerToFreePlan`)
+            .send({ data: { token: 'token' }})
+            .expect(500)
+            .then(() => {
+                expect(db.skipDripEmailsForExplorer).not.toHaveBeenCalled();
+                expect(enqueue).not.toHaveBeenCalled();
+                done();
+            });
+    });
+});
+
 describe(`POST ${BASE_URL}/explorers`, () => {
     mockAxiosGet.mockResolvedValueOnce({ data: 'export default { "1": "ethereum" }' });
 
