@@ -30,7 +30,7 @@
             </li>
         </ul>
         <div v-if="noNetworks" class="no-networks">
-            {{ detectReason ? permissionMessages[detectReason] : 'No networks detected. Make sure your node is running on port 7545, 8545, or 9545.' }}
+            {{ detectReason ? detectMessages[detectReason] : 'No networks detected. Make sure your node is running on port 7545, 8545, or 9545.' }}
         </div>
 
         <v-form @submit.prevent="validate" v-model="formValid">
@@ -164,6 +164,12 @@ const availableChains = ref([]);
 const permissionMessages = {
     permission_denied: 'Your browser is blocking Ethernal from reaching your local network. Open Site settings for this page (lock icon in the address bar), set Local network and Loopback network to Allow, then edit the URL above to try again.',
     permission_not_granted: 'Your browser asked to let Ethernal connect to your local network and it wasn\'t allowed. Edit the URL above to be asked again, and choose Allow.'
+};
+
+// Detect Networks has no URL to edit: the retry is clicking Detect Networks again.
+const detectMessages = {
+    permission_denied: 'Your browser is blocking Ethernal from reaching your local network. Open Site settings for this page (lock icon in the address bar), set Local network and Loopback network to Allow, then click Detect Networks again.',
+    permission_not_granted: 'Your browser asked to let Ethernal connect to your local network and it wasn\'t allowed. Click Detect Networks again to be asked again, and choose Allow.'
 };
 
 const failureMessages = {

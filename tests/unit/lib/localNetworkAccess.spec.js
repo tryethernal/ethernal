@@ -3,8 +3,16 @@ import { getAddressSpace, queryLnaPermission, classifyRpcFailure } from '@/lib/l
 describe('localNetworkAccess', () => {
     const setPermissions = (permissions) => Object.defineProperty(navigator, 'permissions', { value: permissions, configurable: true });
 
+    const originalLocation = window.location;
+    const setPageUrl = (href) => vi.stubGlobal('location', { href });
+
+    beforeEach(() => {
+        setPageUrl('https://app.tryethernal.com/auth');
+    });
+
     afterEach(() => {
         delete navigator.permissions;
+        vi.stubGlobal('location', originalLocation);
     });
 
     describe('getAddressSpace', () => {
@@ -52,6 +60,22 @@ describe('localNetworkAccess', () => {
             setPermissions({ query });
 
             expect(await queryLnaPermission('public')).toBe('unsupported');
+            expect(query).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['http://localhost:8080/auth'],
+            ['http://127.0.0.1:8080/auth'],
+            ['http://app.ethernal.localhost:8080/auth'],
+            ['http://192.168.1.20:8080/auth'],
+            ['http://explorer.local:8080/auth']
+        ])('returns unsupported, without querying, when the page itself is on a local origin (%s)', async (href) => {
+            const query = vi.fn().mockResolvedValue({ state: 'denied' });
+            setPermissions({ query });
+            setPageUrl(href);
+
+            expect(await queryLnaPermission('loopback')).toBe('unsupported');
+            expect(await queryLnaPermission('local')).toBe('unsupported');
             expect(query).not.toHaveBeenCalled();
         });
 

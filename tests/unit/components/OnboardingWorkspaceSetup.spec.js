@@ -23,16 +23,20 @@ const submit = async (wrapper) => {
     await flushPromises();
 };
 
+const originalLocation = window.location;
+
 const rpcCheckEvents = () => window.posthog.capture.mock.calls.filter(([name]) => name === 'onboarding:rpc_check');
 
 describe('OnboardingWorkspaceSetup.vue', () => {
     beforeEach(() => {
+        vi.stubGlobal('location', { href: 'https://app.tryethernal.com/auth' });
         window.posthog.capture.mockClear();
         vi.spyOn(server, 'initRpcServer').mockReset();
     });
 
     afterEach(() => {
         delete navigator.permissions;
+        vi.stubGlobal('location', originalLocation);
     });
 
     it('Should tell the user the browser is asking for access while the permission prompt is open', async () => {
@@ -156,6 +160,8 @@ describe('OnboardingWorkspaceSetup.vue', () => {
 
         expect(wrapper.find('.no-networks').text()).toContain('blocking');
         expect(wrapper.find('.no-networks').text()).not.toContain('No networks detected');
+        expect(wrapper.find('.no-networks').text()).toContain('click Detect Networks again');
+        expect(wrapper.find('.no-networks').text()).not.toContain('edit the URL');
         expect(window.posthog.capture).toHaveBeenCalledWith('onboarding:rpc_detect', expect.objectContaining({ found: 0, reason: 'permission_denied' }));
     });
 
@@ -168,5 +174,54 @@ describe('OnboardingWorkspaceSetup.vue', () => {
         await flushPromises();
 
         expect(wrapper.find('.no-networks').text()).toContain('No networks detected');
+    });
+
+    it('Should tell the user to click Detect Networks again when the prompt was dismissed during detection', async () => {
+        stubPermission('prompt');
+        vi.spyOn(server, 'searchForLocalChains').mockResolvedValueOnce([]);
+        const wrapper = await mountSetup('');
+
+        await wrapper.find('.detect-link').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('.no-networks').text()).toContain('Click Detect Networks again');
+        expect(wrapper.find('.no-networks').text()).not.toContain('URL');
+    });
+
+    it('Should keep the edit-the-URL retry advice on the Continue step', async () => {
+        stubPermission('denied');
+        server.initRpcServer.mockRejectedValueOnce(new Error('Failed to fetch'));
+        const wrapper = await mountSetup();
+
+        await submit(wrapper);
+
+        expect(wrapper.find('#rpc-failure').text()).toContain('edit the URL above');
+    });
+
+    it('Should not blame the permission for a stopped node when the page itself is served from localhost', async () => {
+        vi.stubGlobal('location', { href: 'http://localhost:8080/auth' });
+        stubPermission('denied');
+        server.initRpcServer.mockRejectedValueOnce(new Error('Failed to fetch'));
+        const wrapper = await mountSetup();
+
+        await submit(wrapper);
+
+        const message = wrapper.find('#rpc-failure').text();
+        expect(message).not.toContain('blocking');
+        expect(message).toContain('running');
+        expect(rpcCheckEvents()[0][1]).toMatchObject({ outcome: 'failed', reason: 'unreachable', permission_before: 'unsupported' });
+    });
+
+    it('Should report no networks, not a permission problem, when detecting from a page served on localhost', async () => {
+        vi.stubGlobal('location', { href: 'http://localhost:8080/auth' });
+        stubPermission('denied');
+        vi.spyOn(server, 'searchForLocalChains').mockResolvedValueOnce([]);
+        const wrapper = await mountSetup('');
+
+        await wrapper.find('.detect-link').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('.no-networks').text()).toContain('No networks detected');
+        expect(window.posthog.capture).toHaveBeenCalledWith('onboarding:rpc_detect', expect.objectContaining({ found: 0, reason: 'none' }));
     });
 });

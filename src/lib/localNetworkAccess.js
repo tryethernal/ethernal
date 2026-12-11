@@ -42,11 +42,14 @@ export function getAddressSpace(url) {
  *
  * @param {'loopback'|'local'|'public'|null} space - Result of getAddressSpace
  * @returns {Promise<'granted'|'prompt'|'denied'|'unsupported'>} 'unsupported' when the browser has no such
- *   permission (Firefox, Safari, older Chrome) or the target is not on the local network.
+ *   permission (Firefox, Safari, older Chrome), the target is not on the local network, or the page itself is
+ *   served from a loopback or local origin (self-hosted and dev installs): then a failed request is a node
+ *   problem, not a permission problem.
  */
 export async function queryLnaPermission(space) {
     const name = space === 'loopback' ? 'loopback-network' : space === 'local' ? 'local-network' : null;
     if (!name || !navigator.permissions?.query) return 'unsupported';
+    if (getAddressSpace(window.location.href) !== 'public') return 'unsupported';
 
     try {
         const status = await navigator.permissions.query({ name });
