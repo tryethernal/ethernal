@@ -1,3 +1,10 @@
+/**
+ * @fileoverview Tests for GET and POST /api/demo/unsubscribe: the unsubscribe link in the drip emails
+ * and the one-click List-Unsubscribe POST (RFC 8058) both skip every pending drip email for the
+ * address in the token, and an invalid token unsubscribes nobody.
+ * @module tests/api/demoUnsubscribe
+ */
+
 require('../mocks/lib/logger');
 require('../mocks/models');
 require('../mocks/lib/queue');
@@ -15,6 +22,11 @@ const BASE_URL = '/api/demo/unsubscribe';
 
 // Token format documented in .claude/references/MARKETING.md: base64url(IV) + '.' + base64url(AES-256-CBC(email)),
 // key = scrypt(DRIP_UNSUBSCRIBE_SECRET, 'ethernal-drip', 32).
+/**
+ * Builds a valid unsubscribe token for an email, the way sendDripEmail does.
+ * @param {string} email - Address to put in the token
+ * @returns {string} Token: base64url(IV) + '.' + base64url(ciphertext)
+ */
 const tokenFor = (email) => {
     const key = crypto.scryptSync('test-drip-secret-32-bytes-long!!', 'ethernal-drip', 32);
     const iv = crypto.randomBytes(16);

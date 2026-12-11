@@ -34,6 +34,25 @@ describe('drip-content', () => {
         expect(content.htmlPart).toContain('Antoine');
     });
 
+    it('Should tell step 1 readers how long the demo runs, using the plan lifetime it is given', () => {
+        const content = getEmailContent(1, { ...dataFor(1), expiresAfterDays: 14 });
+        expect(content.htmlPart).toContain('14 days left');
+        expect(content.textPart).toContain('It runs for 14 days.');
+        expect(content.htmlPart).not.toContain('7 days');
+        expect(content.textPart).not.toContain('7 days');
+    });
+
+    it.each([null, undefined])('Should not promise a deadline in step 1 when the plan has no expiry (%s)', (expiresAfterDays) => {
+        const content = getEmailContent(1, { ...dataFor(1), expiresAfterDays });
+        for (const text of [content.htmlPart, content.textPart]) {
+            expect(text).not.toMatch(/\d+ days/);
+            expect(text).not.toContain('days left');
+            expect(text).not.toContain('It runs for');
+        }
+        expect(content.htmlPart).toContain('Open explorer');
+        expect(content.textPart).toContain(`https://my-chain.tryethernal.com?${utm(1)}&utm_content=cta`);
+    });
+
     it('Should show the verified plan prices and the trial in step 4', () => {
         const content = getEmailContent(4, dataFor(4));
         expect(content.subject).toEqual('Keeping your demo: plans and prices');

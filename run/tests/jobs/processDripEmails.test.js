@@ -45,7 +45,7 @@ describe('processDripEmails', () => {
         expect(enqueue).toHaveBeenCalledWith(
             'sendDripEmail',
             'sendDripEmail-1',
-            expect.objectContaining({ scheduleId: 1, email: 'dev@example.com', step: 4, explorerSlug: 'my-chain' }),
+            expect.objectContaining({ scheduleId: 1, email: 'dev@example.com', step: 4, explorerSlug: 'my-chain', expiresAfterDays: 7 }),
             1
         );
     });
@@ -76,7 +76,7 @@ describe('processDripEmails', () => {
         await processDripEmails();
 
         expect(enqueue).toHaveBeenCalledTimes(1);
-        expect(enqueue).toHaveBeenCalledWith('sendDripEmail', 'sendDripEmail-1', expect.objectContaining({ step: 1 }), 1);
+        expect(enqueue).toHaveBeenCalledWith('sendDripEmail', 'sendDripEmail-1', expect.objectContaining({ step: 1, expiresAfterDays: null }), 1);
         expect(db.skipDripEmail.mock.calls.map(c => c[0])).toEqual([2, 3, 4]);
     });
 

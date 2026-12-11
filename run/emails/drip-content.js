@@ -175,7 +175,7 @@ function para(html, { muted = false, margin = '0 0 16px 0' } = {}) {
  * State is spelled out in words; the dot colour only repeats it.
  * @param {string} host - Explorer host
  * @param {string} state - "Live" or "Offline"
- * @param {string} detail - e.g. "7 days left"
+ * @param {string} [detail] - e.g. "7 days left"; left out of the strip when empty
  * @param {'live'|'ending'|'offline'} tone - Dot colour
  * @returns {string} HTML
  */
@@ -183,7 +183,7 @@ function statusStrip(host, state, detail, tone) {
     return `<table role="presentation" class="e-status" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; margin:0 0 20px 0; background-color:${COLOR.statusBg}; border:1px solid ${COLOR.rule}; border-radius:8px;">
 <tr><td style="padding:12px 16px; font-family:${FONT};">
 <span class="e-status-host" style="font-family:${MONO}; font-size:14px; line-height:20px; color:${COLOR.heading}; word-break:break-all;">${escapeHtml(host)}</span><br>
-<span class="e-muted" style="font-size:13px; line-height:20px; color:${COLOR.muted};"><span style="display:inline-block; width:8px; height:8px; border-radius:4px; background-color:${COLOR[tone]}; vertical-align:middle; margin-right:6px;"></span><strong class="e-strong" style="font-weight:600; color:${COLOR.heading};">${escapeHtml(state)}</strong> &middot; ${escapeHtml(detail)}</span>
+<span class="e-muted" style="font-size:13px; line-height:20px; color:${COLOR.muted};"><span style="display:inline-block; width:8px; height:8px; border-radius:4px; background-color:${COLOR[tone]}; vertical-align:middle; margin-right:6px;"></span><strong class="e-strong" style="font-weight:600; color:${COLOR.heading};">${escapeHtml(state)}</strong>${detail ? ` &middot; ${escapeHtml(detail)}` : ''}</span>
 </td></tr></table>`;
 }
 
@@ -283,16 +283,19 @@ function build(data, step, { subject, preheader, html, text }) {
 }
 
 const steps = {
-    // +0h. Delivers the link. Copy kept from the previous version.
+    // +0h. Delivers the link. Copy kept from the previous version. The deadline is only stated when the
+    // demo's plan expires (data.expiresAfterDays): permanent demos are never taken offline.
     1: (data) => {
         const host = hostOf(data.explorerLink);
         const cta = withContent(data.explorerLink, 'cta');
+        const days = data.expiresAfterDays;
+        const expires = Number.isFinite(days) && days > 0;
         return build(data, 1, {
             subject: 'Your Ethernal demo is live',
-            preheader: `Open your demo explorer. It runs for ${DEMO_DAYS} days.`,
+            preheader: expires ? `Open your demo explorer. It runs for ${days} days.` : 'Open your demo explorer.',
             html: [
                 heading('Your Ethernal demo is live'),
-                statusStrip(host, 'Live', `${DEMO_DAYS} days left`, 'live'),
+                statusStrip(host, 'Live', expires ? `${days} days left` : '', 'live'),
                 para('Your demo explorer is up and syncing. Deploy a contract or send a transaction and it&#39;ll show up in a few seconds.'),
                 button(cta, 'Open explorer'),
                 signoff('Reply if something looks off.')
@@ -301,7 +304,7 @@ const steps = {
                 'Your Ethernal demo is live',
                 '',
                 `Your demo explorer is up and syncing: ${cta}`,
-                `It runs for ${DEMO_DAYS} days.`,
+                ...(expires ? [`It runs for ${days} days.`] : []),
                 '',
                 'Deploy a contract or send a transaction and it\'ll show up in a few seconds.',
                 '',
@@ -436,6 +439,7 @@ const SEND_OFFSET_HOURS = { 1: 0, 4: 72, 5: 120, 6: 168 };
  * @param {Object} data - Template data
  * @param {string} data.explorerSlug - Explorer slug
  * @param {string} data.explorerLink - Explorer URL, with drip UTM parameters
+ * @param {number|null} [data.expiresAfterDays] - Lifetime of the demo's plan in days; null or missing when the plan never expires. Step 1 only states a deadline when this is set.
  * @param {string} [data.migrateUrl] - Migration URL with explorer token and drip UTM parameters (steps 4-6)
  * @param {string} data.unsubscribeUrl - Unsubscribe URL
  * @param {string} data.appDomain - App domain for header/footer/pricing links

@@ -292,7 +292,8 @@ router.post('/explorers', async (req, res, next) => {
                     scheduleId: step1 ? step1.id : null,
                     email: data.email,
                     explorerSlug: explorer.slug,
-                    step: 1
+                    step: 1,
+                    expiresAfterDays: stripePlan.capabilities?.expiresAfter ?? null
                 }, 1);
             } catch (error) {
                 // Non-blocking: drip schedule failure should not break demo creation

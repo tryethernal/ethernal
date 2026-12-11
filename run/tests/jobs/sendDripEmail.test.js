@@ -111,6 +111,18 @@ describe('sendDripEmail', () => {
         });
     });
 
+    it('Should say how long the demo runs in step 1 when the job carries the plan lifetime', async () => {
+        await sendDripEmail(job({ step: 1, expiresAfterDays: 7 }));
+
+        expect(sentMessage().TextPart).toContain('It runs for 7 days.');
+    });
+
+    it('Should not promise a deadline in step 1 when the job has no plan lifetime (permanent demo)', async () => {
+        await sendDripEmail(job({ step: 1, expiresAfterDays: null }));
+
+        expect(sentMessage().TextPart).not.toMatch(/\d+ days/);
+    });
+
     it('Should link the plans email to the migration flow for this explorer', async () => {
         await sendDripEmail(job({ step: 4 }));
 

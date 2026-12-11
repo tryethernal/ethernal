@@ -1,3 +1,10 @@
+/**
+ * @fileoverview Tests for the drip schedule helpers in lib/firebase: creating the four rows (steps 1, 4, 5, 6),
+ * claiming a row before sending, handing it back after a failed send, skipping one row, and loading
+ * pending rows with their plan. The DemoDripSchedule model is mocked.
+ * @module tests/lib/dripSchedule
+ */
+
 jest.mock('sequelize', () => ({
     literal: jest.fn(),
     json: jest.fn(),

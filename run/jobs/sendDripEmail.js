@@ -46,12 +46,13 @@ function generateUnsubscribeToken(email) {
  * @param {string} job.data.explorerSlug - Demo explorer slug
  * @param {number} job.data.step - Drip email step number (1, 4, 5 or 6)
  * @param {number} [job.data.scheduleId] - DemoDripSchedule row ID to claim
+ * @param {number|null} [job.data.expiresAfterDays] - Lifetime of the demo's plan in days; null or missing when it never expires
  * @returns {Promise<void>}
  * @throws {Error} If drip emails are disabled, a migration email has no
  *   explorer to link to, or the Mailjet send fails
  */
 module.exports = async (job) => {
-    const { email, explorerSlug, step, scheduleId } = job.data;
+    const { email, explorerSlug, step, scheduleId, expiresAfterDays } = job.data;
 
     if (!isDripEmailEnabled())
         throw new Error('Drip emails have not been enabled.');
@@ -98,7 +99,8 @@ module.exports = async (job) => {
         migrateUrl,
         email,
         unsubscribeUrl,
-        appDomain
+        appDomain,
+        expiresAfterDays
     });
 
     const senderRaw = getDemoExplorerSender();

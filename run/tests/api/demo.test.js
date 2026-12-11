@@ -536,7 +536,7 @@ describe(`POST ${BASE_URL}/explorers`, () => {
 
     it('Should create the demo explorer', (done) => {
         jest.spyOn(db, 'getUserById').mockResolvedValueOnce({ id: 123 });
-        jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 1, capabilities: { expiresAfter: 7 } });
         jest.spyOn(db, 'createExplorerFromOptions').mockResolvedValueOnce({ id: 1, slug: 'slug' });
         jest.spyOn(db, 'createDripSchedule').mockResolvedValueOnce([
             { id: 10, step: 1 }, { id: 13, step: 4 }, { id: 14, step: 5 }, { id: 15, step: 6 }
@@ -555,7 +555,35 @@ describe(`POST ${BASE_URL}/explorers`, () => {
                     scheduleId: 10,
                     email: 'email@email.com',
                     explorerSlug: 'slug',
-                    step: 1
+                    step: 1,
+                    expiresAfterDays: 7
+                }, 1);
+                done();
+            });
+    });
+
+    it('Should tell the step 1 email there is no expiry when the default plan has none', (done) => {
+        jest.spyOn(db, 'getUserById').mockResolvedValueOnce({ id: 123 });
+        jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 1, capabilities: {} });
+        jest.spyOn(db, 'createExplorerFromOptions').mockResolvedValueOnce({ id: 1, slug: 'slug' });
+        jest.spyOn(db, 'createDripSchedule').mockResolvedValueOnce([
+            { id: 10, step: 1 }, { id: 13, step: 4 }, { id: 14, step: 5 }, { id: 15, step: 6 }
+        ]);
+        ProviderConnector.mockImplementationOnce(() => ({
+            fetchNetworkId: jest.fn().mockResolvedValueOnce(1)
+        }));
+        mockGetCount.mockResolvedValueOnce(0);
+
+        request.post(`${BASE_URL}/explorers`)
+            .send({ name: 'demo', rpcServer: 'rpc.demo', nativeToken: 'token', email: 'email@email.com' })
+            .expect(200)
+            .then(() => {
+                expect(enqueue).toHaveBeenCalledWith('sendDripEmail', 'sendDripEmail-step1-1', {
+                    scheduleId: 10,
+                    email: 'email@email.com',
+                    explorerSlug: 'slug',
+                    step: 1,
+                    expiresAfterDays: null
                 }, 1);
                 done();
             });

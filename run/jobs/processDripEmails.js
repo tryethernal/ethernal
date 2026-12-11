@@ -21,8 +21,17 @@ const EXPIRY_STEPS = [4, 5, 6];
  * @returns {boolean} True if the explorer will expire
  */
 function expires(explorer) {
+    return expiresAfterDays(explorer) !== null;
+}
+
+/**
+ * Lifetime of the explorer's plan in days, or null when the plan never expires it.
+ * @param {Object} explorer - Explorer with its stripeSubscription and stripePlan loaded
+ * @returns {number|null} Days, or null
+ */
+function expiresAfterDays(explorer) {
     const expiresAfter = explorer.stripeSubscription?.stripePlan?.capabilities?.expiresAfter;
-    return expiresAfter !== undefined && expiresAfter !== null;
+    return expiresAfter === undefined ? null : expiresAfter;
 }
 
 /**
@@ -69,7 +78,8 @@ module.exports = async () => {
                     scheduleId: schedule.id,
                     email: schedule.email,
                     explorerSlug: schedule.explorer.slug,
-                    step: schedule.step
+                    step: schedule.step,
+                    expiresAfterDays: expiresAfterDays(schedule.explorer)
                 },
                 1
             );
