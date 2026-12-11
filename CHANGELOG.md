@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.9] - 2026-12-11
+### Fixed
+- fix(onboarding): handle Chrome Local Network Access in the private flow (#1425)
+
+
 ## [5.19.8] - 2026-12-11
 ### Fixed
 - URGENT: wizard explorers start on free Starter instead of the expiring demo plan (#14) (#1428)
