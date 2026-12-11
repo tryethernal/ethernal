@@ -1,8 +1,8 @@
 /**
- * @fileoverview Client IP detection. Production path: client -> Fly proxy (172.16.0.0/16) -> Caddy -> backend over 6PN (fdaa::/16),
+ * @fileoverview Client IP detection. Production path: client -> Fly proxy (172.16.0.0/12) -> Caddy -> backend over 6PN (fdaa::/16),
  * or client -> Fly proxy -> backend directly. Only those proxies may say who the client is.
  */
-const { getClientIp, clientIpMiddleware, getRateLimitKey, isTrustedProxyAddress, parseTrustedProxies } = require('../../lib/clientIp');
+const { getClientIp, clientIpMiddleware, getRateLimitKey, isTrustedProxyAddress, isOwnProxyAddress, parseTrustedProxies } = require('../../lib/clientIp');
 
 const originalEnv = { SELF_HOSTED: process.env.SELF_HOSTED, NODE_ENV: process.env.NODE_ENV, TRUSTED_PROXIES: process.env.TRUSTED_PROXIES };
 beforeEach(() => {
@@ -60,6 +60,14 @@ describe('request that comes straight from the Fly proxy', () => {
         expect(getClientIp(req(`::ffff:${FLY_PROXY}`, { 'fly-client-ip': CLIENT }))).toEqual(CLIENT);
     });
 
+    it('Should accept the whole private 172.16.0.0/12 block as Fly proxy, since Fly does not publish a stable range', () => {
+        expect(getClientIp(req('172.19.3.7', { 'fly-client-ip': CLIENT }))).toEqual(CLIENT);
+        expect(getClientIp(req('172.31.255.254', { 'fly-client-ip': CLIENT }))).toEqual(CLIENT);
+        expect(getClientIp(req('172.32.0.1', { 'fly-client-ip': CLIENT }))).toEqual('172.32.0.1');
+        expect(getClientIp(req('172.15.255.255', { 'fly-client-ip': CLIENT }))).toEqual('172.15.255.255');
+        expect(isTrustedProxyAddress('172.19.3.7')).toBe(true);
+    });
+
     it('Should fall back to the peer if Fly-Client-IP is not an address', () => {
         expect(getClientIp(req(FLY_PROXY, { 'fly-client-ip': 'garbage' }))).toEqual(FLY_PROXY);
     });
@@ -107,6 +115,29 @@ describe('isTrustedProxyAddress (Express trust proxy)', () => {
         expect(isTrustedProxyAddress('203.0.113.50')).toBe(false);
         expect(isTrustedProxyAddress('10.1.2.3')).toBe(false);
         expect(isTrustedProxyAddress(undefined)).toBe(false);
+    });
+});
+
+describe('isOwnProxyAddress', () => {
+    it('Should recognise Fly proxy (whole /12) and anything on 6PN, such as Caddy', () => {
+        expect(isOwnProxyAddress(FLY_PROXY)).toBe(true);
+        expect(isOwnProxyAddress('172.19.3.7')).toBe(true);
+        expect(isOwnProxyAddress(CADDY)).toBe(true);
+        expect(isOwnProxyAddress('::ffff:172.16.20.98')).toBe(true);
+    });
+
+    it('Should not flag real clients, localhost, nor private ranges that are only proxies on self-hosted installs', () => {
+        process.env.SELF_HOSTED = 'true';
+        expect(isOwnProxyAddress('127.0.0.1')).toBe(false);
+        expect(isOwnProxyAddress(CLIENT)).toBe(false);
+        expect(isOwnProxyAddress('2606:4700:4700::1111')).toBe(false);
+        expect(isOwnProxyAddress('192.168.1.20')).toBe(false);
+        expect(isOwnProxyAddress(undefined)).toBe(false);
+    });
+
+    it('Should recognise TRUSTED_PROXIES entries', () => {
+        process.env.TRUSTED_PROXIES = '192.0.2.7';
+        expect(isOwnProxyAddress('192.0.2.7')).toBe(true);
     });
 });
 

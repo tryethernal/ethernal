@@ -8,7 +8,7 @@
  * - Caddy receives the real client address through the PROXY protocol (see Caddyfile and fly.caddy.toml)
  *   and sends it to the backend as a single-entry X-Forwarded-For. Caddy discards any X-Forwarded-For
  *   the client sent, because it has no trusted_proxies configured.
- * - Connections that come straight from the Fly proxy (172.16.0.0/16) carry the client address in
+ * - Connections that come straight from the Fly proxy (172.16.0.0/12) carry the client address in
  *   Fly-Client-IP, which the Fly proxy sets itself.
  * - Anyone else connecting to the backend directly is not a proxy: their forwarded headers are ignored
  *   and the socket address is the client. `app.set('trust proxy', true)` used to take the left-most
@@ -24,11 +24,18 @@ const net = require('net');
 const { isSelfHosted, isDevelopmentEnvironment } = require('./flags');
 const { getTrustedProxies } = require('./env');
 
-/** Source range Fly's proxy uses when it connects to a machine. */
-const FLY_PROXY_RANGES = [['172.16.0.0', 16, 'ipv4']];
+/**
+ * Source range Fly's proxy uses when it connects to a machine. Today that is 172.16.x.x, but Fly does not publish
+ * it as stable (another team has seen 172.19.x), so trust the whole private 172.16.0.0/12 block: machines reach
+ * each other over IPv6 (6PN) only, so any IPv4 peer in it can only be Fly's proxy.
+ */
+const FLY_PROXY_RANGES = [['172.16.0.0', 12, 'ipv4']];
 
-/** Peers that are always a proxy of ours: Caddy over Fly's private network (6PN), and the local machine. */
-const INTERNAL_PROXY_RANGES = [['fdaa::', 16, 'ipv6'], ['127.0.0.0', 8, 'ipv4'], ['::1', 128, 'ipv6']];
+/** Fly's private network (6PN), where Caddy and the backend machines talk to each other. */
+const SIX_PN_RANGES = [['fdaa::', 16, 'ipv6']];
+
+/** Peers that are always a proxy of ours: Caddy over 6PN, and the local machine. */
+const INTERNAL_PROXY_RANGES = [...SIX_PN_RANGES, ['127.0.0.0', 8, 'ipv4'], ['::1', 128, 'ipv6']];
 
 /** Private ranges, trusted as proxies on self-hosted and development installs only. */
 const PRIVATE_RANGES = [
@@ -43,6 +50,7 @@ const buildList = (ranges) => {
 
 const flyProxies = buildList(FLY_PROXY_RANGES);
 const internalProxies = buildList(INTERNAL_PROXY_RANGES);
+const sixPn = buildList(SIX_PN_RANGES);
 const privateProxies = buildList(PRIVATE_RANGES);
 
 /**
@@ -143,11 +151,13 @@ const getClientIp = (req) => {
     if (!peer)
         return req.socket && req.socket.remoteAddress;
 
-    if (isFlyProxy(peer))
-        return normalize(req.headers['fly-client-ip']) || peer;
-
+    // Checked first: on self-hosted and development installs the Docker bridge (172.16.0.0/12) is also inside
+    // Fly's proxy range, and there the proxy in front is Caddy, which speaks X-Forwarded-For, not Fly-Client-IP.
     if (isTrustedProxy(peer))
         return clientFromForwardedFor(req.headers['x-forwarded-for']) || peer;
+
+    if (isFlyProxy(peer))
+        return normalize(req.headers['fly-client-ip']) || peer;
 
     return peer;
 };
@@ -160,6 +170,20 @@ const getClientIp = (req) => {
 const isTrustedProxyAddress = (address) => {
     const ip = normalize(address);
     return !!ip && (isFlyProxy(ip) || isTrustedProxy(ip));
+};
+
+/**
+ * Whether an address belongs to one of our own proxies: Fly's edge proxy, anything on Fly's private network
+ * (6PN, where Caddy lives), or an entry of TRUSTED_PROXIES. A client key that lands here means the real address was lost on the way
+ * (proxy misconfiguration), so the address identifies everybody at once and must not be used to count one client.
+ * The local machine and the private ranges trusted on self-hosted installs are not included: those are real
+ * clients when they show up as the client address (a developer on localhost, a visitor on the LAN).
+ * @param {string} address - IP address as found in req.ip
+ * @returns {boolean} True if the address is one of our proxies
+ */
+const isOwnProxyAddress = (address) => {
+    const ip = normalize(address);
+    return !!ip && (isFlyProxy(ip) || inList(sixPn, ip) || inList(getExtraProxies(), ip));
 };
 
 /**
@@ -206,4 +230,4 @@ const getRateLimitKey = (req) => {
     return `${groups.slice(0, 4).join(':')}::/64`;
 };
 
-module.exports = { getClientIp, clientIpMiddleware, getRateLimitKey, isTrustedProxyAddress, parseTrustedProxies };
+module.exports = { getClientIp, clientIpMiddleware, getRateLimitKey, isTrustedProxyAddress, isOwnProxyAddress, parseTrustedProxies };
