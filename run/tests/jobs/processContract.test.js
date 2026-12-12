@@ -40,6 +40,11 @@ beforeEach(() => jest.clearAllMocks());
 
 describe('processContract', () => {
     describe('Etherscan lookup', () => {
+        /**
+         * Mocks a public workspace and its contract connector.
+         * @param {string|undefined} chain - Scanner chain to use for the workspace
+         * @returns {void}
+         */
         const mockPublicWorkspace = (chain) => {
             jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
                 address: '0x123',
