@@ -200,11 +200,19 @@ const maskImmutableReferences = (bytecode, immutableReferences) => {
 
     const bytes = Buffer.from(bytecode, 'hex');
     for (const references of Object.values(immutableReferences || {})) {
+        // Every occurrence of the same immutable must hold the same value, as the constructor writes one value to all of them
+        let firstValue = null;
         for (const { start, length } of references) {
             if (length !== IMMUTABLE_LENGTH || start + length > bytes.length || bytes[start - 1] !== PUSH32)
                 return null;
-            bytes.fill(0, start, start + length);
+            const value = Buffer.from(bytes.subarray(start, start + length));
+            if (firstValue === null)
+                firstValue = value;
+            else if (!firstValue.equals(value))
+                return null;
         }
+        for (const { start, length } of references)
+            bytes.fill(0, start, start + length);
     }
     return bytes.toString('hex');
 };

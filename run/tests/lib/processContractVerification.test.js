@@ -648,6 +648,16 @@ describe('processContractVerification', () => {
             await expect(processContractVerification(db, baseMessage())).resolves.toEqual({ verificationSucceded: true });
         });
 
+        it('Should reject different values for occurrences of the same immutable', async () => {
+            const compiledRuntime = '6080604052' + push32('00') + '50' + push32('00') + metadata('11');
+            const onChainRuntime = '0x6080604052' + push32('cd') + '50' + push32('ef') + metadata('22');
+            mockCompiledContract('6080604052', compiledRuntime, { '7': [{ start: 6, length: 32 }, { start: 6 + 33 + 1, length: 32 }] });
+            mockOnChainCode(onChainRuntime);
+
+            await expect(processContractVerification(db, baseMessage())).rejects.toThrow("Compiled bytecode doesn't match runtime bytecode");
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+
         const validRuntime = '6080604052' + push32('00') + '5050';
         it.each([
             ['is not 32 bytes long', validRuntime, { '1': [{ start: 6, length: 31 }] }],
