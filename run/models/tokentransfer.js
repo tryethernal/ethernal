@@ -274,7 +274,11 @@ module.exports = (sequelize, DataTypes) => {
         }
 
         if (!transaction.workspace.public)
-            trigger(`private-processableTransactions;workspace=${transaction.workspace.id}`, 'new', transaction.toJSON());
+            trigger(`private-processableTransactions;workspace=${transaction.workspace.id}`, 'new', {
+                hash: transaction.hash,
+                blockNumber: transaction.blockNumber,
+                tokenTransfers: transaction.tokenTransfers
+            });
     }
   }
   TokenTransfer.init({

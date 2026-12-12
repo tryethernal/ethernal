@@ -9,11 +9,11 @@
  */
 
 const express = require('express');
-const axios = require('axios');
 const router = express.Router();
 const db = require('../lib/firebase');
 const { sanitize, formatErc721Metadata, isDataUri, decodeJsonDataUri } = require('../lib/utils');
 const { ERC721Connector } = require('../lib/rpc');
+const { fetchMetadata } = require('../lib/safeFetch');
 const workspaceAuthMiddleware = require('../middlewares/workspaceAuth');
 const { enqueue } = require('../lib/queue');
 const { managedError, unmanagedError } = require('../lib/errors');
@@ -84,12 +84,7 @@ router.get('/:address/tokenIndex/:tokenIndex', workspaceAuthMiddleware, async (r
         else if (URI) {
             const axiosableURI = URI.startsWith('ipfs://') ?
                 `https://gateway.pinata.cloud/ipfs/${URI.slice(7, URI.length)}` : URI;
-            try {
-                const response = await axios.get(axiosableURI);
-                metadata = response.data;
-            } catch(error) {
-                metadata = {};
-            }
+            metadata = await fetchMetadata(axiosableURI);
         }
         else
             metadata = {};
@@ -136,12 +131,7 @@ router.get('/:address/:tokenId', workspaceAuthMiddleware, async (req, res, next)
         else if (URI) {
             const axiosableURI = URI.startsWith('ipfs://') ?
             `https://gateway.pinata.cloud/ipfs/${URI.slice(7, URI.length)}` : URI;
-            try {
-                const response = await axios.get(axiosableURI);
-                metadata = response.data;
-            } catch(error) {
-                metadata = {};
-            }
+            metadata = await fetchMetadata(axiosableURI);
         }
         else
             metadata = {};

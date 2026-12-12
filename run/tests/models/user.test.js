@@ -15,6 +15,7 @@ jest.mock('../../lib/crypto', () => ({ ...jest.requireActual('../../lib/crypto')
 
 const { Sequelize, DataTypes } = require('sequelize');
 const { enqueue } = require('../../lib/queue');
+const { trigger } = require('../../lib/pusher');
 
 describe('User', () => {
     let sequelize, User;
@@ -50,6 +51,46 @@ describe('User', () => {
 
             expect(enqueue).toHaveBeenCalledTimes(1);
             expect(enqueue).toHaveBeenCalledWith('processUser', 'processUser-7', { id: 7 });
+        });
+    });
+
+    describe('afterUpdate', () => {
+        it('Should broadcast the safe fields of the user only', async () => {
+            const user = User.build({
+                id: 7,
+                firebaseUserId: 'uid',
+                email: 'a@b.c',
+                plan: 'premium',
+                currentWorkspaceId: 3,
+                canTrial: false,
+                cryptoPaymentEnabled: false,
+                apiKey: 'encrypted-api-key',
+                passwordHash: 'hash',
+                passwordSalt: 'salt',
+                stripeCustomerId: 'cus_123',
+                explorerSubscriptionId: 'sub_123',
+                qnId: 'qn'
+            });
+
+            await User.runHooks('afterUpdate', user, {});
+
+            expect(trigger).toHaveBeenCalledTimes(1);
+            const [channel, event, payload] = trigger.mock.calls[0];
+            expect(channel).toEqual('private-cache-users;id=7');
+            expect(event).toEqual('updated');
+            expect(payload).toEqual({
+                id: 7,
+                email: 'a@b.c',
+                plan: 'premium',
+                isPremium: true,
+                currentWorkspaceId: 3,
+                canTrial: false,
+                cryptoPaymentEnabled: false
+            });
+            const serialized = JSON.stringify(payload);
+            ['apiKey', 'apiToken', 'passwordHash', 'passwordSalt', 'stripeCustomerId', 'qnId', 'encrypted-api-key', 'hash', 'salt'].forEach(secret =>
+                expect(serialized).not.toContain(secret)
+            );
         });
     });
 

@@ -1,0 +1,117 @@
+/**
+ * @fileoverview Fetching of metadata documents (NFT token URIs) from URLs that come from the chain.
+ * Such URLs are controlled by whoever deployed the contract, so the backend must only talk to public addresses:
+ * the address policy is the one of lib/ssrfPolicy (shared with the RPC URL guard), applied to the address the
+ * connection is actually made to (custom DNS lookup on the agents, which also covers rebinding), on every
+ * redirect hop. Responses are limited in size and time.
+ *
+ * The address checks are off on self-hosted and development installs (see ssrfGuard.isGuardEnabled).
+ *
+ * @module lib/safeFetch
+ */
+
+const dns = require('dns');
+const http = require('http');
+const https = require('https');
+const net = require('net');
+const axios = require('axios');
+const logger = require('./logger');
+const { isGuardEnabled } = require('./ssrfGuard');
+const { isPublicIp, checkUrl } = require('./ssrfPolicy');
+
+const ALLOWED_PROTOCOLS = ['http:', 'https:'];
+const MAX_REDIRECTS = 5;
+const MAX_RESPONSE_BYTES = 1024 * 1024;
+const TIMEOUT_MS = 15000;
+const REDIRECT_STATUSES = [301, 302, 303, 307, 308];
+
+/**
+ * Builds a `dns.lookup` replacement that refuses any answer that is not a public address.
+ * The returned function is what the connection uses to resolve the name, so the address checked is the address
+ * connected to.
+ * @returns {Function} Lookup function usable as the `lookup` option of http(s) agents
+ */
+const createGuardedLookup = () => function guardedLookup(hostname, options, callback) {
+    if (typeof options === 'function') {
+        callback = options;
+        options = {};
+    }
+    else if (typeof options === 'number')
+        options = { family: options };
+    else if (!options)
+        options = {};
+
+    dns.lookup(hostname, { ...options, all: true }, (error, addresses) => {
+        if (error)
+            return callback(error);
+
+        if (addresses.some(({ address }) => !isPublicIp(address)))
+            return callback(new Error('Metadata URL refused: host resolves to a non-public address'));
+
+        if (options.all)
+            return callback(null, addresses);
+        callback(null, addresses[0].address, addresses[0].family);
+    });
+};
+
+let guardedAgents;
+
+/**
+ * @returns {{ httpAgent: http.Agent, httpsAgent: https.Agent }} Agents that resolve names through the guarded lookup
+ */
+const getGuardedAgents = () => {
+    if (!guardedAgents) {
+        const lookup = createGuardedLookup();
+        guardedAgents = { httpAgent: new http.Agent({ lookup }), httpsAgent: new https.Agent({ lookup }) };
+    }
+    return guardedAgents;
+};
+
+/**
+ * Fetches a metadata document from a URL supplied by the chain.
+ * Only http(s). Redirects are followed manually, up to 5, and each hop goes through the same checks.
+ * Never throws: a refused, failed, slow or oversized fetch gives `{}` and a warning in the logs.
+ *
+ * @param {string} url - http(s) URL of the document (ipfs:// is rewritten to a gateway URL by the caller)
+ * @param {Object} [options]
+ * @param {number} [options.timeout=15000] - Time limit for the whole fetch, redirects included, in milliseconds
+ * @returns {Promise<Object|string>} The parsed document, or `{}` if it could not be fetched
+ */
+const fetchMetadata = async (url, { timeout = TIMEOUT_MS } = {}) => {
+    const guardEnabled = isGuardEnabled();
+    const signal = AbortSignal.timeout(timeout);
+    let current = url;
+
+    try {
+        for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+            const check = checkUrl(current, ALLOWED_PROTOCOLS);
+            if (check.reason && (guardEnabled || check.reason == 'invalid URL' || check.reason == 'unsupported protocol'))
+                throw new Error(`Metadata URL refused: ${check.reason}`);
+
+            const response = await axios.get(current, {
+                maxRedirects: 0,
+                timeout,
+                signal,
+                maxContentLength: MAX_RESPONSE_BYTES,
+                maxBodyLength: MAX_RESPONSE_BYTES,
+                validateStatus: status => status >= 200 && status < 400,
+                ...(guardEnabled && !net.isIP(check.hostname) ? getGuardedAgents() : {})
+            });
+
+            if (!REDIRECT_STATUSES.includes(response.status))
+                return response.data;
+
+            const location = response.headers && response.headers.location;
+            if (!location)
+                throw new Error('Redirect without a location');
+            current = new URL(location, current).toString();
+        }
+
+        throw new Error('Too many redirects');
+    } catch(error) {
+        logger.warn('Metadata fetch failed', { location: 'lib.safeFetch.fetchMetadata', error: error.message });
+        return {};
+    }
+};
+
+module.exports = { fetchMetadata, createGuardedLookup };
