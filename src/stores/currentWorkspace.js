@@ -49,15 +49,38 @@ export const useCurrentWorkspaceStore = defineStore('currentWorkspace', {
             const privateCurrentWorkspaceStore = usePrivateCurrentWorkspaceStore();
 
             const rpcListenerWorker = new Worker(new URL('../workers/blockSyncer.worker.js', import.meta.url), { type: 'module' });
-            rpcListenerWorker.onmessage = () => this.updateBrowserSyncStatus(false);
+            rpcListenerWorker.onmessage = event => {
+                // A trace failure doesn't stop browser sync: transactions are still synced, so only report it
+                if (event.data && event.data.type == 'traceError')
+                    return Sentry.captureException(
+                        new Error(`Browser sync trace failed: ${event.data.message}`),
+                        { extra: { transactionHash: event.data.transactionHash }}
+                    );
+
+                this.updateBrowserSyncStatus(false);
+            };
             rpcListenerWorker.postMessage({
                 rpcServer: this.rpcServer,
                 apiToken: userStore.apiToken,
-                workspace: this.name
+                workspace: this.name,
+                tracing: this.tracing
             });
 
             privateCurrentWorkspaceStore.rpcListenerWorker = rpcListenerWorker;
             this.browserSyncEnabled = true;
+        },
+
+        /**
+         * Hands the workspace's current tracing value to the running browser sync worker.
+         * The worker reads the value for each transaction, so a changed setting applies without restarting it:
+         * a restart would abandon the rest of the block being uploaded. Does nothing when browser sync isn't running.
+         */
+        applyTracingToBrowserSync() {
+            const privateCurrentWorkspaceStore = usePrivateCurrentWorkspaceStore();
+            if (!privateCurrentWorkspaceStore.rpcListenerWorker)
+                return;
+
+            privateCurrentWorkspaceStore.rpcListenerWorker.postMessage({ type: 'setTracing', tracing: this.tracing });
         },
 
         stopBrowserSync() {

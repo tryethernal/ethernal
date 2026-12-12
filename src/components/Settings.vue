@@ -193,8 +193,8 @@ export default {
                 slug: 'tracing',
                 choices: [
                     { label: 'Disabled', slug: 'disabled' },
-                    { label: 'Trace on a Hardhat network', slug: 'hardhat' },
-                    { label: 'Trace on a non-Hardhat network', slug: 'other' }
+                    { label: 'Sent from my machine (browser sync, CLI, Hardhat plugin)', slug: 'hardhat' },
+                    { label: 'Fetched by Ethernal from the RPC (public explorers)', slug: 'other' }
                 ]
             }
         ],
@@ -245,6 +245,7 @@ export default {
                 .then(() => {
                     this.updateSuccess = true;
                     this.currentWorkspaceStore.updateCurrentWorkspace(this.settings);
+                    this.currentWorkspaceStore.applyTracingToBrowserSync();
                 })
                 .catch(() => this.updateError = true)
                 .finally(() => this.advancedOptionsLoading = false);

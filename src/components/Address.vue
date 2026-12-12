@@ -57,7 +57,7 @@
                 Transactions 
                 <template v-if="!loadingStats">({{ totalTransactions }})</template>
             </v-chip>
-            <v-chip label v-if="currentWorkspaceStore.tracing" size="small" value="internaltx">
+            <v-chip label v-if="isTracingEnabled(currentWorkspaceStore.tracing)" size="small" value="internaltx">
                 Internal Transactions
                 <template v-if="!loadingStats">({{ addressTransactionStats.internalTransactionCount }})</template>
             </v-chip>
@@ -149,6 +149,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, inject } from 'vue';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 
 import { formatNumber } from '../lib/utils';
+import { isTracingEnabled } from '@/lib/tracing';
 
 import BaseChipGroup from './base/BaseChipGroup.vue'
 import AddressHeader from './AddressHeader.vue';

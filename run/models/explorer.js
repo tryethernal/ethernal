@@ -27,6 +27,7 @@ const { getDemoUserId, getAppDomain } = require('../lib/env');
 const { DEMO_ALREADY_CLAIMED } = require('../lib/demoLifecycle');
 const { enqueue } = require('../lib/queue');
 const Analytics = require('../lib/analytics');
+const { TRACING_ENABLED_SQL } = require('../lib/tracing');
 const analytics = new Analytics();
 const IUniswapV2Router02 = require('../lib/abis/IUniswapV2Router02.json');
 const IUniswapV2Factory = require('../lib/abis/IUniswapV2Factory.json');
@@ -127,7 +128,7 @@ module.exports = (sequelize, DataTypes) => {
                     model: sequelize.models.Workspace,
                     attributes: [
                         'id', 'name', 'storageEnabled', 'defaultAccount', 'gasPrice', 'gasLimit', 'erc721LoadingEnabled', 'statusPageEnabled', 'public',
-                        [sequelize.literal('CASE WHEN tracing IS NOT NULL THEN true ELSE false END'), 'tracing']
+                        [sequelize.literal(TRACING_ENABLED_SQL), 'tracing']
                     ],
                     as: 'workspace',
                     include: [
@@ -206,7 +207,7 @@ module.exports = (sequelize, DataTypes) => {
                             model: sequelize.models.Workspace,
                             attributes: [
                                 'id', 'name', 'storageEnabled', 'defaultAccount', 'gasPrice', 'gasLimit', 'erc721LoadingEnabled', 'statusPageEnabled', 'public',
-                                [sequelize.literal('CASE WHEN tracing IS NOT NULL THEN true ELSE false END'), 'tracing']
+                                [sequelize.literal(TRACING_ENABLED_SQL), 'tracing']
                             ],
                             as: 'workspace',
                             include: [
@@ -285,7 +286,7 @@ module.exports = (sequelize, DataTypes) => {
                         model: sequelize.models.Workspace,
                         attributes: [
                             'id', 'name', 'storageEnabled', 'defaultAccount', 'gasPrice', 'gasLimit', 'erc721LoadingEnabled', 'statusPageEnabled', 'public',
-                            [sequelize.literal('CASE WHEN tracing IS NOT NULL THEN true ELSE false END'), 'tracing']
+                            [sequelize.literal(TRACING_ENABLED_SQL), 'tracing']
                         ],
                         as: 'workspace',
                         include: [

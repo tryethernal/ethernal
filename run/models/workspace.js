@@ -30,6 +30,7 @@ const logger = require('../lib/logger');
 const { getMaxBlockForSyncReset } = require('../lib/env');
 const { bulkEnqueue } = require('../lib/queue');
 const Analytics = require('../lib/analytics');
+const { isTracingEnabled } = require('../lib/tracing');
 
 const Op = Sequelize.Op;
 const INTEGRATION_FIELD_MAPPING = {
@@ -3019,7 +3020,7 @@ module.exports = (sequelize, DataTypes) => {
                 });
 
                 // Enqueue transaction trace jobs now that transactions are properly inserted
-                if (workspace.public && workspace.tracing && workspace.tracing !== 'hardhat' && storedTransactions.length > 0) {
+                if (workspace.public && isTracingEnabled(workspace.tracing) && workspace.tracing !== 'hardhat' && storedTransactions.length > 0) {
                     const traceJobs = [];
                     for (let i = 0; i < storedTransactions.length; i++) {
                         const transaction = storedTransactions[i];
