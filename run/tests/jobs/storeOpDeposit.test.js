@@ -45,6 +45,33 @@ describe('storeOpDeposit', () => {
         expect(OpDeposit.create).not.toHaveBeenCalled();
     });
 
+    it('Should store the deposit when sync is switched off for another reason (sync off, subscription, no marker)', async () => {
+        Explorer.findAll.mockResolvedValue([{ ...syncingExplorer, shouldSync: false }]);
+
+        const res = await storeOpDeposit({ data });
+
+        expect(res).toEqual({ id: 1 });
+        expect(OpDeposit.create).toHaveBeenCalled();
+    });
+
+    it('Should store the deposit when there is no subscription and no marker (the plan has not ended)', async () => {
+        Explorer.findAll.mockResolvedValue([{ ...syncingExplorer, stripeSubscription: null }]);
+
+        const res = await storeOpDeposit({ data });
+
+        expect(res).toEqual({ id: 1 });
+        expect(OpDeposit.create).toHaveBeenCalled();
+    });
+
+    it('Should store the deposit when there is a subscription, even if the marker is still set', async () => {
+        Explorer.findAll.mockResolvedValue([{ ...syncingExplorer, syncStoppedAt: new Date() }]);
+
+        const res = await storeOpDeposit({ data });
+
+        expect(res).toEqual({ id: 1 });
+        expect(OpDeposit.create).toHaveBeenCalled();
+    });
+
     it('Should throw on missing parameters, even when the explorer is not syncing', async () => {
         Explorer.findAll.mockResolvedValue([]);
 

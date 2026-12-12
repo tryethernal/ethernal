@@ -339,22 +339,31 @@ describe('checkOrbitMessageDeliveredLogs', () => {
             expect(result).toEqual({ newProcesses: [202], existingProcesses: [] });
         });
 
-        it('should not start a listener for an explorer that has no subscription left', async () => {
+        it('should start a listener for an explorer that is switched off for another reason (sync off, subscription, no marker)', async () => {
             mockPm2Instance.find.mockResolvedValue({ data: null });
-            Explorer.findAll.mockResolvedValue([syncing(101), { ...syncing(102), stripeSubscription: null }]);
+            Explorer.findAll.mockResolvedValue([{ ...syncing(101), shouldSync: false }, syncing(102)]);
 
             const result = await checkOrbitMessageDeliveredLogs();
 
-            expect(result).toEqual({ newProcesses: [201], existingProcesses: [] });
+            expect(result).toEqual({ newProcesses: [201, 202], existingProcesses: [] });
         });
 
-        it('should not start a listener for an explorer that still carries the not-syncing marker', async () => {
+        it('should start a listener for an explorer with no subscription and no marker (the plan has not ended)', async () => {
+            mockPm2Instance.find.mockResolvedValue({ data: null });
+            Explorer.findAll.mockResolvedValue([{ ...syncing(101), stripeSubscription: null }, syncing(102)]);
+
+            const result = await checkOrbitMessageDeliveredLogs();
+
+            expect(result).toEqual({ newProcesses: [201, 202], existingProcesses: [] });
+        });
+
+        it('should start a listener for an explorer with a subscription, even if the marker is still set', async () => {
             mockPm2Instance.find.mockResolvedValue({ data: null });
             Explorer.findAll.mockResolvedValue([syncing(101), { ...syncing(102), syncStoppedAt: new Date() }]);
 
             const result = await checkOrbitMessageDeliveredLogs();
 
-            expect(result).toEqual({ newProcesses: [201], existingProcesses: [] });
+            expect(result).toEqual({ newProcesses: [201, 202], existingProcesses: [] });
         });
 
         it('should not start any listener when no explorer is syncing', async () => {
