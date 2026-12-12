@@ -35,7 +35,7 @@ const { DEFAULT_PRIVATE_TRACING } = require('../lib/tracing');
  * @returns {Promise<Array>} - A list of token transfers
 **/
 router.get('/:id/tokenTransfers', workspaceAuthMiddleware, async (req, res, next) => {
-    const data = { ...req.query, ...req.body.data };
+    const data = req.query;
 
     try {
         const tokenTransfers = await db.getWorkspaceTokenTransfers(data.workspace.id, data.page, data.itemsPerPage, data.orderBy, data.order, data.tokenTypes);
@@ -118,14 +118,14 @@ router.post('/', authMiddleware, async (req, res, next) => {
         if (!data.uid || !data.workspaceData || !data.name)
             return managedError(new Error('Missing parameters.'), req, res);
 
-        const user = await db.getUser(data.uid, ['defaultDataRetentionLimit']);
+        const user = await db.getUser(data.uid);
         if (!user)
             return managedError(new Error('Could not find user.'), req, res);
 
         let networkId;
         if (data.workspaceData.public) {
-            const provider = new ProviderConnector(data.workspaceData.rpcServer);
             try {
+                const provider = new ProviderConnector(data.workspaceData.rpcServer);
                 networkId = await withTimeout(provider.fetchNetworkId());
             } catch(error) {
                 return managedError(new Error(`Our servers can't query this rpc, please use a rpc that is reachable from the internet.`), req, res);
@@ -146,7 +146,6 @@ router.post('/', authMiddleware, async (req, res, next) => {
             public: data.workspaceData.public,
             // Private workspaces trace by default (client-pushed traces); public explorers keep their own default
             tracing: data.workspaceData.tracing || (data.workspaceData.public ? undefined : DEFAULT_PRIVATE_TRACING),
-            dataRetentionLimit: user.defaultDataRetentionLimit,
             erc721LoadingEnabled: false
         }));
 
@@ -173,8 +172,8 @@ router.post('/settings', authMiddleware, async (req, res, next) => {
 
         const workspace = await db.getWorkspaceByNameLight(data.uid, data.workspace);
         if (workspace.public && data.settings.rpcServer && data.settings.rpcServer !== workspace.rpcServer) {
-            const provider = new ProviderConnector(data.settings.rpcServer);
             try {
+                const provider = new ProviderConnector(data.settings.rpcServer);
                 const networkId = await withTimeout(provider.fetchNetworkId());
                 data.settings.networkId = networkId;
             } catch(error) {

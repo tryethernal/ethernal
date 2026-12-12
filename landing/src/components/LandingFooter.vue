@@ -30,6 +30,7 @@
                         <router-link to="/hardhat-block-explorer" class="footer-link">Hardhat</router-link>
                         <router-link to="/anvil-block-explorer" class="footer-link">Anvil</router-link>
                         <router-link to="/ganache-block-explorer" class="footer-link">Ganache</router-link>
+                        <router-link to="/local-block-explorer" class="footer-link">Local Explorers</router-link>
                         <router-link to="/kaleido" class="footer-link">Kaleido</router-link>
                         <router-link to="/chainstack" class="footer-link">Chainstack</router-link>
                         <router-link to="/github-actions" class="footer-link">GitHub Actions</router-link>
@@ -50,6 +51,8 @@
                     <div class="d-flex flex-column ga-2">
                         <a href="https://github.com/tryethernal/ethernal" target="_blank" rel="noopener noreferrer" class="footer-link">GitHub</a>
                         <a href="https://discord.gg/jYCER6Mh" target="_blank" rel="noopener noreferrer" class="footer-link">Discord</a>
+                        <router-link to="/docs/api" class="footer-link">API Reference</router-link>
+                        <router-link to="/guides" class="footer-link">Guides</router-link>
                         <a href="/blog" class="footer-link">Blog</a>
                         <router-link to="/contact-us" class="footer-link">Contact</router-link>
                     </div>
@@ -89,7 +92,6 @@
                 <v-col cols="6" sm="3" md="2" lg="2">
                     <div class="footer-heading">&nbsp;</div>
                     <div class="d-flex flex-column ga-2">
-                        <router-link to="/chains/lisk" class="footer-link">Lisk</router-link>
                         <router-link to="/chains/degen-chain" class="footer-link">Degen Chain</router-link>
                         <router-link to="/chains/xai" class="footer-link">Xai</router-link>
                         <router-link to="/chains/cyber" class="footer-link">Cyber</router-link>

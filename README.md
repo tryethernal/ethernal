@@ -17,10 +17,6 @@
 
 ## 🏠 Self-Hosting Ethernal
 
-> ⚠️ **Beta Notice:**
-> 
-> The self-hosted version of Ethernal is currently in **beta**. Some features may not work as expected or may be incomplete. If you encounter any issues, please consider [opening an issue](https://github.com/tryethernal/ethernal/issues) to help us improve the project. Your feedback is greatly appreciated!
-
 Run your own Ethernal instance on your infrastructure, with full control over your data and configuration.
 
 ### Prerequisites
@@ -285,6 +281,8 @@ node index.js --pick --dry-run
 ## 🐞 Bug Reports
 
 Found a bug? Please [open an issue](https://github.com/tryethernal/ethernal/issues) in this repo.
+
+Found a security vulnerability? Do not open a public issue. Report it privately as described in [SECURITY.md](SECURITY.md).
 
 ---
 

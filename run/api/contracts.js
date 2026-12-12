@@ -24,6 +24,7 @@ const processContractVerification = require('../lib/processContractVerification'
 const { holderHistory, circulatingSupply, holders, transfers } = require('./modules/tokens');
 const { managedError, unmanagedError } = require('../lib/errors');
 const verifierParamsFormatters = require('../lib/verifierParams');
+const { resolveExplorerParamsFallback } = require('../lib/publicExplorer');
 
 router.get('/:address/holderHistory', workspaceAuthMiddleware, holderHistory);
 router.get('/:address/circulatingSupply', workspaceAuthMiddleware, circulatingSupply);
@@ -70,6 +71,9 @@ router.get('/getabi', async (req, res) => {
         }
 
         if (!explorer)
+            explorer = await resolveExplorerParamsFallback(req, data);
+
+        if (!explorer)
             throw new Error('Could not find explorer. If you are using the apiKey param, make sure it is correct.');
 
         let contract = await db.getContractByWorkspaceId(explorer.workspaceId, contractAddress);
@@ -114,6 +118,9 @@ router.get('/sourceCode', async (req, res) => {
         if (!explorer && data['apikey']) {
             explorer = await db.getPublicExplorerParamsBySlug(data['apikey']);
         }
+
+        if (!explorer)
+            explorer = await resolveExplorerParamsFallback(req, data);
 
         if (!explorer)
             throw new Error('Could not find explorer. If you are using the apiKey param, make sure it is correct.');
@@ -182,6 +189,9 @@ router.post('/verify', async (req, res) => {
         if (!explorer && data['apikey']) {
             explorer = await db.getPublicExplorerParamsBySlug(data['apikey']);
         }
+
+        if (!explorer)
+            explorer = await resolveExplorerParamsFallback(req, data);
 
         if (!explorer)
             throw new Error('Could not find explorer. If you are using the apiKey param, make sure it is correct.');
@@ -302,18 +312,29 @@ router.get('/processable', authMiddleware, async (req, res, next) => {
     }
 });
 
+/**
+ * Updates the watched paths of a contract. Owner only: the user and workspace
+ * come from the workspace middleware, never from the request body.
+ * @param {string} address - The contract address
+ * @param {string} watchedPaths - The watched paths (request body)
+ * @returns {Promise<void>}
+ */
 router.post('/:address/watchedPaths', workspaceAuthMiddleware, async (req, res, next) => {
-    const data = { ...req.query, ...req.body.data };
+    const { firebaseUserId, workspace, authenticated } = req.query;
 
     try {
-        if (!data.firebaseUserId || !data.workspace || !data.watchedPaths)
+        if (!authenticated)
+            return res.sendStatus(404);
+
+        const watchedPaths = req.body.data && req.body.data.watchedPaths;
+        if (!firebaseUserId || !workspace || !watchedPaths)
             return managedError(new Error(`Missing parameters`), req, res);
 
         const sanitizedData = sanitize({
-            watchedPaths: data.watchedPaths,
+            watchedPaths: watchedPaths,
         });
 
-        await db.storeContractData(data.firebaseUserId, data.workspace, req.params.address, sanitizedData);
+        await db.storeContractData(firebaseUserId, workspace.name, req.params.address, sanitizedData);
 
         res.sendStatus(200);
     } catch(error) {

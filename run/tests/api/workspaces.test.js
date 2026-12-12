@@ -40,6 +40,23 @@ describe(`GET ${BASE_URL}/:id/tokenTransfers`, () => {
     });
 });
 
+describe(`GET ${BASE_URL}/:id/tokenTransfers scoping`, () => {
+    beforeEach(() => jest.clearAllMocks());
+
+    it('Should use the authorized workspace and ignore one supplied in the request body', (done) => {
+        jest.spyOn(db, 'getWorkspaceTokenTransfers').mockResolvedValueOnce([]);
+
+        request.get(`${BASE_URL}/1/tokenTransfers`)
+            .query({ page: 1, itemsPerPage: 10 })
+            .send({ data: { workspace: { id: 999, name: 'Victim Workspace' }, firebaseUserId: 'victim-uid' } })
+            .expect(200)
+            .then(() => {
+                expect(db.getWorkspaceTokenTransfers).toHaveBeenCalledWith(1, '1', '10', undefined, undefined, undefined);
+                done();
+            });
+    });
+});
+
 describe(`DELETE ${BASE_URL}/:id`, () => {
     beforeEach(() => jest.clearAllMocks());
 
@@ -208,7 +225,7 @@ describe(`POST ${BASE_URL}`, () => {
     beforeEach(() => jest.clearAllMocks());
 
     it('Should fail if workspace is public & rpc not reachable', (done) => {
-        jest.spyOn(db, 'getUser').mockResolvedValueOnce({ defaultDataRetentionLimit: 7 });
+        jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1 });
         ProviderConnector.mockImplementationOnce(() => ({
             fetchNetworkId: jest.fn().mockRejectedValue()
         }));
@@ -223,8 +240,8 @@ describe(`POST ${BASE_URL}`, () => {
             });
     });
 
-    it('Should return 200 status code', (done) => {
-        jest.spyOn(db, 'getUser').mockResolvedValueOnce({ defaultDataRetentionLimit: 7 });
+    it('Should return 200 status code, leaving the data retention to the plan-based default of the user model', (done) => {
+        jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1, defaultDataRetentionLimit: 7 });
         jest.spyOn(db, 'createWorkspace').mockResolvedValueOnce({ name: 'My Workspace' });
         request.post(`${BASE_URL}`)
             .send({ data: { name: 'My Workspace', workspaceData: { notvalid: 'ok', rpcServer: 'http://localhost:8545' }}})
@@ -235,7 +252,6 @@ describe(`POST ${BASE_URL}`, () => {
                     name: 'My Workspace',
                     rpcServer: 'http://localhost:8545',
                     tracing: 'hardhat',
-                    dataRetentionLimit: 7,
                     erc721LoadingEnabled: false
                 });
                 done();

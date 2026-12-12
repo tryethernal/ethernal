@@ -12,6 +12,8 @@ module.exports = {
     getAppUrl: () => process.env.APP_URL || (process.env.APP_DOMAIN ? `https://app.${process.env.APP_DOMAIN}` : undefined),
     getScannerKey: (scanner) => process.env[`${scanner}_API_TOKEN`],
     getNodeEnv: () => process.env.NODE_ENV,
+    /** @returns {string|undefined} Extra proxies (comma-separated IPs/CIDRs) whose X-Forwarded-For is trusted */
+    getTrustedProxies: () => process.env.TRUSTED_PROXIES,
     getGhostApiKey: () => process.env.GHOST_API_KEY,
     getGhostEndpoint: () => process.env.GHOST_ENDPOINT,
     getPm2Host: () => process.env.PM2_HOST,
@@ -24,6 +26,8 @@ module.exports = {
     getPostHogApiKey: () => process.env.POST_HOG_API_KEY,
     getPostHogApiHost: () => process.env.POST_HOG_API_HOST,
     getMaxBlockForSyncReset: () => parseInt(process.env.MAX_BLOCK_FOR_SYNC_RESET) || 10,
+    /** @returns {number} Most blocks the catch-up after a resumed sync goes back to (default 50000) */
+    getResumeCatchupMaxBlocks: () => parseInt(process.env.RESUME_CATCHUP_MAX_BLOCKS) || 50000,
     getMaxContractForReset: () => parseInt(process.env.MAX_CONTRACT_FOR_RESET) || 5,
     getWorkspaceResetPageSize: () => parseInt(process.env.WORKSPACE_RESET_PAGE_SIZE) || 10000,
     getFreeTierDefaultRetentionDays: () => parseInt(process.env.FREE_TIER_DEFAULT_RETENTION_DAYS) || 7,
@@ -104,7 +108,6 @@ module.exports = {
     getBullboardUsername: () => process.env.BULLBOARD_USERNAME,
     getBullboardPassword: () => process.env.BULLBOARD_PASSWORD,
     getSecret: () => process.env.SECRET,
-    getAuthSecret: () => process.env.AUTH_SECRET,
     getHistoricalBlocksProcessingConcurrency: () => parseInt(process.env.HISTORICAL_BLOCKS_PROCESSING_CONCURRENCY) || 50,
     getFirebaseSignerKey: () => process.env.FIREBASE_SIGNER_KEY,
     getFirebaseSaltSeparator: () => process.env.FIREBASE_SALT_SEPARATOR,

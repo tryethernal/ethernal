@@ -1,12 +1,14 @@
 /**
  * @fileoverview Integrity check job.
  * Detects missing blocks and gaps, enqueues recovery syncs.
+ * Leaves the range being caught up after a resumed sync alone (see lib/resumeCatchup); everything else is repaired.
  * @module jobs/integrityCheck
  */
 
 const models = require('../models');
 const { enqueue, bulkEnqueue } = require('../lib/queue');
 const queueCaps = require('../lib/queueCaps');
+const { getCatchupRange } = require('../lib/resumeCatchup');
 const { withTimeout } = require('../lib/utils');
 const moment = require('moment');
 const logger = require('../lib/logger');
@@ -14,6 +16,24 @@ const logger = require('../lib/logger');
 const Workspace = models.Workspace;
 
 const DELAY_BEFORE_RECOVERY = 2 * 60;
+
+/**
+ * @param {number} from - First block of a range
+ * @param {number} to - Last block of a range
+ * @param {{from: number, to: number}|null} excluded - Range to take out, if any
+ * @returns {Array<{from: number, to: number}>} The parts of from..to that are outside `excluded` (0 to 2 ranges)
+ */
+const withoutRange = (from, to, excluded) => {
+    if (!excluded || to < excluded.from || from > excluded.to)
+        return [{ from, to }];
+
+    const parts = [];
+    if (from < excluded.from)
+        parts.push({ from, to: excluded.from - 1 });
+    if (to > excluded.to)
+        parts.push({ from: excluded.to + 1, to });
+    return parts;
+};
 
 module.exports = async job => {
     const data = job.data;
@@ -70,6 +90,11 @@ module.exports = async job => {
     if (workspace.integrityCheckStartBlockNumber === null || workspace.integrityCheckStartBlockNumber === undefined)
         return 'Integrity checks not enabled';
 
+    // The blocks missed while the explorer was not syncing are being caught up with a free source: the ones not
+    // stored yet would be queued here as gaps with a counted one. Only that range is left alone, and the marker
+    // expires, so this cannot stay stuck.
+    const catchupRange = await getCatchupRange(workspace.id);
+
     if (await workspace.explorer.hasReachedTransactionQuota())
         return 'Transaction quota reached';
 
@@ -93,6 +118,9 @@ module.exports = async job => {
         where: { number: workspace.integrityCheckStartBlockNumber }
     });
     if (!lowerBlock) {
+        if (catchupRange && workspace.integrityCheckStartBlockNumber >= catchupRange.from && workspace.integrityCheckStartBlockNumber <= catchupRange.to)
+            return 'Catch-up in progress';
+
         return enqueue('blockSync', `blockSync-${workspace.id}-${workspace.integrityCheckStartBlockNumber}`, {
             workspaceId: workspace.id,
             blockNumber: workspace.integrityCheckStartBlockNumber,
@@ -123,14 +151,16 @@ module.exports = async job => {
     if (diff > DELAY_BEFORE_RECOVERY) {
         const recoveryStart = latestReadyBlock.number + 1;
         if (recoveryStart <= latestBlock.number) {
-            await enqueue('batchBlockSync', `batchBlockSync-${workspace.id}-${recoveryStart}-${latestBlock.number}`, {
-                userId: workspace.user.firebaseUserId,
-                workspace: workspace.name,
-                workspaceId: workspace.id,
-                from: recoveryStart,
-                to: latestBlock.number,
-                source: 'recovery'
-            });
+            for (const part of withoutRange(recoveryStart, latestBlock.number, catchupRange)) {
+                await enqueue('batchBlockSync', `batchBlockSync-${workspace.id}-${part.from}-${part.to}`, {
+                    userId: workspace.user.firebaseUserId,
+                    workspace: workspace.name,
+                    workspaceId: workspace.id,
+                    from: part.from,
+                    to: part.to,
+                    source: 'recovery'
+                });
+            }
         }
     }
 
@@ -142,7 +172,11 @@ module.exports = async job => {
         ? lowerBlock.number
         : Math.max(lowerBlock.number, lastCheckedBlock);
 
-    const gaps = await workspace.findBlockGapsV2(scanLowerBound, latestBlock.number);
+    const gaps = (await workspace.findBlockGapsV2(scanLowerBound, latestBlock.number)).flatMap(gap => {
+        if (!gap.blockStart || !gap.blockEnd)
+            return [];
+        return withoutRange(gap.blockStart, gap.blockEnd, catchupRange).map(part => ({ blockStart: part.from, blockEnd: part.to }));
+    });
 
     if (gaps.length) {
         // Compute the budget: how many blocks can we queue for this workspace

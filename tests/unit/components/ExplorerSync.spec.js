@@ -165,4 +165,30 @@ describe('ExplorerSync.vue', () => {
 
         expect(wrapper.html()).toMatchSnapshot();
     });
+
+    describe('explorer that stopped syncing (no subscription)', () => {
+        it('Should say it is not synchronizing and tell to choose a plan, with Start Sync disabled', async () => {
+            vi.spyOn(server, 'getExplorerSyncStatus').mockResolvedValueOnce({ data: { status: 'stopped' }});
+            const wrapper = mount(ExplorerSync, {
+                props: { explorer: { id: 1, stripeSubscription: null, syncStoppedAt: '2026-12-18T10:00:00.000Z' }}
+            });
+            await flushPromises();
+
+            expect(wrapper.text()).toContain('Your explorer is not synchronizing blocks.');
+            expect(wrapper.text()).toContain('Choose a plan to resume syncing.');
+            expect(wrapper.text()).not.toContain('once a subscription has been started');
+            expect(wrapper.find('button').attributes('disabled')).toBeDefined();
+        });
+
+        it('Should keep the old message for an explorer that is switched off without the marker', async () => {
+            vi.spyOn(server, 'getExplorerSyncStatus').mockResolvedValueOnce({ data: { status: 'stopped' }});
+            const wrapper = mount(ExplorerSync, {
+                props: { explorer: { id: 1, stripeSubscription: null, syncStoppedAt: null }}
+            });
+            await flushPromises();
+
+            expect(wrapper.text()).toContain('Synchronization will become available once a subscription has been started.');
+            expect(wrapper.text()).not.toContain('Choose a plan to resume syncing.');
+        });
+    });
 });

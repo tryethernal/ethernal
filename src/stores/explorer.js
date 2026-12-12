@@ -24,7 +24,8 @@ export const useExplorerStore = defineStore('explorer', {
         isDemo: false,
         totalSupply: null,
         adsEnabled: null,
-        displayTopAccounts: null
+        displayTopAccounts: null,
+        syncStoppedAt: null
     }),
 
     actions: {

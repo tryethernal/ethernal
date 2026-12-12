@@ -1,0 +1,202 @@
+const dns = require('dns');
+const http = require('http');
+const ethers = require('ethers');
+
+// What the machine's resolver would answer, set per test. Installed BEFORE the guard so the guard wraps it.
+const realLookup = dns.lookup;
+let dnsAnswers = {};
+dns.lookup = (hostname, options, callback) => {
+    if (typeof options === 'function') {
+        callback = options;
+        options = {};
+    }
+    const answer = dnsAnswers[hostname];
+    if (!answer)
+        return realLookup.call(dns, hostname, options, callback);
+    const addresses = answer.map(address => ({ address, family: address.includes(':') ? 6 : 4 }));
+    if (options.all)
+        return process.nextTick(callback, null, addresses);
+    process.nextTick(callback, null, addresses[0].address, addresses[0].family);
+};
+afterAll(() => { dns.lookup = realLookup; });
+
+const { guardRpcUrl, isPublicIp, BlockedRpcUrlError } = require('../../lib/ssrfGuard');
+
+const originalEnv = { SELF_HOSTED: process.env.SELF_HOSTED, NODE_ENV: process.env.NODE_ENV };
+beforeEach(() => {
+    delete process.env.SELF_HOSTED;
+    process.env.NODE_ENV = 'test';
+    dnsAnswers = {};
+});
+afterAll(() => {
+    if (originalEnv.SELF_HOSTED === undefined) delete process.env.SELF_HOSTED; else process.env.SELF_HOSTED = originalEnv.SELF_HOSTED;
+    process.env.NODE_ENV = originalEnv.NODE_ENV;
+});
+
+describe('isPublicIp', () => {
+    it.each([
+        '127.0.0.1', '127.255.255.254', '10.0.0.1', '10.255.255.255', '172.16.0.1', '172.31.255.255', '192.168.0.1',
+        '169.254.169.254', '0.0.0.0', '100.64.0.1', '224.0.0.1', '255.255.255.255',
+        '::1', '::', 'fdaa:0:1234:a7b:1::3', 'fc00::1', 'fe80::1', 'ff02::1',
+        '::ffff:127.0.0.1', '::ffff:10.0.0.1', '::ffff:a9fe:a9fe', '64:ff9b::7f00:1', '2002:7f00:1::', 'not an ip'
+    ])('refuses %s', (ip) => {
+        expect(isPublicIp(ip)).toBe(false);
+    });
+
+    it.each([
+        '8.8.8.8', '1.1.1.1', '172.15.255.255', '172.32.0.1', '100.63.255.255', '2606:4700:4700::1111', '::ffff:8.8.8.8'
+    ])('accepts %s', (ip) => {
+        expect(isPublicIp(ip)).toBe(true);
+    });
+});
+
+describe('guardRpcUrl', () => {
+    it.each([
+        'http://localhost:8545',
+        'http://LOCALHOST.:8545',
+        'http://anvil.localhost:8545',
+        'ws://localhost:8546',
+        'http://127.0.0.1:8545',
+        'http://127.1/',
+        'http://2130706433/',
+        'http://0x7f.0.0.1/',
+        'http://[::1]:8545',
+        'http://[::ffff:127.0.0.1]:8545',
+        'http://10.0.0.5:8545',
+        'http://172.16.4.4',
+        'http://192.168.1.10:8545',
+        'http://169.254.169.254/latest/meta-data/',
+        'http://[fdaa:0:1234:a7b:1::3]:8080',
+        'http://ethernal.internal:8080',
+        'http://ethernal-db.flycast:5432',
+        'http://printer.local',
+        'http://redis:6379',
+        'http://user:pass@127.0.0.1:8545',
+        'ftp://rpc.example.com',
+        'file:///etc/passwd',
+        'not a url'
+    ])('refuses %s', (url) => {
+        expect(() => guardRpcUrl(url)).toThrow(BlockedRpcUrlError);
+    });
+
+    it.each([
+        'https://eth.llamarpc.com',
+        'https://user:pass@rpc.example.com/path?key=1',
+        'wss://rpc.example.com/ws',
+        'http://8.8.8.8:8545',
+        'http://[2606:4700:4700::1111]:8545'
+    ])('accepts %s', (url) => {
+        expect(() => guardRpcUrl(url)).not.toThrow();
+    });
+
+    it('Should tell the user why in a message that is safe to display', () => {
+        expect(() => guardRpcUrl('http://10.0.0.5')).toThrow(/publicly reachable address/);
+    });
+
+    it('Should not apply on self-hosted installs, where the RPC often lives on a private address', () => {
+        process.env.SELF_HOSTED = 'true';
+        expect(() => guardRpcUrl('http://localhost:8545')).not.toThrow();
+        expect(() => guardRpcUrl('http://hardhat:8545')).not.toThrow();
+    });
+
+    it('Should not apply in development', () => {
+        process.env.NODE_ENV = 'development';
+        expect(() => guardRpcUrl('http://localhost:8545')).not.toThrow();
+    });
+});
+
+describe('connection-time DNS check', () => {
+    let server, port, hits;
+
+    beforeAll((done) => {
+        hits = 0;
+        server = http.createServer((req, res) => {
+            hits++;
+            res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify({ jsonrpc: '2.0', id: 42, result: '0x1' }));
+        });
+        server.listen(0, '127.0.0.1', () => {
+            port = server.address().port;
+            done();
+        });
+    });
+    afterAll((done) => { server.close(done); });
+    beforeEach(() => { hits = 0; });
+
+    const lookup = (hostname, options = {}) => new Promise((resolve, reject) =>
+        dns.lookup(hostname, options, (error, address, family) => error ? reject(error) : resolve({ address, family }))
+    );
+
+    it('Should refuse a public-looking hostname that resolves to a private address', async () => {
+        dnsAnswers['private.example.test'] = ['10.0.0.8'];
+        guardRpcUrl('https://private.example.test');
+
+        await expect(lookup('private.example.test')).rejects.toThrow(BlockedRpcUrlError);
+        await expect(lookup('private.example.test', { all: true })).rejects.toThrow(BlockedRpcUrlError);
+    });
+
+    it('Should refuse a host as soon as any of its addresses is private', async () => {
+        dnsAnswers['mixed.example.test'] = ['93.184.216.34', '127.0.0.1'];
+        guardRpcUrl('https://mixed.example.test');
+
+        await expect(lookup('mixed.example.test', { all: true })).rejects.toThrow(BlockedRpcUrlError);
+    });
+
+    it('Should check every lookup, so a host that rebinds after validation is caught', async () => {
+        dnsAnswers['rebind.example.test'] = ['93.184.216.34'];
+        guardRpcUrl('https://rebind.example.test');
+        await expect(lookup('rebind.example.test')).resolves.toEqual({ address: '93.184.216.34', family: 4 });
+
+        dnsAnswers['rebind.example.test'] = ['127.0.0.1'];
+
+        await expect(lookup('rebind.example.test')).rejects.toThrow(BlockedRpcUrlError);
+    });
+
+    it('Should hand back the same shape dns.lookup does for a public host', async () => {
+        dnsAnswers['public.example.test'] = ['93.184.216.34', '2606:2800:220:1::1'];
+        guardRpcUrl('https://public.example.test');
+
+        await expect(lookup('public.example.test')).resolves.toEqual({ address: '93.184.216.34', family: 4 });
+        const all = await new Promise((resolve, reject) =>
+            dns.lookup('public.example.test', { all: true }, (e, a) => e ? reject(e) : resolve(a)));
+        expect(all.map(a => a.address)).toEqual(['93.184.216.34', '2606:2800:220:1::1']);
+    });
+
+    it('Should never open the connection when an http client targets a rebinding host', async () => {
+        dnsAnswers['evil.example.test'] = ['127.0.0.1'];
+        guardRpcUrl(`http://evil.example.test:${port}`);
+
+        const error = await new Promise(resolve => http.get(`http://evil.example.test:${port}/`).on('error', resolve));
+
+        expect(error).toBeInstanceOf(BlockedRpcUrlError);
+        expect(hits).toBe(0);
+    });
+
+    it('Should stop ethers from calling a rebinding host', async () => {
+        dnsAnswers['ethers.example.test'] = ['127.0.0.1'];
+        const url = `http://ethers.example.test:${port}`;
+        guardRpcUrl(url);
+        const provider = new ethers.providers.JsonRpcProvider({ url, timeout: 3000, throttleLimit: 1 }, 1);
+
+        await expect(provider.send('eth_chainId', [])).rejects.toThrow();
+        expect(hits).toBe(0);
+    });
+
+    it('Should leave hostnames it was not asked about alone (Redis, Soketi, Stripe...)', async () => {
+        dnsAnswers['soketi.example.test'] = ['127.0.0.1'];
+
+        await expect(lookup('soketi.example.test')).resolves.toEqual({ address: '127.0.0.1', family: 4 });
+    });
+
+    it('Should let a public RPC through to the connection (control for the refusals above)', async () => {
+        const url = `http://control.example.test:${port}`;
+        dnsAnswers['control.example.test'] = ['127.0.0.1'];
+        // Same host and same answer, but on a self-hosted install the guard is not armed
+        process.env.SELF_HOSTED = 'true';
+        guardRpcUrl(url);
+        const provider = new ethers.providers.JsonRpcProvider({ url, timeout: 3000 }, 1);
+
+        await expect(provider.send('eth_chainId', [])).resolves.toBe('0x1');
+        expect(hits).toBe(1);
+    });
+});

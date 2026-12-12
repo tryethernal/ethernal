@@ -6,13 +6,72 @@
     on_demand_tls {
         ask http://ethernal.internal:8080/api/caddy/validDomain
     }
+
+    # Real client address.
+    # fly.caddy.toml passes TCP straight through (Caddy terminates TLS itself), so without help Caddy sees
+    # Fly's proxy (172.16.x.x) as the client and every visitor looks like the same IP. Fly's proxy
+    # therefore wraps each connection in the PROXY protocol (handlers = ["proxy_proto"]) and Caddy reads
+    # the original address from it, but only from Fly's proxy range: anyone else cannot claim an address.
+    # Fly's proxy connects from 172.16.x.x today, but the range is not published as stable (another team
+    # has seen 172.19.x), so allow the whole private 172.16.0.0/12 block. Any IPv4 peer in it can only be
+    # Fly's proxy: machines talk to each other over IPv6 (6PN) only. If the range ever drifted outside,
+    # nothing would break, Caddy would just ignore the header and every visitor would look like one client.
+    # This applies to the :443 servers only. The :80 server (redirect to HTTPS + ACME) is created by
+    # Automatic HTTPS and gets no listener wrappers, so fly.caddy.toml does not send PROXY there.
+    # The header is optional (default policy "use" for allowed peers, "ignore" for the rest), so
+    # self-hosted installs that reuse this Caddyfile without Fly in front keep working unchanged.
+    # Caddy has no trusted_proxies, so it drops any X-Forwarded-For the client sends and passes the
+    # address it just learned to the backend as the only entry. The backend trusts that header only
+    # from peers on Fly's private network (run/lib/clientIp.js).
+    # `tls` must come after proxy_protocol: the PROXY header precedes the TLS handshake.
+    servers {
+        listener_wrappers {
+            proxy_protocol {
+                timeout 5s
+                allow 172.16.0.0/12
+            }
+            tls
+        }
+    }
 }
 
 blog.tryethernal.com {
     redir * https://tryethernal.com/blog{uri} permanent
 }
 
+# Reverse proxy to the backend. Fly-Client-IP is set by Fly's own proxy, never by Caddy, so any value that
+# arrives here was written by the client: drop it. (The backend only reads it from Fly's proxy peers, so a
+# forged value was never trusted; this is defence in depth.)
+(backend) {
+    reverse_proxy ethernal.internal:8080 {
+        header_up -Fly-Client-IP
+    }
+}
+
 (common) {
+    # Hosts two or more labels below tryethernal.com (a.b.tryethernal.com, ...)
+    # are never legitimate: tenants and app/www are exactly one label deep.
+    # They were being used for phishing-style hostnames, since on-demand TLS used
+    # to approve anything under the app domain. Close the connection without
+    # answering. This is a top-level `handle` placed FIRST: `handle` blocks are
+    # mutually exclusive and run in order of appearance, so no later handle
+    # (API, landing, SPA fallback) can serve these hosts. (`redir`/`header` run
+    # earlier in Caddy's directive order but cannot match or are harmless here:
+    # the www redirect only matches www, and the header is never sent on abort.)
+    # `(?i)` because Host is not guaranteed lowercase; the optional trailing dot
+    # and :port cover `a.b.tryethernal.com.` and `a.b.tryethernal.com:443`.
+    # Certificates already issued for such hosts stay valid until they expire;
+    # this only stops them being served.
+    @deepHosts header_regexp Host (?i)^[^.]+\.[^.]+.*\.tryethernal\.com\.?(:[0-9]+)?$
+    handle @deepHosts {
+        abort
+    }
+
+    # www is a duplicate of the apex landing site (Google picked it as canonical
+    # for some pages). Send everything to the apex.
+    @wwwHost host www.tryethernal.com
+    redir @wwwHost https://tryethernal.com{uri} permanent
+
     header {
         Apx-Incoming-Host "{host}"
     }
@@ -25,7 +84,7 @@ blog.tryethernal.com {
     }
     handle @checkVerifyStatus {
         rewrite * /api/contracts/verificationStatus
-        reverse_proxy ethernal.internal:8080
+        import backend
     }
 
     @getSourceCode {
@@ -36,7 +95,7 @@ blog.tryethernal.com {
     }
     handle @getSourceCode {
         rewrite * /api/contracts/sourceCode
-        reverse_proxy ethernal.internal:8080
+        import backend
     }
 
     @getAbi {
@@ -47,7 +106,7 @@ blog.tryethernal.com {
     }
     handle @getAbi {
         rewrite * /api/contracts/getabi
-        reverse_proxy ethernal.internal:8080
+        import backend
     }
 
     handle_path /ingest/* {
@@ -77,15 +136,22 @@ blog.tryethernal.com {
         path /api* /webhooks*
     }
     handle @fallbackApi {
-        reverse_proxy ethernal.internal:8080
+        import backend
     }
 
     handle_path /bull* {
-        reverse_proxy ethernal.internal:8080
+        import backend
     }
 
-    handle /app* {
-        reverse_proxy ethernal-soketi:6001 {
+    # Soketi websocket. Upstream must be the Fly private DNS name
+    # (ethernal-soketi.internal): the bare `ethernal-soketi` does not resolve on
+    # Fly (NXDOMAIN), which made every websocket handshake return 502.
+    # Exactly /app and /app/*, NOT /app*: the latter also
+    # matched landing pages such as /app-chains (502). Keep `handle`, not
+    # `handle_path`: the /app prefix must reach Soketi (see CLAUDE.md).
+    @soketi path /app /app/*
+    handle @soketi {
+        reverse_proxy ethernal-soketi.internal:6001 {
             header_up Upgrade "websocket"
             header_up Connection "Upgrade"
         }
@@ -170,6 +236,12 @@ blog.tryethernal.com {
             redir * /blog/ethernal-x-alchemy permanent
         }
 
+        # Lisk chain page removed (chain winding down)
+        @chainsLisk path /chains/lisk /chains/lisk/
+        handle @chainsLisk {
+            redir * /op-stack permanent
+        }
+
         @blogCdnCgi path /blog/cdn-cgi/*
         handle @blogCdnCgi {
             respond 410
@@ -177,7 +249,7 @@ blog.tryethernal.com {
 
         handle_path /blog/* {
             root * /srv/blog
-            try_files {path} {path}.html {path}/index.html /index.html
+            try_files {path} {path}.html {path}/index.html
             file_server
         }
         handle /blog {
@@ -187,7 +259,7 @@ blog.tryethernal.com {
         }
         handle {
             root * /srv/landing
-            try_files {path} {path}.html {path}/index.html /index.html
+            try_files {path} {path}.html {path}/index.html
             file_server
         }
     }
@@ -196,6 +268,38 @@ blog.tryethernal.com {
         root * /srv/app
         try_files {path} /index.html
         file_server
+    }
+
+    # Real 404s for the apex landing + blog (no SPA fallback there, which used to
+    # return 200 + homepage for every unknown URL). Restricted to the apex hosts:
+    # explorer subdomains, custom domains and app. keep their SPA fallback and
+    # their default error behaviour. The landing 404 is emitted by vite-ssg as
+    # /404.html or /404/index.html, the blog one as /404.html.
+    handle_errors {
+        @blogNotFound {
+            expression {err.status_code} == 404
+            host tryethernal.com www.tryethernal.com
+            path /blog /blog/*
+        }
+        handle @blogNotFound {
+            root * /srv/blog
+            rewrite * /404.html
+            file_server {
+                status 404
+            }
+        }
+
+        @landingNotFound {
+            expression {err.status_code} == 404
+            host tryethernal.com www.tryethernal.com
+        }
+        handle @landingNotFound {
+            root * /srv/landing
+            try_files /404.html /404/index.html
+            file_server {
+                status 404
+            }
+        }
     }
 
     encode gzip
@@ -213,12 +317,12 @@ app.tryethernal.com {
         dns cloudflare {env.CLOUDFLARE_API_TOKEN}
     }
 
-    @landingPaths path /blockscout-alternative /etherscan-alternative /routescan-alternative /build-vs-buy-block-explorer /op-stack /arbitrum-orbit /pricing /features /developers /teams /app-chains /transaction-tracing /contact-us /hardhat-block-explorer /anvil-block-explorer /ganache-block-explorer /kaleido /chainstack /github-actions /terms /privacy
+    @landingPaths path /blockscout-alternative /etherscan-alternative /routescan-alternative /build-vs-buy-block-explorer /op-stack /arbitrum-orbit /pricing /features /developers /teams /app-chains /transaction-tracing /contact-us /hardhat-block-explorer /anvil-block-explorer /ganache-block-explorer /local-block-explorer /kaleido /chainstack /github-actions /terms /privacy /docs/api
     handle @landingPaths {
         redir https://tryethernal.com{uri} permanent
     }
 
-    @landingPathPrefixes path /blog* /chains/* /tools/*
+    @landingPathPrefixes path /blog* /chains/* /tools/* /guides*
     handle @landingPathPrefixes {
         redir https://tryethernal.com{uri} permanent
     }

@@ -27,7 +27,7 @@ const { managedError, unmanagedError } = require('../lib/errors');
  * @returns {Promise<Array>} - A list of native token balances
  */
 router.get('/', workspaceAuthMiddleware, async (req, res, next) => {
-    const data = { ...req.query, ...req.body.data };
+    const data = req.query;
     try {
         const result = await db.getFilteredNativeAccounts(data.workspace.id, data.page, data.itemsPerPage)
 
@@ -37,9 +37,21 @@ router.get('/', workspaceAuthMiddleware, async (req, res, next) => {
     }
 });
 
+/**
+ * Get the imported accounts of a workspace (paginated). Owner only: the workspace
+ * and user come from the workspace middleware, never from the request body.
+ * @param {integer} page
+ * @param {integer} itemsPerPage
+ * @param {string} orderBy
+ * @param {string} order
+ * @returns {Promise<Object>} - The imported accounts and their total count
+ */
 router.get('/imported', workspaceAuthMiddleware, async (req, res, next) => {
-    const data = { ...req.query, ...req.body.data };
+    const data = req.query;
     try {
+        if (!data.authenticated)
+            return res.sendStatus(404);
+
         const result = await db.getImportedAccounts(data.firebaseUserId, data.workspace.name, data.page, data.itemsPerPage, data.orderBy, data.order)
 
         res.status(200).json(result);

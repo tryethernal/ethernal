@@ -51,7 +51,7 @@
                     compact
                     icon="mdi-cog-outline"
                     title="Native Orbit Bridge Monitoring"
-                description="Ethernal understands the Nitro architecture natively. Configure your Rollup and Inbox contract addresses, and it monitors assertion postings, tracks retryable tickets for L1-to-L2 messaging, and detects challenges. Works with any Orbit chain: L2 settling on Ethereum or L3 settling on another Arbitrum chain."
+                description="Ethernal understands the Nitro architecture natively. Choose the L1 parent chain, add an L1 RPC for withdrawal claims, and enter your Rollup, Bridge, Inbox, Sequencer Inbox and Outbox addresses plus the L1 and L2 gateway addresses. Ethernal then monitors assertion postings, tracks retryable tickets for L1-to-L2 messaging, and detects challenges. Works with any Orbit chain: L2 settling on Ethereum or L3 settling on another Arbitrum chain."
             >
                 <template #visual>
                     <div class="browser-preview">
@@ -198,7 +198,7 @@
                         <div class="step-number">3</div>
                         <div>
                             <h3 style="color: var(--text-primary); font-weight: 600; margin-bottom: 4px;">Configure Orbit bridge monitoring</h3>
-                            <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6;">Enter your Rollup and Inbox contract addresses. Ethernal starts monitoring assertions, retryable tickets, and cross-chain messages automatically.</p>
+                            <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6;">Choose the L1 parent chain, add an L1 RPC for withdrawal claims, and enter your Rollup, Bridge, Inbox, Sequencer Inbox and Outbox addresses plus the L1 and L2 gateway addresses. Ethernal starts monitoring assertions, retryable tickets, and cross-chain messages automatically.</p>
                         </div>
                     </div>
                     <div class="setup-step">
@@ -209,6 +209,9 @@
                         </div>
                     </div>
                 </div>
+                <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.7; margin-top: 20px;">
+                    Need every required field? Read the <router-link to="/guides/arbitrum-orbit-block-explorer" class="guide-link">step-by-step guide to setting up an Arbitrum Orbit block explorer</router-link>.
+                </p>
             </section>
 
             <!-- Pricing -->
@@ -248,11 +251,11 @@
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">How do I launch an Orbit chain with a block explorer?</h3>
-                        <p class="faq-a">After deploying your Orbit chain using the Arbitrum SDK or Orbit Portal, create a workspace on Ethernal, paste your chain's RPC, and configure the Rollup and Inbox contract addresses. Your explorer is live in under 5 minutes with transaction decoding, contract verification, and bridge monitoring.</p>
+                        <p class="faq-a">After deploying your Orbit chain using the Arbitrum SDK or Orbit Portal, create a workspace on Ethernal, paste your chain's RPC, and configure the Orbit settings: the L1 parent chain, an L1 RPC for withdrawal claims, the Rollup, Bridge, Inbox, Sequencer Inbox and Outbox addresses, and the L1 and L2 gateway addresses. Your explorer is live in under 5 minutes with transaction decoding, contract verification, and bridge monitoring.</p>
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">Does Ethernal support L3 Orbit chains?</h3>
-                        <p class="faq-a">Yes. Ethernal works with Orbit chains at any layer. L3 chains that settle on Arbitrum One or Nova are configured the same way: provide the RPC endpoint and the parent chain's Rollup/Inbox addresses.</p>
+                        <p class="faq-a">Yes. Ethernal works with Orbit chains at any layer. L3 chains that settle on Arbitrum One or Nova are configured the same way: provide the RPC endpoint, an RPC for the parent chain, and the parent chain's contract addresses (Rollup, Bridge, Inbox, Sequencer Inbox, Outbox and the gateways).</p>
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">What is the difference between AnyTrust and Rollup mode?</h3>
@@ -279,6 +282,13 @@
                         <div>
                             <span class="related-title">Arbitrum Sepolia Block Explorer</span>
                             <span class="related-desc">Testnet explorer for Arbitrum with Orbit features and built-in faucet</span>
+                        </div>
+                    </router-link>
+                    <router-link to="/guides/arbitrum-orbit-block-explorer" class="related-link">
+                        <v-icon size="18" style="color: #5DAAE0;">mdi-book-open-variant</v-icon>
+                        <div>
+                            <span class="related-title">Guide: Arbitrum Orbit Block Explorer Setup</span>
+                            <span class="related-desc">Field-by-field walkthrough of the Orbit configuration</span>
                         </div>
                     </router-link>
                     <router-link to="/arbitrum-orbit" class="related-link">
@@ -311,18 +321,18 @@
 </template>
 
 <script setup>
-import { useHead } from '@vueuse/head';
+import { useHead } from '@unhead/vue';
 import LandingLayout from '@/components/LandingLayout.vue';
 import FeatureSection from '@/components/FeatureSection.vue';
 import ChainFeatureGrid from '@/components/ChainFeatureGrid.vue';
 import LandingCTA from '@/components/LandingCTA.vue';
 
 useHead({
-    title: 'Block Explorer for Arbitrum Orbit Chains — Ethernal',
+    title: 'Block Explorer for Arbitrum Orbit Chains | Ethernal',
     meta: [
         { name: 'description', content: 'Hosted block explorer for any Arbitrum Orbit chain. Retryable ticket tracing, bridge monitoring, contract verification, and transaction decoding for Nitro-based L2/L3 chains.' },
         { property: 'og:type', content: 'website' },
-        { property: 'og:title', content: 'Block Explorer for Arbitrum Orbit Chains — Ethernal' },
+        { property: 'og:title', content: 'Block Explorer for Arbitrum Orbit Chains | Ethernal' },
         { property: 'og:description', content: 'Hosted block explorer for any Arbitrum Orbit chain. Retryable ticket tracing, bridge monitoring, contract verification, and transaction decoding for Nitro-based L2/L3 chains.' },
         { property: 'og:url', content: 'https://tryethernal.com/arbitrum-orbit' },
         { property: 'og:image', content: 'https://tryethernal.com/images/og-chains-arbitrum-orbit.png' },
@@ -334,7 +344,7 @@ useHead({
     script: [
         {
             type: 'application/ld+json',
-            children: JSON.stringify({
+            innerHTML: JSON.stringify({
                 "@context": "https://schema.org",
                 "@type": "Product",
                 "name": "Ethernal Block Explorer for Arbitrum Orbit Chains",
@@ -350,7 +360,7 @@ useHead({
         },
         {
             type: 'application/ld+json',
-            children: JSON.stringify({
+            innerHTML: JSON.stringify({
                 "@context": "https://schema.org",
                 "@type": "HowTo",
                 "name": "How to set up a block explorer for an Arbitrum Orbit chain",
@@ -358,14 +368,14 @@ useHead({
                 "step": [
                     { "@type": "HowToStep", "name": "Create a workspace", "text": "Sign up at app.tryethernal.com and create a Public Explorer workspace." },
                     { "@type": "HowToStep", "name": "Connect your chain's RPC", "text": "Paste the RPC endpoint for your Orbit chain." },
-                    { "@type": "HowToStep", "name": "Configure Orbit bridge", "text": "Enter your Rollup and Inbox contract addresses for bridge monitoring." },
+                    { "@type": "HowToStep", "name": "Configure Orbit bridge", "text": "Choose the L1 parent chain, add an L1 RPC for withdrawal claims, and enter your Rollup, Bridge, Inbox, Sequencer Inbox and Outbox addresses plus the L1 and L2 gateway addresses for bridge monitoring." },
                     { "@type": "HowToStep", "name": "Go live", "text": "Point your custom domain to your Ethernal workspace." }
                 ]
             })
         },
         {
             type: 'application/ld+json',
-            children: JSON.stringify({
+            innerHTML: JSON.stringify({
                 "@context": "https://schema.org",
                 "@type": "BreadcrumbList",
                 "itemListElement": [
@@ -377,15 +387,15 @@ useHead({
         },
         {
             type: 'application/ld+json',
-            children: JSON.stringify({
+            innerHTML: JSON.stringify({
                 "@context": "https://schema.org",
                 "@type": "FAQPage",
                 "mainEntity": [
-                    { "@type": "Question", "name": "What is Arbitrum Orbit?", "acceptedAnswer": { "@type": "Answer", "text": "Arbitrum Orbit is a framework by Offchain Labs for launching custom L2 and L3 chains using the Nitro tech stack. Teams choose between Rollup (data on Ethereum) or AnyTrust (data via committee) modes." } },
-                    { "@type": "Question", "name": "What is the difference between Orbit and OP Stack?", "acceptedAnswer": { "@type": "Answer", "text": "Orbit uses Nitro with BOLD fraud proofs and offers AnyTrust mode. OP Stack uses op-geth with fault proofs and forms the Superchain. Ethernal supports both." } },
-                    { "@type": "Question", "name": "How do I launch an Orbit chain with a block explorer?", "acceptedAnswer": { "@type": "Answer", "text": "After deploying your Orbit chain, create a workspace on Ethernal, paste your RPC, and configure Rollup/Inbox addresses. Live in under 5 minutes." } },
-                    { "@type": "Question", "name": "Does Ethernal support L3 Orbit chains?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Ethernal works with Orbit chains at any layer, including L3s settling on Arbitrum One or Nova." } },
-                    { "@type": "Question", "name": "What is the difference between AnyTrust and Rollup mode?", "acceptedAnswer": { "@type": "Answer", "text": "Rollup posts all data to Ethereum (max security, higher cost). AnyTrust uses a Data Availability Committee (lower cost, different trust). Ethernal supports both." } }
+                    { "@type": "Question", "name": "What is Arbitrum Orbit?", "acceptedAnswer": { "@type": "Answer", "text": "Arbitrum Orbit is a framework by Offchain Labs for launching custom L2 and L3 chains using the Nitro tech stack. Teams can choose between Rollup mode (data on Ethereum) or AnyTrust mode (data via committee) depending on their cost and security requirements. Orbit chains can settle on Ethereum (L2) or on another Arbitrum chain (L3)." } },
+                    { "@type": "Question", "name": "What is the difference between Arbitrum Orbit and OP Stack?", "acceptedAnswer": { "@type": "Answer", "text": "Both are frameworks for launching L2 rollups. Orbit uses the Nitro engine with BOLD fraud proofs and offers AnyTrust (committee-based data availability) as an alternative to full rollup. OP Stack uses op-geth with fault proofs and a 7-day challenge window, and chains form the Superchain. Ethernal supports both frameworks with native bridge monitoring." } },
+                    { "@type": "Question", "name": "How do I launch an Orbit chain with a block explorer?", "acceptedAnswer": { "@type": "Answer", "text": "After deploying your Orbit chain using the Arbitrum SDK or Orbit Portal, create a workspace on Ethernal, paste your chain's RPC, and configure the Orbit settings: the L1 parent chain, an L1 RPC for withdrawal claims, the Rollup, Bridge, Inbox, Sequencer Inbox and Outbox addresses, and the L1 and L2 gateway addresses. Your explorer is live in under 5 minutes with transaction decoding, contract verification, and bridge monitoring." } },
+                    { "@type": "Question", "name": "Does Ethernal support L3 Orbit chains?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Ethernal works with Orbit chains at any layer. L3 chains that settle on Arbitrum One or Nova are configured the same way: provide the RPC endpoint, an RPC for the parent chain, and the parent chain's contract addresses (Rollup, Bridge, Inbox, Sequencer Inbox, Outbox and the gateways)." } },
+                    { "@type": "Question", "name": "What is the difference between AnyTrust and Rollup mode?", "acceptedAnswer": { "@type": "Answer", "text": "In Rollup mode, all transaction data is posted to Ethereum L1 (maximum security, higher costs). In AnyTrust mode, data is held by a Data Availability Committee (lower costs, different trust assumptions). Arbitrum One uses Rollup mode; Nova, Xai, and most gaming chains use AnyTrust. Ethernal supports both modes." } }
                 ]
             })
         }
@@ -477,4 +487,6 @@ useHead({
     .arch-cards { grid-template-columns: 1fr; }
     .chain-grid { grid-template-columns: 1fr 1fr; }
 }
+.guide-link { color: #5DAAE0; text-decoration: underline; text-underline-offset: 3px; }
+.guide-link:hover { color: #8BC4E8; }
 </style>

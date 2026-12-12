@@ -191,10 +191,6 @@
                         <h3 style="color: var(--text-primary); font-weight: 600; font-size: 0.9rem; margin-bottom: 4px;">Zora</h3>
                         <p style="color: var(--text-muted); font-size: 0.8rem;">NFT and creator-focused L2. Optimized for minting and media.</p>
                     </router-link>
-                    <router-link to="/chains/lisk" class="chain-card">
-                        <h3 style="color: var(--text-primary); font-weight: 600; font-size: 0.9rem; margin-bottom: 4px;">Lisk</h3>
-                        <p style="color: var(--text-muted); font-size: 0.8rem;">Migrated from its own L1 to an OP Stack L2 for Ethereum alignment.</p>
-                    </router-link>
                     <router-link to="/chains/cyber" class="chain-card">
                         <h3 style="color: var(--text-primary); font-weight: 600; font-size: 0.9rem; margin-bottom: 4px;">Cyber</h3>
                         <p style="color: var(--text-muted); font-size: 0.8rem;">Social-focused L2 for decentralized social networking protocols.</p>
@@ -245,6 +241,9 @@
                         </div>
                     </div>
                 </div>
+                <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.7; margin-top: 20px;">
+                    Want every field explained? Read the <router-link to="/guides/op-stack-block-explorer" class="guide-link">step-by-step guide to setting up an OP Stack block explorer</router-link>.
+                </p>
             </section>
 
             <!-- Pricing -->
@@ -280,7 +279,7 @@
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">Which chains use the OP Stack?</h3>
-                        <p class="faq-a">Major OP Stack chains include Optimism, Base (Coinbase), Mode, Zora, Blast, Redstone, Lisk, Cyber, Mint, and many more. The Superchain is growing rapidly, with new chains launching regularly. Ethernal works with all of them.</p>
+                        <p class="faq-a">Major OP Stack chains include Optimism, Base (Coinbase), Mode, Zora, Blast, Redstone, Cyber, Mint, and many more. The Superchain is growing rapidly, with new chains launching regularly. Ethernal works with all of them.</p>
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">What is the difference between OP Stack and Arbitrum Orbit?</h3>
@@ -317,6 +316,13 @@
                             <span class="related-desc">Testnet explorer for Base with OP Stack features and built-in faucet</span>
                         </div>
                     </router-link>
+                    <router-link to="/guides/op-stack-block-explorer" class="related-link">
+                        <v-icon size="18" style="color: #5DAAE0;">mdi-book-open-variant</v-icon>
+                        <div>
+                            <span class="related-title">Guide: OP Stack Block Explorer Setup</span>
+                            <span class="related-desc">Field-by-field walkthrough of the OP Stack configuration</span>
+                        </div>
+                    </router-link>
                     <router-link to="/op-stack" class="related-link">
                         <v-icon size="18" style="color: #5DAAE0;">mdi-layers-outline</v-icon>
                         <div>
@@ -347,18 +353,18 @@
 </template>
 
 <script setup>
-import { useHead } from '@vueuse/head';
+import { useHead } from '@unhead/vue';
 import LandingLayout from '@/components/LandingLayout.vue';
 import FeatureSection from '@/components/FeatureSection.vue';
 import ChainFeatureGrid from '@/components/ChainFeatureGrid.vue';
 import LandingCTA from '@/components/LandingCTA.vue';
 
 useHead({
-    title: 'Block Explorer for OP Stack Chains — Ethernal',
+    title: 'Block Explorer for OP Stack Chains | Ethernal',
     meta: [
         { name: 'description', content: 'Hosted block explorer for any OP Stack chain. Withdrawal tracking, EIP-4844 blob monitoring, contract verification, and transaction decoding for the Superchain.' },
         { property: 'og:type', content: 'website' },
-        { property: 'og:title', content: 'Block Explorer for OP Stack Chains — Ethernal' },
+        { property: 'og:title', content: 'Block Explorer for OP Stack Chains | Ethernal' },
         { property: 'og:description', content: 'Hosted block explorer for any OP Stack chain. Withdrawal tracking, EIP-4844 blob monitoring, contract verification, and transaction decoding for the Superchain.' },
         { property: 'og:url', content: 'https://tryethernal.com/op-stack' },
         { property: 'og:image', content: 'https://tryethernal.com/images/og-chains-op-stack.png' },
@@ -370,7 +376,7 @@ useHead({
     script: [
         {
             type: 'application/ld+json',
-            children: JSON.stringify({
+            innerHTML: JSON.stringify({
                 "@context": "https://schema.org",
                 "@type": "Product",
                 "name": "Ethernal Block Explorer for OP Stack Chains",
@@ -386,7 +392,7 @@ useHead({
         },
         {
             type: 'application/ld+json',
-            children: JSON.stringify({
+            innerHTML: JSON.stringify({
                 "@context": "https://schema.org",
                 "@type": "HowTo",
                 "name": "How to set up a block explorer for an OP Stack chain",
@@ -401,7 +407,7 @@ useHead({
         },
         {
             type: 'application/ld+json',
-            children: JSON.stringify({
+            innerHTML: JSON.stringify({
                 "@context": "https://schema.org",
                 "@type": "BreadcrumbList",
                 "itemListElement": [
@@ -413,12 +419,12 @@ useHead({
         },
         {
             type: 'application/ld+json',
-            children: JSON.stringify({
+            innerHTML: JSON.stringify({
                 "@context": "https://schema.org",
                 "@type": "FAQPage",
                 "mainEntity": [
                     { "@type": "Question", "name": "What is the OP Stack?", "acceptedAnswer": { "@type": "Answer", "text": "The OP Stack is a modular framework for building optimistic rollups on Ethereum. It powers the Superchain, including Optimism, Base, Mode, Zora, and many other L2 chains." } },
-                    { "@type": "Question", "name": "Which chains use the OP Stack?", "acceptedAnswer": { "@type": "Answer", "text": "Major OP Stack chains include Optimism, Base (Coinbase), Mode, Zora, Blast, Redstone, Lisk, Cyber, Mint, and many more." } },
+                    { "@type": "Question", "name": "Which chains use the OP Stack?", "acceptedAnswer": { "@type": "Answer", "text": "Major OP Stack chains include Optimism, Base (Coinbase), Mode, Zora, Blast, Redstone, Cyber, Mint, and many more." } },
                     { "@type": "Question", "name": "What is the difference between OP Stack and Arbitrum Orbit?", "acceptedAnswer": { "@type": "Answer", "text": "Both are L2 rollup frameworks. OP Stack uses fault proofs with a 7-day challenge window. Arbitrum Orbit uses Nitro with BOLD fraud proofs. OP Stack chains form the Superchain; Orbit chains can choose rollup or AnyTrust mode. Ethernal supports both." } },
                     { "@type": "Question", "name": "How do I set up a block explorer for my OP Stack chain?", "acceptedAnswer": { "@type": "Answer", "text": "Create a workspace on Ethernal, paste your RPC endpoint, configure the OptimismPortal and Batch Inbox addresses. Your explorer is live in under 5 minutes." } },
                     { "@type": "Question", "name": "Does Ethernal work with custom OP Stack chains?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Ethernal works with any chain running op-geth and using standard OP Stack contracts, including private and permissioned chains." } }
@@ -514,4 +520,6 @@ useHead({
     .arch-cards { grid-template-columns: 1fr; }
     .chain-grid { grid-template-columns: 1fr 1fr; }
 }
+.guide-link { color: #5DAAE0; text-decoration: underline; text-underline-offset: 3px; }
+.guide-link:hover { color: #8BC4E8; }
 </style>

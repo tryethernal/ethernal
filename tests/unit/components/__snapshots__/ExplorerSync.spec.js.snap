@@ -26,6 +26,7 @@ exports[`ExplorerSync.vue > Should display no subscription status 1`] = `
       <!---->
       <!---->
     </button>
+    <!--v-if-->
   </div>
   <!---->
   <!----><span class="v-card__underlay"></span>
@@ -60,6 +61,7 @@ exports[`ExplorerSync.vue > Should display quota reached status 1`] = `
       <!---->
       <!---->
     </button>
+    <!--v-if-->
   </div>
   <!---->
   <!----><span class="v-card__underlay"></span>
@@ -92,6 +94,7 @@ exports[`ExplorerSync.vue > Should display that sync is active 1`] = `
       <!---->
       <!---->
     </button>
+    <!--v-if-->
   </div>
   <!---->
   <!----><span class="v-card__underlay"></span>
@@ -127,6 +130,7 @@ exports[`ExplorerSync.vue > Should display that sync is inactive 1`] = `
       <!---->
       <!---->
     </button>
+    <!--v-if-->
   </div>
   <!---->
   <!----><span class="v-card__underlay"></span>
@@ -159,6 +163,7 @@ exports[`ExplorerSync.vue > Should display that sync is starting 1`] = `
       <!---->
       <!---->
     </button>
+    <!--v-if-->
   </div>
   <!---->
   <!----><span class="v-card__underlay"></span>
@@ -191,6 +196,7 @@ exports[`ExplorerSync.vue > Should display that sync is stopping 1`] = `
       <!---->
       <!---->
     </button>
+    <!--v-if-->
   </div>
   <!---->
   <!----><span class="v-card__underlay"></span>
@@ -223,6 +229,7 @@ exports[`ExplorerSync.vue > Should display unknown status 1`] = `
       <!---->
       <!---->
     </button>
+    <!--v-if-->
   </div>
   <!---->
   <!----><span class="v-card__underlay"></span>
@@ -257,6 +264,7 @@ exports[`ExplorerSync.vue > Should display unreachable status 1`] = `
       <!---->
       <!---->
     </button>
+    <!--v-if-->
   </div>
   <!---->
   <!----><span class="v-card__underlay"></span>
@@ -289,6 +297,7 @@ exports[`ExplorerSync.vue > Should start sync 1`] = `
       <!---->
       <!---->
     </button>
+    <!--v-if-->
   </div>
   <!---->
   <!----><span class="v-card__underlay"></span>
@@ -324,6 +333,7 @@ exports[`ExplorerSync.vue > Should stop sync 1`] = `
       <!---->
       <!---->
     </button>
+    <!--v-if-->
   </div>
   <!---->
   <!----><span class="v-card__underlay"></span>

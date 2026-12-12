@@ -1,3 +1,6 @@
+// These tests drive the connectors against a localhost RPC; the private-address guard itself is covered in rpcGuard.test.js
+process.env.SELF_HOSTED = 'true';
+
 require('../mocks/lib/trace');
 require('../mocks/lib/ethers');
 require('../mocks/lib/queue');

@@ -17,8 +17,13 @@ const { firebaseHash }  = require('./crypto');
 const { ORBIT_L2_TO_L1_LOG_TOPIC } = require('../constants/orbit');
 const { sanitize, withTimeout } = require('./utils');
 const { isTracingEnabled } = require('./tracing');
+const etherscanQueries = require('./etherscanQueries');
+const { SEND_OFFSET_HOURS: DRIP_SEND_OFFSET_HOURS } = require('../emails/drip-content');
 
 const ACTIVE_WALLET_COUNT_CACHE_TTL_SECONDS = 300;
+// Postgres statement_timeout (ms) applied to every Etherscan query; for getClosestBlockNumber it covers the whole search
+const ETHERSCAN_QUERY_TIMEOUT_MS = 5000;
+const STATEMENT_TIMEOUT_SQLSTATE = '57014';
 // Shared Redis client uses maxRetriesPerRequest: null, so commands queue indefinitely
 // during a connection outage instead of rejecting. Cap each cache op so the DB fallback
 // stays reachable.
@@ -2318,6 +2323,28 @@ const migrateDemoExplorer = async (explorerId, userId, stripeSubscription) => {
 };
 
 /**
+ * Migrates a demo explorer to a real user on a free plan (no Stripe subscription involved).
+ * @param {number} explorerId - The explorer ID
+ * @param {number} userId - The user ID
+ * @param {Object} stripePlan - The free plan
+ * @returns {Promise<Explorer>} The migrated explorer
+ * @throws {Error} If a parameter is missing or the user or explorer can't be found
+ */
+const migrateDemoExplorerToFreePlan = async (explorerId, userId, stripePlan) => {
+    if (!explorerId || !userId || !stripePlan) throw new Error('Missing parameter');
+
+    const user = await User.findByPk(userId);
+    if (!user)
+        throw new Error('Cannot find user');
+
+    const explorer = await Explorer.findByPk(explorerId);
+    if (!explorer)
+        throw new Error('Cannot find explorer');
+
+    return explorer.migrateDemoToFreePlan(userId, stripePlan);
+};
+
+/**
  * Creates an explorer with its associated workspace.
  * @param {number} userId - The user ID
  * @param {Object} workspaceData - Workspace configuration
@@ -2636,6 +2663,30 @@ const deleteExplorerSubscription = async (userId, explorerId) => {
         throw new Error(`Can't find explorer`);
 
     return explorer.safeDeleteSubscription();
+};
+
+/**
+ * Ends an explorer's subscription because its trial or paid plan ended: the explorer stays online
+ * but stops syncing, and is marked with the date and the reason.
+ * @param {number} userId - The user ID
+ * @param {number} explorerId - The explorer ID
+ * @param {string} reason - `trial_ended` or `plan_ended` (see lib/syncStopped)
+ * @returns {Promise<StripeSubscription|null>} The ended subscription (with its plan), or null if the explorer had none
+ */
+const endExplorerSubscription = async (userId, explorerId, reason) => {
+    if (!userId || !explorerId || !reason) throw new Error('Missing parameter');
+
+    const explorer = await Explorer.findOne({
+        where: {
+            id: explorerId,
+            userId: userId
+        }
+    });
+
+    if (!explorer)
+        throw new Error(`Can't find explorer`);
+
+    return explorer.safeEndSubscription(reason);
 };
 
 /**
@@ -3998,6 +4049,14 @@ const getWorkspaceBlock = async (workspaceId, number) => {
                 WHERE transactions."blockId" = "Block".id
                 AND transactions.state = 'ready'
             )`), 'syncedTransactionCount'
+        ],
+        // Resolved in the same query so non-Orbit workspaces don't get a rollup status
+        [
+            Sequelize.literal(`EXISTS (
+                SELECT 1
+                FROM orbit_chain_configs
+                WHERE orbit_chain_configs."workspaceId" = "Block"."workspaceId"
+            )`), 'hasOrbitConfig'
         ]
     ];
 
@@ -4017,7 +4076,16 @@ const getWorkspaceBlock = async (workspaceId, number) => {
         }
     });
 
-    return block ? block.toJSON() : null;
+    if (!block)
+        return null;
+
+    const { hasOrbitConfig, ...result } = block.toJSON();
+    // orbitStatus is a virtual that defaults to 'processed_on_rollup' when there is no batch,
+    // so it must only be exposed on workspaces that actually have an Orbit config.
+    if (!hasOrbitConfig)
+        delete result.orbitStatus;
+
+    return result;
 };
 
 /**
@@ -4232,12 +4300,13 @@ const getUser = async (id, extraFields = []) => {
  * @param {string} data.apiKey - API key
  * @param {string} [data.stripeCustomerId] - Stripe customer ID
  * @param {string} [data.plan] - User plan
+ * @param {Object} [signupContext] - Signup context (source, flow, chain) reported on the auth:user_signup event
  * @returns {Promise<Object|null>} The created user or null
  */
-const createUser = async (uid, data) => {
+const createUser = async (uid, data, signupContext) => {
     if (!uid || !data) throw new Error('Missing parameter.');
 
-    const user = await User.safeCreate(uid, data.email, data.apiKey, data.stripeCustomerId, data.plan, data.explorerSubscriptionId, data.passwordHash, data.passwordSalt, data.qnId);
+    const user = await User.safeCreate(uid, data.email, data.apiKey, data.stripeCustomerId, data.plan, data.explorerSubscriptionId, data.passwordHash, data.passwordSalt, data.qnId, signupContext);
     return user ? user.toJSON() : null;
 };
 
@@ -4915,7 +4984,7 @@ const updateUserPlan = async (userId, plan) => {
         throw new Error('[updateUserPlan] Invalid plan');
 
     const user = await User.findByAuthId(userId);
-    await user.update({ plan: plan });
+    await user.safeUpdatePlan(plan);
     return user.toJSON();
 };
 
@@ -5129,20 +5198,19 @@ const upsertSentryPipelineRun = async (data) => {
 
 /**
  * Creates drip schedule rows for a demo explorer.
- * Inserts 6 rows with pre-calculated sendAt timestamps.
+ * Inserts 4 rows (steps 1, 4, 5 and 6, at +0h, +72h, +120h and +168h) with pre-calculated sendAt timestamps.
+ * Steps 2 and 3 no longer exist, see emails/drip-content.js.
  * @param {number} explorerId - Explorer ID
  * @param {string} email - Recipient email
  * @returns {Promise<DemoDripSchedule[]>} Created schedule rows
  */
 const createDripSchedule = async (explorerId, email) => {
     const now = new Date();
-    // Step offsets in hours: instant, +6h, +24h, +72h, +120h, +168h
-    const offsets = [0, 6, 24, 72, 120, 168];
 
-    const rows = offsets.map((offsetHours, index) => ({
+    const rows = Object.entries(DRIP_SEND_OFFSET_HOURS).map(([step, offsetHours]) => ({
         explorerId,
         email,
-        step: index + 1,
+        step: Number(step),
         sendAt: new Date(now.getTime() + offsetHours * 60 * 60 * 1000),
         skipped: false
     }));
@@ -5164,10 +5232,10 @@ const getPendingDripEmails = async () => {
         include: [{
             model: Explorer,
             as: 'explorer',
-            include: [{
-                model: Workspace,
-                as: 'workspace'
-            }]
+            include: [
+                { model: Workspace, as: 'workspace' },
+                { model: StripeSubscription, as: 'stripeSubscription', include: [{ model: StripePlan, as: 'stripePlan' }] }
+            ]
         }],
         order: [['sendAt', 'ASC']],
         limit: 100
@@ -5175,12 +5243,27 @@ const getPendingDripEmails = async () => {
 };
 
 /**
- * Marks a drip schedule row as sent.
+ * Claims a drip schedule row before its email is sent. The row is marked as sent in a single
+ * conditional update, so when two jobs race for the same row only one gets true and sends.
+ * @param {number} id - DemoDripSchedule ID
+ * @returns {Promise<boolean>} True if this caller got the row, false if it was already sent or skipped
+ */
+const claimDripEmail = async (id) => {
+    const [count] = await DemoDripSchedule.update(
+        { sentAt: new Date() },
+        { where: { id, sentAt: null, skipped: false } }
+    );
+    return count > 0;
+};
+
+/**
+ * Hands a claimed drip schedule row back (sentAt = null) when its email could not be sent,
+ * so processDripEmails picks it up again on its next run.
  * @param {number} id - DemoDripSchedule ID
  * @returns {Promise<void>}
  */
-const markDripEmailSent = async (id) => {
-    await DemoDripSchedule.update({ sentAt: new Date() }, { where: { id } });
+const releaseDripEmail = async (id) => {
+    await DemoDripSchedule.update({ sentAt: null }, { where: { id } });
 };
 
 /**
@@ -5207,6 +5290,20 @@ const skipDripEmailsForEmail = async (email) => {
 };
 
 /**
+ * Skips one pending drip email.
+ * Used for steps that no longer exist and for emails that don't apply to this explorer (permanent demos).
+ * @param {number} id - DemoDripSchedule ID
+ * @returns {Promise<number>} Number of rows updated
+ */
+const skipDripEmail = async (id) => {
+    const [count] = await DemoDripSchedule.update(
+        { skipped: true },
+        { where: { id, sentAt: null, skipped: false } }
+    );
+    return count;
+};
+
+/**
  * Skips all pending drip emails for a given explorer.
  * Used when demo explorer is deleted or migrated.
  * @param {number} explorerId - Explorer ID
@@ -5220,7 +5317,171 @@ const skipDripEmailsForExplorer = async (explorerId) => {
     return count;
 };
 
+
+/**
+ * Runs a read-only SQL query built by lib/etherscanQueries.
+ * @param {{sql: string, replacements: Object}} query - Query and its named replacements
+ * @param {Object} transaction - Sequelize transaction the query runs in
+ * @returns {Promise<Array<Object>>} Rows
+ */
+const runEtherscanQuery = (query, transaction) => {
+    const replacements = Object.fromEntries(Object.entries(query.replacements).filter(([, value]) => value !== undefined));
+    return models.sequelize.query(query.sql, { replacements, type: Sequelize.QueryTypes.SELECT, transaction });
+};
+
+/**
+ * Runs read-only work in a transaction whose first statement is `SET LOCAL statement_timeout`,
+ * so every query of the work is cancelled by Postgres once the shared budget is exhausted.
+ * These queries back public, unauthenticated endpoints and must never hold the database for long.
+ * @param {Function} work - Async function receiving the Sequelize transaction
+ * @returns {Promise<*>} The result of the work
+ * @throws {EtherscanQueryTimeoutError} If Postgres cancels a statement (SQLSTATE 57014)
+ */
+const withEtherscanTimeout = async (work) => {
+    try {
+        return await models.sequelize.transaction(async (transaction) => {
+            await models.sequelize.query(`SET LOCAL statement_timeout = ${ETHERSCAN_QUERY_TIMEOUT_MS}`, { transaction });
+            return work(transaction);
+        });
+    } catch (error) {
+        const code = (error.parent && error.parent.code) || (error.original && error.original.code) || error.code;
+        if (code === STATEMENT_TIMEOUT_SQLSTATE)
+            throw new etherscanQueries.EtherscanQueryTimeoutError(error);
+        throw error;
+    }
+};
+
+/**
+ * Runs a single Etherscan query under the statement timeout.
+ * @param {{sql: string, replacements: Object}} query - Query and its named replacements
+ * @returns {Promise<Array<Object>>} Rows
+ */
+const runBoundedEtherscanQuery = (query) => withEtherscanTimeout(transaction => runEtherscanQuery(query, transaction));
+
+/**
+ * Gets the latest indexed block of a workspace.
+ * @param {number} workspaceId - The workspace ID
+ * @returns {Promise<{number: number, timeStamp: string}|null>} The latest block, or null if none is indexed
+ */
+const getLatestIndexedBlock = async (workspaceId) => {
+    if (!workspaceId) throw new Error('Missing parameter.');
+
+    const rows = await runBoundedEtherscanQuery(etherscanQueries.buildLatestBlockQuery(workspaceId));
+    return rows[0] || null;
+};
+
+/**
+ * Gets one page of the transactions sent from or to an address, with receipt data (Etherscan txlist).
+ * Dedicated bounded query, no COUNT.
+ * @param {number} workspaceId - The workspace ID
+ * @param {Object} params - Query parameters
+ * @param {string} params.address - Lowercase address
+ * @param {number} params.startBlock - First block (inclusive)
+ * @param {number} params.endBlock - Last block (inclusive)
+ * @param {string} params.sort - 'asc' or 'desc'
+ * @param {number} params.page - 1-based page
+ * @param {number} params.offset - Page size
+ * @returns {Promise<Array<Object>>} Rows
+ */
+const getEtherscanTransactions = (workspaceId, params) => {
+    if (!workspaceId || !params || !params.address) throw new Error('Missing parameter.');
+
+    return runBoundedEtherscanQuery(etherscanQueries.buildTransactionListQuery({ ...params, workspaceId }));
+};
+
+/**
+ * Gets one page of the logs emitted by a contract in a block range (Etherscan getLogs).
+ * Dedicated bounded query, no COUNT.
+ * @param {number} workspaceId - The workspace ID
+ * @param {Object} params - Query parameters
+ * @param {string} params.address - Lowercase emitting address
+ * @param {number} params.fromBlock - First block (inclusive)
+ * @param {number} params.toBlock - Last block (inclusive)
+ * @param {Array<string|null>} params.topics - Lowercase topics 0..3 (null = unconstrained)
+ * @param {string} params.sort - 'asc' or 'desc'
+ * @param {number} params.page - 1-based page
+ * @param {number} params.offset - Page size
+ * @returns {Promise<Array<Object>>} Rows
+ */
+const getEtherscanLogs = (workspaceId, params) => {
+    if (!workspaceId || !params || !params.address) throw new Error('Missing parameter.');
+
+    return runBoundedEtherscanQuery(etherscanQueries.buildLogListQuery({ ...params, workspaceId }));
+};
+
+/**
+ * Gets the receipt status and stored error of a transaction.
+ * @param {number} workspaceId - The workspace ID
+ * @param {string} hash - Lowercase transaction hash
+ * @returns {Promise<{id: number, parsedError: string|null, receiptId: number|null, status: boolean|null}|null>} Row, or null if the transaction is unknown
+ */
+const getEtherscanTransactionStatus = async (workspaceId, hash) => {
+    if (!workspaceId || !hash) throw new Error('Missing parameter.');
+
+    const rows = await runBoundedEtherscanQuery(etherscanQueries.buildTransactionStatusQuery(workspaceId, hash));
+    return rows[0] || null;
+};
+
+/**
+ * Finds the block number closest to a unix timestamp, using a binary search over
+ * indexed block numbers (about 25 single-row index probes, regardless of chain length).
+ * Assumes block timestamps are non-decreasing with block number.
+ * @param {number} workspaceId - The workspace ID
+ * @param {number} timestamp - Unix timestamp in seconds
+ * @param {string} closest - 'before' (last block at or before the timestamp) or 'after' (first block at or after it)
+ * @returns {Promise<number|null>} The block number, or null if there is no such block
+ */
+const getClosestBlockNumber = async (workspaceId, timestamp, closest) => {
+    if (!workspaceId || timestamp === undefined || timestamp === null || !['before', 'after'].includes(closest))
+        throw new Error('Missing parameter.');
+
+    // One transaction for the whole search. statement_timeout is per statement, so the loop also enforces
+    // the budget across probes.
+    return withEtherscanTimeout(async (transaction) => {
+        const startedAt = Date.now();
+        const [first] = await runEtherscanQuery(etherscanQueries.buildFirstBlockQuery(workspaceId), transaction);
+        if (!first)
+            return null;
+        const [latest] = await runEtherscanQuery(etherscanQueries.buildLatestBlockQuery(workspaceId), transaction);
+
+        // Smallest indexed block satisfying the (monotonic) predicate
+        const matches = closest === 'before' ? (b => Number(b.timeStamp) > timestamp) : (b => Number(b.timeStamp) >= timestamp);
+
+        let candidate = null;
+        let lo = first.number;
+        let hi = latest.number + 1;
+        for (let i = 0; lo < hi && i < 64; i++) {
+            if (Date.now() - startedAt > ETHERSCAN_QUERY_TIMEOUT_MS)
+                throw new etherscanQueries.EtherscanQueryTimeoutError();
+            const mid = Math.floor((lo + hi) / 2);
+            const [block] = await runEtherscanQuery(etherscanQueries.buildBlockAtOrAfterQuery(workspaceId, mid), transaction);
+            if (!block)
+                hi = mid;
+            else if (matches(block)) {
+                candidate = block;
+                hi = mid;
+            }
+            else
+                lo = block.number + 1;
+        }
+
+        if (closest === 'after')
+            return candidate ? candidate.number : null;
+
+        if (!candidate)
+            return latest.number;
+
+        const [previous] = await runEtherscanQuery(etherscanQueries.buildBlockBeforeQuery(workspaceId, candidate.number), transaction);
+        return previous ? previous.number : null;
+    });
+};
+
 module.exports = {
+    getLatestIndexedBlock,
+    getEtherscanTransactions,
+    getEtherscanLogs,
+    getEtherscanTransactionStatus,
+    getClosestBlockNumber,
     storeBlock: storeBlock,
     storeTransaction: storeTransaction,
     storeContractData: storeContractData,
@@ -5321,6 +5582,7 @@ module.exports = {
     updateExplorerSubscription: updateExplorerSubscription,
     cancelExplorerSubscription: cancelExplorerSubscription,
     deleteExplorerSubscription: deleteExplorerSubscription,
+    endExplorerSubscription: endExplorerSubscription,
     getContractById: getContractById,
     revertExplorerSubscriptionCancelation: revertExplorerSubscriptionCancelation,
     createExplorerFromWorkspace: createExplorerFromWorkspace,
@@ -5340,6 +5602,7 @@ module.exports = {
     startExplorerSync: startExplorerSync,
     createExplorerWithWorkspace: createExplorerWithWorkspace,
     migrateDemoExplorer: migrateDemoExplorer,
+    migrateDemoExplorerToFreePlan: migrateDemoExplorerToFreePlan,
     makeExplorerDemo: makeExplorerDemo,
     resetExplorerTransactionQuota: resetExplorerTransactionQuota,
     workspaceNeedsBatchReset: workspaceNeedsBatchReset,
@@ -5456,8 +5719,10 @@ module.exports = {
     getOpWithdrawalProof: getOpWithdrawalProof,
     createDripSchedule,
     getPendingDripEmails,
-    markDripEmailSent,
+    claimDripEmail,
+    releaseDripEmail,
     getDripScheduleById,
     skipDripEmailsForEmail,
+    skipDripEmail,
     skipDripEmailsForExplorer
 };

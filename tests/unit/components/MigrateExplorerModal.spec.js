@@ -25,6 +25,28 @@ describe('MigrateExplorerModal.vue', () => {
         expect(wrapper.html()).toMatchSnapshot();
     });
 
+    it('Should give the plan selector the demo token so the free plan can claim the demo explorer', async () => {
+        vi.spyOn(server, 'getExplorer').mockRejectedValueOnce(null);
+        const wrapper = mount(MigrateExplorerModal, {
+            global: {
+                plugins: [createTestingPinia({
+                    initialState: {
+                        user: { canTrial: false },
+                        env: { mainDomain: 'ethernal.local:8080' }
+                    }
+                })],
+                stubs: ['Explorer-Plan-Selector']
+            }
+        });
+        wrapper.vm.open({
+            explorerId: 1,
+            explorerToken: 'token'
+        });
+
+        await flushPromises();
+        expect(wrapper.findComponent({ name: 'ExplorerPlanSelector' }).props('demoToken')).toEqual('token');
+    });
+
     it('Should display loading while waiting for trial setup to be finalized', async () => {
         vi.spyOn(server, 'migrateDemoExplorer').mockRejectedValueOnce(null);
         const wrapper = mount(MigrateExplorerModal, {
