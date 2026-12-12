@@ -112,6 +112,25 @@ describe('removeStalledBlock', () => {
             });
     });
 
+    it('Should not enqueue for quota increase for a block that is not counted against the allowance (catch-up after a resumed sync)', async () => {
+        const checkPartial = jest.fn().mockResolvedValue('complete');
+        jest.spyOn(Block, 'findOne').mockResolvedValue({ workspaceId: 1, checkPartial });
+
+        const res = await removeStalledBlock({ data: { blockId: 1, workspaceId: 1, skipBillingQuota: true }});
+
+        expect(enqueue).not.toHaveBeenCalled();
+        expect(res).toEqual(true);
+    });
+
+    it('Should keep the exemption when the check is deferred', async () => {
+        const checkPartial = jest.fn().mockResolvedValue('deferred');
+        jest.spyOn(Block, 'findOne').mockResolvedValue({ id: 1, workspaceId: 1, checkPartial });
+
+        await removeStalledBlock({ data: { blockId: 1, workspaceId: 1, skipBillingQuota: true }});
+
+        expect(enqueue).toHaveBeenCalledWith('removeStalledBlock', 'removeStalledBlock-1-1', { blockId: 1, workspaceId: 1, attempt: 1, skipBillingQuota: true }, null, null, STALLED_BLOCK_REMOVAL_DELAY);
+    });
+
     it('Should not enqueue for quota increase on self-hosted instances', async () => {
         process.env.SELF_HOSTED = 'true';
         const checkPartial = jest.fn().mockResolvedValue('complete');

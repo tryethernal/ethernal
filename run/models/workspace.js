@@ -2884,6 +2884,8 @@ module.exports = (sequelize, DataTypes) => {
      * @param {number} [options.quotaSubscriptionId] - When set, the subscription's transactionQuota is incremented
      *   by the block's transaction count in the same database transaction as the inserts, so the counter
      *   moves if and only if the block is stored (an already-stored block is not counted twice).
+     * @param {boolean} [options.skipBillingQuota] - When set, the block is not counted by increaseStripeBillingQuota either
+     *   (the catch-up after a resumed sync)
      * @returns {Promise<Object|null>} The stored block with its transactions, or null if it already existed
      */
     async safeCreatePartialBlock(block, options = {}) {
@@ -2992,7 +2994,9 @@ module.exports = (sequelize, DataTypes) => {
                         // Pass cached workspace to prevent N+1 queries in afterCreate hook
                         cachedWorkspace: workspace,
                         // Skip transaction trace jobs in afterCreate hook to prevent connection timeouts
-                        skipTransactionTraceJobs: true
+                        skipTransactionTraceJobs: true,
+                        // Carried to the block's afterCreate hook, which tells removeStalledBlock not to bill the block
+                        skipBillingQuota: options.skipBillingQuota
                     }
                 );
 

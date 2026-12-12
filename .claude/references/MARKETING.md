@@ -338,7 +338,8 @@ A failed Mailjet call releases the claim and fails the job; the row is picked up
 | `run/jobs/enrichDemoProfile.js` | At demo creation: linkup.so research + Claude CLI copy generation. Stored on the explorer; **not read by any email** |
 | `run/lib/enrichment.js` | Domain resolution, linkup.so API, free email/public RPC provider filters |
 | `run/emails/drip-content.js` | Content for steps 1, 4, 5, 6 (subjects, bodies, CTAs) and the send offsets. `PLANS` and `TRIAL` at the top hold the plan prices and the trial wording |
-| `run/emails/drip-base.html` | Shared HTML template (table layout, inline styles, dark mode) |
+| `run/emails/drip-base.html` | Shared HTML template (table layout, inline styles, dark mode). Also used by the two trial account emails (`utmSource`, `footerReason` and the unsubscribe link are placeholders) |
+| `run/emails/trial-content.js`, `run/jobs/sendTrialEmail.js` | Account emails around the end of a trial, no unsubscribe link: `trial_ending` (Stripe `customer.subscription.trial_will_end`, trials without a payment method only) and `sync_stopped` (explorer stopped syncing; says whether the trial or the paid plan ended) |
 | `run/models/demodripschedule.js` | Sequelize model for `demo_drip_schedules` table |
 | `run/webhooks/mailjet.js` | `POST /webhooks/mailjet` for open/click → PostHog |
 | `run/api/demoUnsubscribe.js` | `GET` (footer link) and `POST` (one-click, RFC 8058) `/api/demo/unsubscribe` |

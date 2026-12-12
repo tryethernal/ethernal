@@ -50,6 +50,12 @@ const authMiddleware = require('../middlewares/auth');
 const stripeMiddleware = require('../middlewares/stripe');
 const secretMiddleware = require('../middlewares/secret');
 const { SYNC_FAILURE_THRESHOLD } = require('../lib/syncHelpers');
+const { STARTER_PLAN_SLUG } = require('../lib/syncStopped');
+const Analytics = require('../lib/analytics');
+const analytics = new Analytics();
+
+/** Where a trial was started from, as reported by the client. Anything else counts as the dashboard. */
+const TRIAL_SOURCES = ['onboarding', 'dashboard'];
 
 /**
  * Get orbit config for a given explorer
@@ -683,6 +689,12 @@ router.post('/:id/startTrial', authMiddleware, async (req, res, next) => {
             await db.createExplorerSubscription(user.id, explorer.id,  plan.id, { ...subscription, customer });
         await db.disableUserTrial(user.id);
 
+        analytics.track(user.id, 'explorer:trial_start', {
+            explorer_id: explorer.id,
+            plan_slug: plan.slug,
+            source: TRIAL_SOURCES.indexOf(data.source) > -1 ? data.source : 'dashboard'
+        });
+
         res.sendStatus(200);
     } catch(error) {
         unmanagedError(error, req, next);
@@ -1098,7 +1110,7 @@ router.delete('/:id', authMiddleware, async (req, res, next) => {
     }
 });
 
-router.get('/plans', [authMiddleware, stripeMiddleware], async (req, res, next) => {
+router.get('/plans', stripeMiddleware, async (req, res, next) => {
     try {
         const plans = await db.getExplorerPlans();
 
@@ -1374,10 +1386,22 @@ router.get('/search', async (req, res, next) => {
         if (!explorer)
             return res.status(400).json({ error: "Couldn't find explorer.", mainDomain: getAppDomain() });
 
-        if (!explorer.stripeSubscription)
+        // An explorer that stopped syncing (unpaid trial or cancelled plan) has no subscription but stays online,
+        // at its Ethernal address and on its custom domain, with the Starter plan's limits.
+        const isNotSyncing = !explorer.stripeSubscription && !!explorer.syncStoppedAt;
+
+        if (!explorer.stripeSubscription && !isNotSyncing)
             return res.status(400).json({ error: "This explorer is not active.", mainDomain: getAppDomain() });
 
-        const capabilities = explorer.stripeSubscription.stripePlan.capabilities;
+        let capabilities;
+        if (isNotSyncing) {
+            const starterPlan = await db.getStripePlan(STARTER_PLAN_SLUG);
+            if (!starterPlan)
+                throw new Error(`Cannot find the ${STARTER_PLAN_SLUG} plan to display a not syncing explorer.`);
+            capabilities = starterPlan.capabilities;
+        }
+        else
+            capabilities = explorer.stripeSubscription.stripePlan.capabilities;
 
         const fields = {
             id: explorer.id,
@@ -1392,6 +1416,7 @@ router.get('/search', async (req, res, next) => {
             gasAnalyticsEnabled: explorer.gasAnalyticsEnabled,
             displayTopAccounts: explorer.displayTopAccounts,
             isDemo: explorer.isDemo,
+            syncStoppedAt: isNotSyncing ? explorer.syncStoppedAt : null,
             mainDomain: getAppDomain()
         };
 

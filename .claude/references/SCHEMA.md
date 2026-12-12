@@ -79,6 +79,8 @@ User (1) ──→ (M) Workspace ──→ (1) Explorer
 | `totalSupply` | STRING | Total supply (wei) |
 | `shouldSync` | BOOLEAN | Sync enabled |
 | `isDemo` | BOOLEAN | Demo explorer flag |
+| `syncStoppedAt` | DATE | Set when an unpaid trial ended or a paid plan was cancelled: the explorer stays online (public, Starter limits) but does not sync. Cleared when a subscription is created again |
+| `syncStoppedReason` | STRING | `trial_ended` or `plan_ended`, set with `syncStoppedAt` |
 
 **Associations:** belongsTo User, belongsTo Workspace, hasOne StripeSubscription, hasOne ExplorerFaucet, hasMany ExplorerDomain
 

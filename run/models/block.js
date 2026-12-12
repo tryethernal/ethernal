@@ -279,7 +279,9 @@ module.exports = (sequelize, DataTypes) => {
             // Use cached workspace if provided to prevent N+1 queries during bulk operations
             const workspace = options.cachedWorkspace || await this.getWorkspace();
             if (workspace.public) {
-                await enqueue('removeStalledBlock', `removeStalledBlock-${this.id}`, { blockId: this.id, workspaceId: this.workspaceId }, null, null, STALLED_BLOCK_REMOVAL_DELAY);
+                // A block that is not counted against the plan's allowance (see Workspace#safeCreatePartialBlock) is not billed either
+                const skipBillingQuota = options.skipBillingQuota ? { skipBillingQuota: true } : {};
+                await enqueue('removeStalledBlock', `removeStalledBlock-${this.id}`, { blockId: this.id, workspaceId: this.workspaceId, ...skipBillingQuota }, null, null, STALLED_BLOCK_REMOVAL_DELAY);
 
                 if (workspace.tracing && workspace.tracing != 'hardhat') {
                     // Skip transaction trace job creation in afterCreate hook when running within safeCreatePartialBlock

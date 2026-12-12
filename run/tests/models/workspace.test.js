@@ -85,6 +85,12 @@ describe('Workspace#safeCreatePartialBlock transaction quota', () => {
         expect(sequelize.models.StripeSubscription.increment).not.toHaveBeenCalled();
     });
 
+    it('Should hand the billing exemption to the block hooks, so the block is not billed later either', async () => {
+        await workspace.safeCreatePartialBlock(rawBlock(3), { skipBillingQuota: true });
+
+        expect(sequelize.models.Block.bulkCreate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ skipBillingQuota: true }));
+    });
+
     it('Should not touch the quota for an empty block', async () => {
         await workspace.safeCreatePartialBlock(rawBlock(0), { quotaSubscriptionId: 42 });
 

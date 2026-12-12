@@ -190,6 +190,42 @@ describe('resolvePublicExplorer', () => {
         expect(await resolvePublicExplorer(req('third.ethernal.com'))).toBeNull();
     });
 
+    describe('explorer that stopped syncing', () => {
+        const notSyncing = (overrides = {}) => explorer({ stripeSubscription: null, syncStoppedAt: '2026-12-01T10:00:00.000Z', ...overrides });
+
+        it('Should resolve it by slug host, so its saved data stays readable', async () => {
+            db.getPublicExplorerParamsBySlug.mockResolvedValueOnce(notSyncing());
+
+            expect(await resolvePublicExplorer(req('mychain.ethernal.com'))).toEqual({ via: 'host', ...RESOLVED });
+        });
+
+        it('Should resolve it by apikey (slug), for the Etherscan-compatible calls', async () => {
+            db.getPublicExplorerParamsBySlug.mockResolvedValueOnce(notSyncing());
+
+            expect(await resolvePublicExplorer(req('ethernal.com', { query: { apikey: 'mychain' } }))).toEqual({ via: 'apikey', ...RESOLVED });
+        });
+
+        it('Should resolve it by custom domain too', async () => {
+            db.getPublicExplorerParamsByDomain.mockResolvedValueOnce(notSyncing());
+
+            expect(await resolvePublicExplorer(req('explorer.example.org'))).toEqual({ via: 'host', ...RESOLVED });
+        });
+
+        it('Should not resolve it by custom domain without the marker', async () => {
+            db.getPublicExplorerParamsByDomain.mockResolvedValueOnce(notSyncing({ syncStoppedAt: null }));
+
+            expect(await resolvePublicExplorer(req('explorer.example.org'))).toBeNull();
+        });
+
+        it('Should still reject an explorer without subscription and without the marker, or with a private workspace', async () => {
+            db.getPublicExplorerParamsBySlug.mockResolvedValueOnce(notSyncing({ syncStoppedAt: null }));
+            expect(await resolvePublicExplorer(req('mychain.ethernal.com'))).toBeNull();
+
+            db.getPublicExplorerParamsBySlug.mockResolvedValueOnce(notSyncing({ workspace: { id: 7, name: 'w', public: false }, slug: 'other' }));
+            expect(await resolvePublicExplorer(req('other.ethernal.com'))).toBeNull();
+        });
+    });
+
     it('Should return null when the host is missing or invalid and there is no apikey', async () => {
         expect(await resolvePublicExplorer({ headers: {}, query: {} })).toBeNull();
         expect(await resolvePublicExplorer(req('bad_host.ethernal.com'))).toBeNull();

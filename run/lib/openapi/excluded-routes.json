@@ -15,6 +15,7 @@
     "GET /etherscan/logs/getLogs",
     "GET /etherscan/transaction/getstatus",
     "GET /etherscan/transaction/gettxreceiptstatus",
+    "GET /explorers/plans",
     "GET /external/compilers",
     "GET /faucets/:id/balance",
     "GET /faucets/:id/requestVolume",

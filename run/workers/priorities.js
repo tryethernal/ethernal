@@ -6,6 +6,7 @@ const priorities = {
         'blockSync',
         'processBlock',
         'batchBlockSync',
+        'resumeExplorerSync',
         'sendResetPasswordEmail',
         'updateExplorerSyncingProcess',
         'receiptSync',

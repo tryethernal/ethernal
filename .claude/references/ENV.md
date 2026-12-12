@@ -102,6 +102,7 @@
 | `SELF_HOSTED` | Self-hosted mode flag | - |
 | `MAX_BLOCK_FOR_SYNC_RESET` | Max blocks for sync reset | 10 |
 | `MAX_CONTRACT_FOR_RESET` | Max contracts for reset | 5 |
+| `RESUME_CATCHUP_MAX_BLOCKS` | Most blocks (counted back from the chain's current block) that are synced to catch up when an explorer resumes syncing after a trial or plan ended. Older missed blocks are skipped; the catch-up does not count against the monthly allowance | 50000 |
 | `ENABLE_SENTRY_PIPELINE` | Enable Sentry pipeline dashboard and webhook | - |
 | `GITHUB_ACTIONS_WEBHOOK_SECRET` | Shared secret for GitHub Actions webhook auth | - |
 | `SENTRY_DASHBOARD_USERNAME` | Basic Auth username for Sentry Dashboard API | - |

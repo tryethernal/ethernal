@@ -8,6 +8,7 @@ const hostedPriorities = {
         'blockSync',
         'processBlock',
         'batchBlockSync',
+        'resumeExplorerSync',
         'sendResetPasswordEmail',
         'updateExplorerSyncingProcess',
         'receiptSync',
@@ -69,6 +70,7 @@ const hostedPriorities = {
         'infraHealthCheck',
         'sendDemoExplorerLink',
         'sendDripEmail',
+        'sendTrialEmail',
         'processDripEmails',
         'enrichDemoProfile',
         'processDetectedProspects',
@@ -81,6 +83,7 @@ const hostedOnlyNames = [
     'increaseStripeBillingQuota',
     'sendDemoExplorerLink',
     'sendDripEmail',
+    'sendTrialEmail',
     'processDripEmails',
     'enrichDemoProfile'
 ];
