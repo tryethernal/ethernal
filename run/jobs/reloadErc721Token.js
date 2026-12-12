@@ -4,10 +4,10 @@
  * @module jobs/reloadErc721Token
  */
 
-const axios = require('axios');
 const db = require('../lib/firebase');
 const { ERC721Connector } = require('../lib/rpc');
-const { sanitize, withTimeout, isDataUri, decodeJsonDataUri } = require('../lib/utils');
+const { fetchMetadata } = require('../lib/safeFetch');
+const { sanitize, isDataUri, decodeJsonDataUri } = require('../lib/utils');
 
 module.exports = async job => {
     const data = job.data;
@@ -36,15 +36,7 @@ module.exports = async job => {
         metadata = decodeJsonDataUri(URI) || {};
     else if (URI) {
         const axiosableURI = URI.startsWith('ipfs://') ? `https://ipfs.io/ipfs/${URI.slice(7, URI.length)}` : URI;
-
-        try {
-            metadata = (await withTimeout(
-                axios.get(axiosableURI),
-                30000 // 30 second timeout for IPFS/external metadata calls
-            )).data;
-        } catch(error) {
-            metadata = {};
-        }
+        metadata = await fetchMetadata(axiosableURI);
     }
 
     const owner = await erc721Connector.ownerOf(data.tokenId.toString());

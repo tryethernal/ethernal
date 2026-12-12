@@ -157,13 +157,59 @@ describe('data: URI metadata', () => {
     it('Should still fetch http URIs with axios', async () => {
         ERC721Connector.mockImplementation(() => ({
             ownerOf: jest.fn().mockResolvedValueOnce('0x1234'),
-            tokenURI: jest.fn().mockResolvedValueOnce('https://tokenlink/1.json')
+            tokenURI: jest.fn().mockResolvedValueOnce('https://tokenlink.example.com/1.json')
         }));
         mockAxiosGet.mockResolvedValueOnce({ data: { name: 'Remote' }});
 
         const { body } = await request.get(`${BASE_URL}/0x123/1`).expect(200);
 
-        expect(mockAxiosGet).toHaveBeenCalledWith('https://tokenlink/1.json');
+        expect(mockAxiosGet).toHaveBeenCalledWith('https://tokenlink.example.com/1.json', expect.objectContaining({ maxRedirects: 0, maxContentLength: 1048576 }));
         expect(body.metadata).toEqual({ name: 'Remote' });
+    });
+
+    it.each([
+        'http://169.254.169.254/latest/meta-data/',
+        'http://127.0.0.1:8080/',
+        'http://[fdaa:0:1234:a7b:1::3]/',
+        'http://ethernal-redis.internal:6379/'
+    ])('Should not fetch %s, by token id', async (URI) => {
+        ERC721Connector.mockImplementation(() => ({
+            ownerOf: jest.fn().mockResolvedValueOnce('0x1234'),
+            tokenURI: jest.fn().mockResolvedValueOnce(URI)
+        }));
+
+        const { body } = await request.get(`${BASE_URL}/0x123/1`).expect(200);
+
+        expect(mockAxiosGet).not.toHaveBeenCalled();
+        expect(body.metadata).toEqual({});
+    });
+
+    it.each([
+        'http://169.254.169.254/latest/meta-data/',
+        'http://[fdaa:0:1234:a7b:1::3]/'
+    ])('Should not fetch %s, by token index', async (URI) => {
+        ERC721Connector.mockImplementation(() => ({
+            tokenByIndex: jest.fn().mockResolvedValueOnce('1'),
+            ownerOf: jest.fn().mockResolvedValueOnce('0x1234'),
+            tokenURI: jest.fn().mockResolvedValueOnce(URI)
+        }));
+
+        const { body } = await request.get(`${BASE_URL}/0x123/tokenIndex/0`).expect(200);
+
+        expect(mockAxiosGet).not.toHaveBeenCalled();
+        expect(body.metadata).toEqual({});
+    });
+
+    it('Should still fetch ipfs:// URIs through the gateway', async () => {
+        ERC721Connector.mockImplementation(() => ({
+            ownerOf: jest.fn().mockResolvedValueOnce('0x1234'),
+            tokenURI: jest.fn().mockResolvedValueOnce('ipfs://QmHash/1.json')
+        }));
+        mockAxiosGet.mockResolvedValueOnce({ data: { name: 'Ipfs' }});
+
+        const { body } = await request.get(`${BASE_URL}/0x123/1`).expect(200);
+
+        expect(mockAxiosGet).toHaveBeenCalledWith('https://gateway.pinata.cloud/ipfs/QmHash/1.json', expect.any(Object));
+        expect(body.metadata).toEqual({ name: 'Ipfs' });
     });
 });
