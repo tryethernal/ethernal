@@ -26,6 +26,7 @@ let observer = null;
 watch(text, (element) => {
     if (observer) observer.disconnect();
     if (!element || typeof ResizeObserver === 'undefined') return;
+    // Vuetify's system bar needs a numeric height to offset the layout, so the bar's height follows the wrapped text
     observer = new ResizeObserver(() => {
         height.value = Math.max(MIN_HEIGHT, Math.ceil(element.getBoundingClientRect().height) + VERTICAL_PADDING);
     });

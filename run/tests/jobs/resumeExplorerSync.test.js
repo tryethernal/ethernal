@@ -7,7 +7,9 @@ require('../mocks/models');
 require('../mocks/lib/queue');
 require('../mocks/lib/utils');
 require('../mocks/lib/analytics');
+require('../mocks/lib/logger');
 
+const logger = require('../../lib/logger');
 const { Explorer } = require('../mocks/models');
 const { enqueue } = require('../../lib/queue');
 const Analytics = require('../../lib/analytics');
@@ -60,6 +62,63 @@ describe('resumeExplorerSync', () => {
             from: 101,
             to: 250,
             source: 'resume'
+        });
+    });
+
+    describe('bounded catch-up', () => {
+        afterEach(() => {
+            delete process.env.RESUME_CATCHUP_MAX_BLOCKS;
+        });
+
+        it('Should queue the whole gap when it is exactly the default cap of 50000 blocks', async () => {
+            Explorer.findByPk.mockResolvedValueOnce(explorerWith({ lastStoredBlock: 100, latestBlock: 50100 }));
+
+            await resumeExplorerSync(job());
+
+            expect(enqueue).toHaveBeenCalledWith('batchBlockSync', 'batchBlockSync-8-101-50100', expect.objectContaining({ from: 101, to: 50100 }));
+            expect(logger.info).not.toHaveBeenCalled();
+        });
+
+        it('Should queue only the last 50000 blocks, and log it, when the gap is larger than the default cap', async () => {
+            Explorer.findByPk.mockResolvedValueOnce(explorerWith({ lastStoredBlock: 100, latestBlock: 1000000 }));
+
+            const res = await resumeExplorerSync(job());
+
+            expect(enqueue).toHaveBeenCalledTimes(1);
+            expect(enqueue).toHaveBeenCalledWith('batchBlockSync', 'batchBlockSync-8-950001-1000000', expect.objectContaining({ from: 950001, to: 1000000, source: 'resume' }));
+            expect(res).toEqual('Catching up 50000 blocks (950001-1000000).');
+            expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({
+                message: expect.stringContaining('capped'),
+                explorerId: 5,
+                workspaceId: 8
+            }));
+        });
+
+        it('Should report the capped number of blocks in the sync_resumed event', async () => {
+            Explorer.findByPk.mockResolvedValueOnce(explorerWith({ lastStoredBlock: 100, latestBlock: 1000000 }));
+
+            await resumeExplorerSync(job());
+
+            expect(lastAnalytics().track).toHaveBeenCalledWith(11, 'explorer:sync_resumed', expect.objectContaining({ missed_blocks: 50000 }));
+        });
+
+        it('Should take the cap from RESUME_CATCHUP_MAX_BLOCKS', async () => {
+            process.env.RESUME_CATCHUP_MAX_BLOCKS = '1000';
+            Explorer.findByPk.mockResolvedValueOnce(explorerWith({ lastStoredBlock: 100, latestBlock: 5000 }));
+
+            await resumeExplorerSync(job());
+
+            expect(enqueue).toHaveBeenCalledWith('batchBlockSync', 'batchBlockSync-8-4001-5000', expect.objectContaining({ from: 4001, to: 5000 }));
+        });
+
+        it('Should not cap a gap smaller than RESUME_CATCHUP_MAX_BLOCKS', async () => {
+            process.env.RESUME_CATCHUP_MAX_BLOCKS = '1000';
+            Explorer.findByPk.mockResolvedValueOnce(explorerWith({ lastStoredBlock: 100, latestBlock: 600 }));
+
+            await resumeExplorerSync(job());
+
+            expect(enqueue).toHaveBeenCalledWith('batchBlockSync', 'batchBlockSync-8-101-600', expect.objectContaining({ from: 101, to: 600 }));
+            expect(logger.info).not.toHaveBeenCalled();
         });
     });
 

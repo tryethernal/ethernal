@@ -2,7 +2,7 @@ require('../mocks/lib/queue');
 require('../mocks/lib/logger');
 require('../mocks/models');
 
-const { OpChainConfig } = require('../mocks/models');
+const { OpChainConfig, Explorer } = require('../mocks/models');
 const checkOpDepositLogs = require('../../jobs/checkOpDepositLogs');
 
 // Mock dependencies
@@ -48,6 +48,14 @@ describe('checkOpDepositLogs', () => {
         };
 
         PM2.mockImplementation(() => mockPm2Instance);
+
+        // Every explorer asked about is syncing, unless a test says otherwise
+        Explorer.findAll.mockImplementation(async ({ where }) => where.workspaceId.map(workspaceId => ({
+            workspaceId,
+            shouldSync: true,
+            syncStoppedAt: null,
+            stripeSubscription: { id: 1 }
+        })));
 
         OpChainConfig.findAll.mockResolvedValue(mockOpConfigs);
     });
@@ -286,6 +294,58 @@ describe('checkOpDepositLogs', () => {
             expect(result.existingProcesses).toEqual([]);
 
             expect(PM2).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    describe('when an explorer is not syncing', () => {
+        const notSyncing = workspaceId => ({ workspaceId, shouldSync: false, syncStoppedAt: new Date(), stripeSubscription: null });
+        const syncing = workspaceId => ({ workspaceId, shouldSync: true, syncStoppedAt: null, stripeSubscription: { id: 1 } });
+
+        it('should look up the explorers of every child workspace in a single query', async () => {
+            mockPm2Instance.find.mockResolvedValue({ data: null });
+
+            await checkOpDepositLogs();
+
+            expect(Explorer.findAll).toHaveBeenCalledTimes(1);
+            expect(Explorer.findAll).toHaveBeenCalledWith(expect.objectContaining({ where: { workspaceId: [101, 102] } }));
+        });
+
+        it('should not start a listener for it, and should not fail', async () => {
+            mockPm2Instance.find.mockResolvedValue({ data: null });
+            Explorer.findAll.mockResolvedValue([notSyncing(101), syncing(102)]);
+
+            const result = await checkOpDepositLogs();
+
+            expect(mockPm2Instance.startOpLogListener).toHaveBeenCalledTimes(1);
+            expect(mockPm2Instance.startOpLogListener).toHaveBeenCalledWith('opLogListener-202', expect.any(String));
+            expect(result).toEqual({ newProcesses: [202], existingProcesses: [] });
+        });
+
+        it('should not start a listener for an explorer that has no subscription left', async () => {
+            mockPm2Instance.find.mockResolvedValue({ data: null });
+            Explorer.findAll.mockResolvedValue([syncing(101), { ...syncing(102), stripeSubscription: null }]);
+
+            const result = await checkOpDepositLogs();
+
+            expect(result).toEqual({ newProcesses: [201], existingProcesses: [] });
+        });
+
+        it('should not start a listener for an explorer that still carries the not-syncing marker', async () => {
+            mockPm2Instance.find.mockResolvedValue({ data: null });
+            Explorer.findAll.mockResolvedValue([syncing(101), { ...syncing(102), syncStoppedAt: new Date() }]);
+
+            const result = await checkOpDepositLogs();
+
+            expect(result).toEqual({ newProcesses: [201], existingProcesses: [] });
+        });
+
+        it('should not start any listener when no explorer is syncing', async () => {
+            Explorer.findAll.mockResolvedValue([notSyncing(101), notSyncing(102)]);
+
+            const result = await checkOpDepositLogs();
+
+            expect(result).toEqual({ newProcesses: [], existingProcesses: [] });
+            expect(PM2).not.toHaveBeenCalled();
         });
     });
 });

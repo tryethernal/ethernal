@@ -2,7 +2,8 @@
  * @fileoverview Catch-up job for an explorer whose syncing was resumed.
  * An explorer that stopped syncing (unpaid trial ended, or paid plan cancelled) stays online with the blocks
  * it already has. When a plan is chosen again, this job syncs the blocks missed in between, once:
- * from the block after the last one stored up to the chain's current block. The blocks are queued with the
+ * from the block after the last one stored up to the chain's current block, going back at most
+ * `RESUME_CATCHUP_MAX_BLOCKS` blocks (default 50000) from the current block. The blocks are queued with the
  * `resume` source, which blockSync does not count against the plan's monthly transaction allowance.
  * @module jobs/resumeExplorerSync
  */
@@ -10,6 +11,8 @@
 const { Explorer, Workspace, User } = require('../models');
 const { enqueue } = require('../lib/queue');
 const { withTimeout } = require('../lib/utils');
+const { getResumeCatchupMaxBlocks } = require('../lib/env');
+const logger = require('../lib/logger');
 const Analytics = require('../lib/analytics');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -54,6 +57,24 @@ module.exports = async job => {
         const latestBlock = await withTimeout(workspace.getProvider().fetchLatestBlock());
         from = lastStoredBlock.number + 1;
         to = latestBlock.number;
+
+        // A long outage could leave millions of blocks to fetch, none counted against the plan's allowance:
+        // only the most recent ones are caught up
+        const maxBlocks = getResumeCatchupMaxBlocks();
+        if (to - from + 1 > maxBlocks) {
+            const cappedFrom = to - maxBlocks + 1;
+            logger.info({
+                message: 'Catch-up after resumed sync capped',
+                explorerId: explorer.id,
+                workspaceId: workspace.id,
+                missedBlocks: to - from + 1,
+                maxBlocks,
+                from,
+                cappedFrom,
+                to
+            });
+            from = cappedFrom;
+        }
     }
 
     const missedBlocks = from !== null && from <= to ? to - from + 1 : 0;

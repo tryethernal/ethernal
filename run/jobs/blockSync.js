@@ -88,12 +88,19 @@ module.exports = async job => {
                 return 'No active subscription';
 
             // The cached explorer is a snapshot taken when the batch was enqueued, possibly thousands of
-            // blocks ago, so the quota is read live. Single query, no per-association lazy loading.
+            // blocks ago, so the quota is read live, and so is whether the explorer should still sync (a plan
+            // may have ended since: already-queued chunks must stop). Single query, no per-association lazy loading.
             quotaExplorer = await Explorer.findOne({
                 where: { workspaceId: data.workspaceId },
-                attributes: ['id', 'shouldEnforceQuota'],
+                attributes: ['id', 'shouldSync', 'shouldEnforceQuota'],
                 include: quotaSubscriptionInclude()
             });
+
+            if (quotaExplorer && !quotaExplorer.shouldSync)
+                return 'Sync is disabled';
+
+            if (quotaExplorer && !quotaExplorer.stripeSubscription)
+                return 'No active subscription';
 
             if (quotaExplorer && await quotaExplorer.hasReachedTransactionQuota())
                 return 'Transaction quota reached';
