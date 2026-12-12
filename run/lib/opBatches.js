@@ -4,6 +4,7 @@ const zlib = require('zlib');
 const { RLP } = require('@ethersproject/rlp');
 const { Op } = require('sequelize');
 const logger = require('./logger');
+const { guardRpcUrl } = require('./ssrfGuard');
 
 /**
  * OP Stack Batch Parsing Library
@@ -144,7 +145,10 @@ const parseFramesFromCalldata = (calldata) => {
  */
 const fetchBlobsFromBeacon = async (beaconUrl, slot, blobHashes) => {
     try {
-        const response = await fetch(`${beaconUrl}/eth/v1/beacon/blob_sidecars/${slot}`);
+        // User-supplied URL: refuse private/internal targets before connecting (also arms the DNS check), and never
+        // follow a redirect, since the next hop would not be checked
+        guardRpcUrl(beaconUrl);
+        const response = await fetch(`${beaconUrl}/eth/v1/beacon/blob_sidecars/${slot}`, { redirect: 'error' });
         if (!response.ok) {
             throw new Error(`Beacon API error: ${response.status}`);
         }
