@@ -1777,8 +1777,25 @@ describe(`GET ${BASE_URL}/search`, () => {
             });
         });
 
-        it('Should not serve it on a custom domain', async () => {
+        it('Should serve it on its custom domain too, with the Starter limits and the date it stopped', async () => {
             jest.spyOn(db, 'getPublicExplorerParamsByDomain').mockResolvedValueOnce(notSyncingExplorer());
+            jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(starterPlan);
+
+            const { body } = await request.get(`${BASE_URL}/search?domain=explorer.domain.com`).expect(200);
+
+            expect(db.getStripePlan).toHaveBeenCalledWith('free');
+            expect(body.explorer).toMatchObject({
+                slug: 'ethernal',
+                syncStoppedAt: STOPPED_AT,
+                token: 'ether',
+                totalSupply: null,
+                themes: { light: {}},
+                adsEnabled: true
+            });
+        });
+
+        it('Should keep answering "not active" on a custom domain for an explorer that is switched off without the marker', async () => {
+            jest.spyOn(db, 'getPublicExplorerParamsByDomain').mockResolvedValueOnce(notSyncingExplorer({ syncStoppedAt: null }));
 
             const { body } = await request.get(`${BASE_URL}/search?domain=explorer.domain.com`).expect(400);
 

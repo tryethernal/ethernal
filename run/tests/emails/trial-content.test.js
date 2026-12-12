@@ -70,6 +70,17 @@ describe('sync_stopped', () => {
         expect(textPart).toContain('Your Team plan ended on Dec 18, 2026');
     });
 
+    it('Should not say the custom domain stops or comes back with a plan', () => {
+        const { htmlPart, textPart } = syncStopped('trial_ended');
+
+        for (const body of [textOf(htmlPart), textPart.replace(/\s+/g, ' ')]) {
+            expect(body).not.toMatch(/custom domain/i);
+            expect(body).not.toContain('Ethernal address');
+            expect(body).toContain('It is still online, with all its data.');
+            expect(body).toContain('Choose a plan to resume syncing. The blocks you missed are synced too, and your branding comes back on plans that include it.');
+        }
+    });
+
     it('Should offer to choose a plan, with no unsubscribe link', () => {
         const { htmlPart, textPart } = syncStopped('trial_ended');
 

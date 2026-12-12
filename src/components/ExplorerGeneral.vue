@@ -19,7 +19,7 @@
         </v-alert>
         <v-alert class="my-2 trial-alert" type="warning" variant="tonal" v-if="!explorer.stripeSubscription && explorer.syncStoppedAt">
             <div class="font-weight-bold">{{ explorer.syncStoppedReason == 'plan_ended' ? 'Your plan has ended.' : 'Your trial has ended.' }}</div>
-            Your explorer is still online, but it is not synchronizing blocks. Choose a plan to resume syncing: the blocks you missed will be synced too, and your custom domain and branding come back on plans that include them.
+            Your explorer is still online, but it is not synchronizing blocks. Choose a plan to resume syncing: the blocks you missed will be synced too, and your branding comes back on plans that include it.
         </v-alert>
         <v-alert class="my-2" text type="error" v-if="!explorer.stripeSubscription && !explorer.syncStoppedAt">
             This explorer is not active. To activate it, start a subscription.

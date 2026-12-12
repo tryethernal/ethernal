@@ -56,8 +56,8 @@ const normaliseHost = (req) => {
  * Builds the resolver result from an explorer, or null if the explorer is not publicly served.
  * An explorer is accepted only if it has a subscription and a public workspace. An explorer that stopped
  * syncing (unpaid trial ended or paid plan cancelled, see lib/syncStopped) has no subscription but stays
- * online with its data at its Ethernal address: it is accepted too, when `allowNotSyncing` is set (slug
- * lookups only, its custom domain does not serve it).
+ * online with its data, at its Ethernal address and on its custom domain: it is accepted too, when
+ * `allowNotSyncing` is set (slug and custom domain lookups).
  * @param {Object|null} explorer - Explorer as returned by getPublicExplorerParamsBySlug/ByDomain
  * @param {Object} [options]
  * @param {boolean} [options.allowNotSyncing=false] - Accept an explorer without subscription that carries the not-syncing marker
@@ -140,11 +140,12 @@ const lookupBySlug = (slug) => cachedLookup(`publicExplorer:slug:${slug}`, () =>
 
 /**
  * Looks up a public explorer by custom domain (cached under `publicExplorer:domain:<host>`).
- * Keeps the `customDomain` plan capability gate of getPublicExplorerParamsByDomain.
+ * Keeps the `customDomain` plan capability gate of getPublicExplorerParamsByDomain for explorers with a
+ * subscription; an explorer that stopped syncing is served on its custom domain too.
  * @param {string} host - Normalised host
  * @returns {Promise<Object|null>} Resolver result without `via`, or null
  */
-const lookupByDomain = (host) => cachedLookup(`publicExplorer:domain:${host}`, () => db.getPublicExplorerParamsByDomain(host));
+const lookupByDomain = (host) => cachedLookup(`publicExplorer:domain:${host}`, () => db.getPublicExplorerParamsByDomain(host), { allowNotSyncing: true });
 
 /**
  * Resolves the host part of a request.

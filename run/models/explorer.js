@@ -171,6 +171,8 @@ module.exports = (sequelize, DataTypes) => {
 
     /**
      * Finds an explorer by custom domain with all related data.
+     * Returns null if the explorer's plan does not have the `customDomain` capability, unless the explorer
+     * stopped syncing (no subscription, `syncStoppedAt` set): it stays served on its custom domain.
      * @param {string} domain - Custom domain name
      * @returns {Promise<Explorer|null>} Explorer with associations or null
      */
@@ -182,7 +184,7 @@ module.exports = (sequelize, DataTypes) => {
                 {
                     model: Explorer,
                     as: 'explorer',
-                    attributes: ['id', 'chainId', 'domain', 'name', 'rpcServer', 'slug', 'token', 'themes', 'userId', 'workspaceId', 'gasAnalyticsEnabled', 'isDemo', 'totalSupply', 'displayTopAccounts'],
+                    attributes: ['id', 'chainId', 'domain', 'name', 'rpcServer', 'slug', 'token', 'themes', 'userId', 'workspaceId', 'gasAnalyticsEnabled', 'isDemo', 'totalSupply', 'displayTopAccounts', 'syncStoppedAt'],
                     include: [
                         {
                             model: sequelize.models.StripeSubscription,
@@ -251,11 +253,16 @@ module.exports = (sequelize, DataTypes) => {
 
         const explorer = explorerDomain.explorer;
 
-        if (explorer)
-            return explorer.stripeSubscription && explorer.stripeSubscription.stripePlan.capabilities.customDomain ? explorer : null;
+        if (explorer) {
+            // An explorer that stopped syncing has no subscription but stays online on its custom domain
+            if (!explorer.stripeSubscription)
+                return explorer.syncStoppedAt ? explorer : null;
+
+            return explorer.stripeSubscription.stripePlan.capabilities.customDomain ? explorer : null;
+        }
         else
             return Explorer.findOne({
-                attributes: ['id', 'chainId', 'domain', 'name', 'rpcServer', 'slug', 'token', 'themes', 'totalSupply', 'displayTopAccounts'],
+                attributes: ['id', 'chainId', 'domain', 'name', 'rpcServer', 'slug', 'token', 'themes', 'totalSupply', 'displayTopAccounts', 'syncStoppedAt'],
                 where: { domain: domain },
                 include: [
                     {

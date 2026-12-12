@@ -138,17 +138,17 @@ const generators = {
             html: [
                 heading('Your explorer stopped syncing'),
                 statusStrip(host, 'Online', 'not syncing new blocks', 'offline'),
-                para(`${escapeHtml(why)} It is still online at its Ethernal address, with all its data.`),
-                para('Choose a plan to resume syncing. The blocks you missed are synced too, and your custom domain and branding come back on plans that include them.'),
+                para(`${escapeHtml(why)} It is still online, with all its data.`),
+                para('Choose a plan to resume syncing. The blocks you missed are synced too, and your branding comes back on plans that include it.'),
                 button(cta, 'Choose a plan'),
                 signoff('Reply if you have questions.')
             ],
             text: [
                 'Your explorer stopped syncing',
                 '',
-                `Your ${data.planName} ${what} ended on ${stoppedDate}, so your explorer (${host}) stopped syncing new blocks. It is still online at its Ethernal address, with all its data.`,
+                `Your ${data.planName} ${what} ended on ${stoppedDate}, so your explorer (${host}) stopped syncing new blocks. It is still online, with all its data.`,
                 '',
-                'Choose a plan to resume syncing. The blocks you missed are synced too, and your custom domain and branding come back on plans that include them.',
+                'Choose a plan to resume syncing. The blocks you missed are synced too, and your branding comes back on plans that include it.',
                 '',
                 `Choose a plan: ${cta}`,
                 '',

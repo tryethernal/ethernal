@@ -1375,11 +1375,9 @@ router.get('/search', async (req, res, next) => {
         if (data.domain == getAppDomain())
             return res.sendStatus(200);
 
-        let foundBySlug = false;
         if (data.domain.endsWith(getAppDomain())) {
             const slug = data.domain.split(`.${getAppDomain()}`)[0];
             explorer = await db.getPublicExplorerParamsBySlug(slug);
-            foundBySlug = !!explorer;
         }
 
         if (!explorer)
@@ -1388,9 +1386,9 @@ router.get('/search', async (req, res, next) => {
         if (!explorer)
             return res.status(400).json({ error: "Couldn't find explorer.", mainDomain: getAppDomain() });
 
-        // An explorer that stopped syncing (unpaid trial or cancelled plan) has no subscription but stays online
-        // at its Ethernal address, with the Starter plan's limits. Its custom domain does not serve it.
-        const isNotSyncing = !explorer.stripeSubscription && foundBySlug && !!explorer.syncStoppedAt;
+        // An explorer that stopped syncing (unpaid trial or cancelled plan) has no subscription but stays online,
+        // at its Ethernal address and on its custom domain, with the Starter plan's limits.
+        const isNotSyncing = !explorer.stripeSubscription && !!explorer.syncStoppedAt;
 
         if (!explorer.stripeSubscription && !isNotSyncing)
             return res.status(400).json({ error: "This explorer is not active.", mainDomain: getAppDomain() });

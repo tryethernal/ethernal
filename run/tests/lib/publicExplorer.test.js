@@ -205,8 +205,14 @@ describe('resolvePublicExplorer', () => {
             expect(await resolvePublicExplorer(req('ethernal.com', { query: { apikey: 'mychain' } }))).toEqual({ via: 'apikey', ...RESOLVED });
         });
 
-        it('Should not resolve it by custom domain', async () => {
+        it('Should resolve it by custom domain too', async () => {
             db.getPublicExplorerParamsByDomain.mockResolvedValueOnce(notSyncing());
+
+            expect(await resolvePublicExplorer(req('explorer.example.org'))).toEqual({ via: 'host', ...RESOLVED });
+        });
+
+        it('Should not resolve it by custom domain without the marker', async () => {
+            db.getPublicExplorerParamsByDomain.mockResolvedValueOnce(notSyncing({ syncStoppedAt: null }));
 
             expect(await resolvePublicExplorer(req('explorer.example.org'))).toBeNull();
         });

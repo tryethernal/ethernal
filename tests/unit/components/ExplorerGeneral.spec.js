@@ -135,7 +135,8 @@ describe('ExplorerGeneral.vue', () => {
             const wrapper = await mountWith({ stripeSubscription: null, syncStoppedAt: '2026-12-18T10:00:00.000Z', syncStoppedReason: 'trial_ended' });
 
             expect(wrapper.text()).toContain('Your trial has ended.');
-            expect(wrapper.text()).toContain('Your explorer is still online, but it is not synchronizing blocks. Choose a plan to resume syncing');
+            expect(wrapper.text()).toContain('Your explorer is still online, but it is not synchronizing blocks. Choose a plan to resume syncing: the blocks you missed will be synced too, and your branding comes back on plans that include it.');
+            expect(wrapper.text()).not.toContain('custom domain');
             expect(wrapper.text()).not.toContain('This explorer is not active');
         });
 

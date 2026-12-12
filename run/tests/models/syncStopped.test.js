@@ -94,6 +94,54 @@ describe('Explorer#clearSyncStopped', () => {
     });
 });
 
+describe('Explorer.findByDomain (custom domain lookup)', () => {
+    const subscriptionWith = (capabilities) => ({ id: 3, stripePlan: { capabilities } });
+
+    /**
+     * Makes the custom domain table answer with an explorer.
+     * @param {Object} explorerFields - Fields of the explorer attached to the domain
+     * @returns {Object} The explorer
+     */
+    const domainOf = (explorerFields) => {
+        const explorer = { id: 5, slug: 'kestrel', ...explorerFields };
+        sequelize.models.ExplorerDomain = { findOne: jest.fn().mockResolvedValue({ domain: 'explorer.example.org', explorer }) };
+        return explorer;
+    };
+
+    it('Should return an explorer on a plan with the custom domain capability', async () => {
+        const explorer = domainOf({ stripeSubscription: subscriptionWith({ customDomain: true }) });
+
+        expect(await Explorer.findByDomain('explorer.example.org')).toBe(explorer);
+    });
+
+    it('Should not return an explorer on a plan without the custom domain capability', async () => {
+        domainOf({ stripeSubscription: subscriptionWith({ customDomain: false }) });
+
+        expect(await Explorer.findByDomain('explorer.example.org')).toBeNull();
+    });
+
+    it('Should return an explorer that stopped syncing, so its custom domain keeps serving it', async () => {
+        const explorer = domainOf({ stripeSubscription: null, syncStoppedAt: new Date('2026-12-01T10:00:00.000Z') });
+
+        expect(await Explorer.findByDomain('explorer.example.org')).toBe(explorer);
+    });
+
+    it('Should load the not-syncing marker with the explorer', async () => {
+        domainOf({ stripeSubscription: null, syncStoppedAt: new Date() });
+
+        await Explorer.findByDomain('explorer.example.org');
+
+        const include = sequelize.models.ExplorerDomain.findOne.mock.calls[0][0].include[0];
+        expect(include.attributes).toContain('syncStoppedAt');
+    });
+
+    it('Should not return an explorer without a subscription and without the marker', async () => {
+        domainOf({ stripeSubscription: null, syncStoppedAt: null });
+
+        expect(await Explorer.findByDomain('explorer.example.org')).toBeNull();
+    });
+});
+
 describe('StripeSubscription afterCreate (a plan is chosen again)', () => {
     const stoppedAt = new Date('2026-12-01T10:00:00.000Z');
 
