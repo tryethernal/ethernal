@@ -31,6 +31,7 @@ require('../mocks/lib/logger');
 const axios = require('axios');
 const db = require('../../lib/firebase');
 const logger = require('../../lib/logger');
+const { getScannerKey } = require('../../lib/env');
 const { ContractConnector, ERC721Connector } = require('../../lib/rpc');
 
 const processContract = require('../../jobs/processContract');
@@ -38,6 +39,101 @@ const processContract = require('../../jobs/processContract');
 beforeEach(() => jest.clearAllMocks());
 
 describe('processContract', () => {
+    describe('Etherscan lookup', () => {
+        const mockPublicWorkspace = (chain) => {
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                address: '0x123',
+                workspace: {
+                    id: 1,
+                    name: 'My Workspace',
+                    public: true,
+                    chain,
+                    user: { id: 1, firebaseUserId: '123' }
+                },
+            });
+            ContractConnector.mockImplementation(() => ({
+                isErc20: jest.fn().mockResolvedValue(false),
+                isErc721: jest.fn().mockResolvedValue(false),
+                isErc1155: jest.fn().mockResolvedValue(false),
+                getBytecode: jest.fn().mockResolvedValue('0x1234')
+            }));
+        };
+
+        beforeEach(() => {
+            getScannerKey.mockImplementation((scanner) => scanner == 'ETHERSCAN' ? 'etherscan-key' : `${scanner}-v1-key`);
+        });
+
+        afterEach(() => {
+            getScannerKey.mockImplementation(() => 'key');
+        });
+
+        it.each([
+            ['ethereum', 1],
+            [undefined, 1],
+            ['arbitrum', 42161],
+            ['bsc', 56],
+            ['matic', 137],
+            ['avax', 43114]
+        ])('Should query the Etherscan V2 API with the chain id and the single Etherscan key (chain: %s)', async (chain, chainId) => {
+            mockPublicWorkspace(chain);
+
+            await processContract({ data: { contractId: 2 }});
+
+            expect(axios.get).toHaveBeenCalledWith(
+                `https://api.etherscan.io/v2/api?chainid=${chainId}&module=contract&action=getsourcecode&address=0x123&apikey=etherscan-key`,
+                { headers: {}, timeout: 30000 }
+            );
+        });
+
+        it('Should give Etherscan the 30s scanner timeout', async () => {
+            mockPublicWorkspace('ethereum');
+            const { withTimeout } = require('../../lib/utils');
+
+            await processContract({ data: { contractId: 2 }});
+
+            expect(withTimeout).toHaveBeenCalledWith(expect.anything(), 30000);
+        });
+
+        it('Should keep the EVM version Etherscan returns under the `EVMVersion` key', async () => {
+            jest.spyOn(axios, 'get').mockResolvedValueOnce({
+                data: {
+                    status: '1',
+                    message: 'OK',
+                    result: [{
+                        SourceCode: 'contract Contract {}',
+                        ContractName: 'Contract',
+                        CompilerVersion: 'v0.8.20+commit.a1b79de6',
+                        Runs: '200',
+                        ConstructorArguments: '',
+                        EVMVersion: 'paris',
+                        ABI: JSON.stringify([{ my: 'function' }]),
+                        Library: ''
+                    }]
+                }
+            });
+            mockPublicWorkspace('ethereum');
+
+            await processContract({ data: { contractId: 2 }});
+
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({ evmVersion: 'paris' }));
+        });
+
+        it('Should log the scanner error and keep processing when Etherscan rejects the request', async () => {
+            jest.spyOn(axios, 'get').mockResolvedValueOnce({
+                data: { status: '0', message: 'NOTOK', result: 'You are using a deprecated V1 endpoint' }
+            });
+            mockPublicWorkspace('ethereum');
+
+            await processContract({ data: { contractId: 2 }});
+
+            expect(logger.error).toHaveBeenCalledWith(
+                expect.stringContaining('You are using a deprecated V1 endpoint'),
+                expect.objectContaining({ location: 'jobs.contractProcessing.findScannerMetadata' })
+            );
+            expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x123', expect.objectContaining({ bytecode: '0x1234' }));
+        });
+    });
+
     it('Should return a 200 without any processing if contract is not found', (done) =>  {
         jest.spyOn(db, 'getContractById').mockResolvedValueOnce(null);
 
@@ -80,7 +176,7 @@ describe('processContract', () => {
                         OptimizationUsed: '1',
                         Runs: '200',
                         ConstructorArguments: '000000000000000000000000da4a4626d3e16e094de3225a751aab7128e965260000000000000000000000004a574510c7014e4ae985403536074abe582adfc80000000000000000000000000000000000000000000000001bc16d674ec80000000000000000000000000000000000000000000000000a968163f0a57b4000000000000000000000000000000000000000000000000000000000000057495e100000000000000000000000000000000000000000000000000000000000000000',
-                        EvmVersion: 'Default',
+                        EVMVersion: 'Default',
                         ABI: JSON.stringify([{ my: 'function' }]),
                         Library: ''
                     }
@@ -141,7 +237,7 @@ describe('processContract', () => {
                         OptimizationUsed: '1',
                         Runs: '200',
                         ConstructorArguments: '000000000000000000000000da4a4626d3e16e094de3225a751aab7128e965260000000000000000000000004a574510c7014e4ae985403536074abe582adfc80000000000000000000000000000000000000000000000001bc16d674ec80000000000000000000000000000000000000000000000000a968163f0a57b4000000000000000000000000000000000000000000000000000000000000057495e100000000000000000000000000000000000000000000000000000000000000000',
-                        EvmVersion: 'Default',
+                        EVMVersion: 'Default',
                         ABI: JSON.stringify([{ my: 'function' }]),
                         Library: ''
                     }
