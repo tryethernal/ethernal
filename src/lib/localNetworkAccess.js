@@ -47,16 +47,48 @@ export function getAddressSpace(url) {
  *   problem, not a permission problem.
  */
 export async function queryLnaPermission(space) {
+    const status = await getLnaPermissionStatus(space);
+    return status ? status.state : 'unsupported';
+}
+
+/**
+ * Keeps a callback in sync with the LNA permission that applies to an address space: it is called with the
+ * current state, then again whenever the user changes the permission (prompt answered, site settings edited).
+ *
+ * @param {'loopback'|'local'|'public'|null} space - Result of getAddressSpace
+ * @param {function('granted'|'prompt'|'denied'|'unsupported'): void} onChange - Called with the permission state
+ *   ('unsupported' under the same conditions as queryLnaPermission)
+ * @returns {Promise<function(): void>} Stops the watching
+ */
+export async function watchLnaPermission(space, onChange) {
+    const status = await getLnaPermissionStatus(space);
+    if (!status) {
+        onChange('unsupported');
+        return () => {};
+    }
+
+    const listener = () => onChange(status.state);
+    status.addEventListener('change', listener);
+    onChange(status.state);
+    return () => status.removeEventListener('change', listener);
+}
+
+/**
+ * Opens the PermissionStatus of the LNA permission that applies to an address space.
+ *
+ * @param {'loopback'|'local'|'public'|null} space - Result of getAddressSpace
+ * @returns {Promise<PermissionStatus|null>} null under the conditions where queryLnaPermission reports 'unsupported'
+ */
+async function getLnaPermissionStatus(space) {
     const name = space === 'loopback' ? 'loopback-network' : space === 'local' ? 'local-network' : null;
-    if (!name || !navigator.permissions?.query) return 'unsupported';
-    if (getAddressSpace(window.location.href) !== 'public') return 'unsupported';
+    if (!name || !navigator.permissions?.query) return null;
+    if (getAddressSpace(window.location.href) !== 'public') return null;
 
     try {
-        const status = await navigator.permissions.query({ name });
-        return status.state;
+        return await navigator.permissions.query({ name });
     } catch {
         // Unknown permission name: the browser has no LNA permission.
-        return 'unsupported';
+        return null;
     }
 }
 

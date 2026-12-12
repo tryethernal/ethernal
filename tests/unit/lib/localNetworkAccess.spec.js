@@ -1,7 +1,7 @@
 /**
  * @fileoverview Tests for the Local Network Access helpers (address space, permission query, failure classification).
  */
-import { getAddressSpace, queryLnaPermission, classifyRpcFailure } from '@/lib/localNetworkAccess';
+import { getAddressSpace, queryLnaPermission, watchLnaPermission, classifyRpcFailure } from '@/lib/localNetworkAccess';
 
 describe('localNetworkAccess', () => {
     const setPermissions = (permissions) => Object.defineProperty(navigator, 'permissions', { value: permissions, configurable: true });
@@ -92,6 +92,47 @@ describe('localNetworkAccess', () => {
             delete navigator.permissions;
 
             expect(await queryLnaPermission('loopback')).toBe('unsupported');
+        });
+    });
+
+    describe('watchLnaPermission', () => {
+        const fakeStatus = (state) => {
+            const listeners = new Set();
+            return {
+                state,
+                listeners,
+                addEventListener: (type, listener) => listeners.add(listener),
+                removeEventListener: (type, listener) => listeners.delete(listener)
+            };
+        };
+
+        it('reports the current state, then every change, until stopped', async () => {
+            const status = fakeStatus('prompt');
+            const query = vi.fn().mockResolvedValue(status);
+            setPermissions({ query });
+            const onChange = vi.fn();
+
+            const stop = await watchLnaPermission('loopback', onChange);
+            expect(query).toHaveBeenCalledWith({ name: 'loopback-network' });
+            expect(onChange).toHaveBeenLastCalledWith('prompt');
+
+            status.state = 'granted';
+            status.listeners.forEach(listener => listener());
+            expect(onChange).toHaveBeenLastCalledWith('granted');
+
+            stop();
+            expect(status.listeners.size).toBe(0);
+        });
+
+        it('reports unsupported, without listening, when there is no permission to watch', async () => {
+            setPermissions({ query: vi.fn().mockRejectedValue(new TypeError('not a valid PermissionName')) });
+            const onChange = vi.fn();
+
+            const stop = await watchLnaPermission('loopback', onChange);
+
+            expect(onChange).toHaveBeenCalledTimes(1);
+            expect(onChange).toHaveBeenCalledWith('unsupported');
+            expect(() => stop()).not.toThrow();
         });
     });
 

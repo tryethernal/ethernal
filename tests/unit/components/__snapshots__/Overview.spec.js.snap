@@ -9,6 +9,7 @@ exports[`Overview.vue > Should load the overview page 1`] = `
     </div>
   </div>
   <div data-v-55ca85f9="" class="v-container v-container--fluid v-locale--is-ltr stats-container">
+    <!--v-if-->
     <div data-v-55ca85f9="" class="v-row align-stretch">
       <div data-v-55ca85f9="" class="v-col-md-6 v-col-12">
         <overview-stats-stub data-v-55ca85f9=""></overview-stats-stub>
