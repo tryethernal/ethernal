@@ -436,6 +436,11 @@ When adding a new outbound link to a tryethernal.com surface from anywhere we co
 | `explorer:subscription_delete` | `run/models/stripesubscription.js` | is_demo, plan_slug |
 | `explorer:demo_migrate` | `run/lib/stripe.js` | is_trial, plan_slug |
 | `explorer:demo_expired` | `removeExpiredExplorers` | slug, workspaceId |
+| `onboarding:step_viewed` | `src/components/OnboardingWizard.vue` (when the step changes) | step (0-based: 0 path choice, 1 explorer/workspace setup, 2 signup, 3 live/success), path (`public`/`private`) |
+| `onboarding:rpc_detect` | `src/components/OnboardingWorkspaceSetup.vue` (private path, "Detect Networks" click) | found (count), reason (`none`, `permission_denied`, `permission_not_granted`), permission_before |
+| `onboarding:rpc_check` | `src/components/OnboardingWorkspaceSetup.vue` (private path, node check on Continue) | outcome (`success`/`failed`), reason on failure (`permission_denied`, `permission_not_granted`, `unreachable`, `rpc_error`), target_space (`loopback`/`local`/`public`), rpc_protocol, permission_before, permission_after (failure only). `permission_*` is the Chrome Local Network Access state (`granted`/`prompt`/`denied`/`unsupported`). Never carries the RPC URL (it can hold credentials). No chain-mismatch reason: the private path does not compare the node's chain with the chosen one |
+| `onboarding:rpc_continue_anyway` | `src/components/OnboardingWorkspaceSetup.vue` | reason (the failure reason shown) |
+| `onboarding:rpc_validated` | `src/components/OnboardingExplorerSetup.vue` (public path) | rpc_host, chain_id, success |
 | `email:drip_sent` | `sendDripEmail` job | step, explorerSlug |
 | `email:drip_opened` | Mailjet webhook | step, explorerSlug |
 | `email:drip_clicked` | Mailjet webhook | step, explorerSlug, url |
@@ -449,6 +454,25 @@ When adding a new outbound link to a tryethernal.com surface from anywhere we co
 | `landing:tool_use` | tools/*.vue | tool-specific |
 | `landing:tool_cta_click` | tools/*.vue inline CTA | tool |
 | `prospect:detected` / `prospect:enriched` / `prospect:email_sent` / `prospect:email_opened` | prospect jobs | domain, ... |
+
+#### Private onboarding funnel ("connect your node" step)
+
+HogQL (PostHog > SQL insight, project 41419). One row, people counted once per step; read left to right, the drop between two columns is the drop-off:
+
+```sql
+SELECT
+  uniqIf(person_id, event = 'onboarding:step_viewed' AND properties.path = 'private' AND properties.step = 1) AS connect_step_viewed,
+  uniqIf(person_id, event = 'onboarding:rpc_check') AS node_check_tried,
+  uniqIf(person_id, event = 'onboarding:rpc_check' AND properties.outcome = 'success') AS node_check_ok,
+  uniqIf(person_id, event = 'onboarding:rpc_check' AND properties.outcome = 'failed') AS node_check_failed,
+  uniqIf(person_id, event = 'onboarding:rpc_continue_anyway') AS continued_anyway,
+  uniqIf(person_id, event = 'onboarding:step_viewed' AND properties.path = 'private' AND properties.step = 2) AS signup_step_viewed,
+  uniqIf(person_id, event = 'onboarding:signup_success' AND properties.path = 'private') AS signed_up
+FROM events
+WHERE timestamp > now() - INTERVAL 30 DAY
+```
+
+Why checks fail: `SELECT properties.reason, properties.permission_after, properties.target_space, count() FROM events WHERE event = 'onboarding:rpc_check' AND properties.outcome = 'failed' GROUP BY 1, 2, 3 ORDER BY 4 DESC`. `onboarding:rpc_check` events exist only from release 5.19.10 (2026-12-11, #1425); earlier private-path visitors only have `step_viewed`.
 
 ### Dashboard Insights (4 panels)
 
