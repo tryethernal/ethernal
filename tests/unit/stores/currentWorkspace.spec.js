@@ -37,24 +37,25 @@ describe('currentWorkspace store browser sync', () => {
         });
     });
 
-    it('Should restart a running browser sync with the new tracing value', () => {
+    it('Should tell the running browser sync worker the new tracing value, without restarting it', () => {
         const store = useCurrentWorkspaceStore();
         store.$patch({ name: 'anvil', rpcServer: 'http://localhost:8545', tracing: 'hardhat' });
         store.startBrowserSync();
 
         store.updateCurrentWorkspace({ tracing: 'disabled' });
-        store.restartBrowserSync();
+        store.applyTracingToBrowserSync();
 
-        expect(workers).toHaveLength(2);
-        expect(workers[0].terminate).toHaveBeenCalled();
-        expect(workers[1].postMessage).toHaveBeenCalledWith(expect.objectContaining({ tracing: 'disabled' }));
+        // A restart would abandon the rest of the block being uploaded
+        expect(workers).toHaveLength(1);
+        expect(workers[0].terminate).not.toHaveBeenCalled();
+        expect(workers[0].postMessage).toHaveBeenLastCalledWith({ type: 'setTracing', tracing: 'disabled' });
         expect(store.browserSyncEnabled).toBe(true);
     });
 
-    it('Should not start browser sync on restart if it was not running', () => {
+    it('Should do nothing when applying the tracing value if browser sync is not running', () => {
         const store = useCurrentWorkspaceStore();
 
-        store.restartBrowserSync();
+        store.applyTracingToBrowserSync();
 
         expect(workers).toHaveLength(0);
         expect(store.browserSyncEnabled).toBeNull();

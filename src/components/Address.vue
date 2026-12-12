@@ -149,7 +149,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, inject } from 'vue';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 
 import { formatNumber } from '../lib/utils';
-import { isTracingEnabled } from '../lib/tracing';
+import { isTracingEnabled } from '@/lib/tracing';
 
 import BaseChipGroup from './base/BaseChipGroup.vue'
 import AddressHeader from './AddressHeader.vue';

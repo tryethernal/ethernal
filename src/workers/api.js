@@ -35,6 +35,15 @@ class Api {
         });
     }
 
+    /**
+     * Pushes a transaction's internal calls to the backend (the client fetches traces for private workspaces).
+     * The backend stores them and sends the transaction's update event again, so an open page refreshes.
+     *
+     * @param {string} transactionHash - Hash of the traced transaction
+     * @param {Array<Object>} steps - Flattened calls, as returned by parseCallTrace
+     * @returns {Promise} Resolves when the trace is stored
+     * @throws {Error} If a parameter is missing
+     */
     syncTrace(transactionHash, steps) {
         if (!transactionHash || !steps)
             throw new Error('[workers.api.syncTrace] Missing parameter');

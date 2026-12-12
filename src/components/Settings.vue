@@ -245,7 +245,7 @@ export default {
                 .then(() => {
                     this.updateSuccess = true;
                     this.currentWorkspaceStore.updateCurrentWorkspace(this.settings);
-                    this.currentWorkspaceStore.restartBrowserSync();
+                    this.currentWorkspaceStore.applyTracingToBrowserSync();
                 })
                 .catch(() => this.updateError = true)
                 .finally(() => this.advancedOptionsLoading = false);

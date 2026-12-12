@@ -23,3 +23,25 @@ export const isTracingEnabled = tracing => tracing === true || TRACING_ENABLED_V
  * @returns {boolean} True when browser sync should push traces
  */
 export const shouldPushTraces = tracing => tracing === 'hardhat' || tracing === 'other';
+
+const UNSUPPORTED_MESSAGE = /debug_traceTransaction.*(does not exist|not (supported|enabled|available|found))|tracer.*(not (found|supported|available)|unsupported)|unknown tracer/i;
+const METHOD_NOT_FOUND = -32601;
+
+/**
+ * Tells a node that can't trace at all (method or callTracer missing) from a temporary failure (timeout, dropped
+ * connection, transaction not known yet). Asking such a node again can't succeed.
+ * Handles ethers' wrapped JSON-RPC errors, which carry the node's own error in `error`.
+ *
+ * @param {Error} error - Error thrown by the debug_traceTransaction call
+ * @returns {boolean} True when the node definitively doesn't support the call
+ */
+export const isTraceUnsupportedError = error => {
+    if (!error)
+        return false;
+
+    const inner = error.error || {};
+    if (error.code === METHOD_NOT_FOUND || inner.code === METHOD_NOT_FOUND)
+        return true;
+
+    return UNSUPPORTED_MESSAGE.test(`${error.message || ''} ${inner.message || ''}`);
+};

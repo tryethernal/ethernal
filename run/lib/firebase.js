@@ -4619,7 +4619,11 @@ const storeTrace = async (userId, workspace, txHash, trace) => {
     if (!transaction)
         throw new Error(`Couldn't find transaction`);
 
-    return transaction.safeCreateTransactionTrace(trace);
+    const steps = await transaction.safeCreateTransactionTrace(trace);
+    // The trace arrives after the transaction itself (pushed by browser sync): send the transaction's update event
+    // again so a page already open on it shows the internal transactions without a reload
+    await transaction.triggerEvents();
+    return steps;
 };
 
 /**

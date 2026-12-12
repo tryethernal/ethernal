@@ -3623,12 +3623,40 @@ describe('storeTrace', () => {
         jest.spyOn(User, 'findByAuthIdWithWorkspace').mockResolvedValueOnce({
             workspaces: [
                 {
-                    findTransaction: jest.fn().mockResolvedValueOnce({ safeCreateTransactionTrace })
+                    findTransaction: jest.fn().mockResolvedValueOnce({ safeCreateTransactionTrace, triggerEvents: jest.fn() })
                 }
             ]
         });
         await db.storeTrace('123', 'My Workspace', '0x123', [{ op: 'CALL' }, { op: 'CALLDATA' }]);
         expect(safeCreateTransactionTrace).toHaveBeenCalledWith([{ op: 'CALL' }, { op: 'CALLDATA' }]);
+    });
+
+    it('Should push the transaction update event once the trace is stored, so an open page shows it', async () => {
+        const calls = [];
+        const safeCreateTransactionTrace = jest.fn().mockImplementation(async () => calls.push('stored'));
+        const triggerEvents = jest.fn().mockImplementation(async () => calls.push('event'));
+        jest.spyOn(User, 'findByAuthIdWithWorkspace').mockResolvedValueOnce({
+            workspaces: [{ findTransaction: jest.fn().mockResolvedValueOnce({ safeCreateTransactionTrace, triggerEvents }) }]
+        });
+
+        await db.storeTrace('123', 'My Workspace', '0x123', [{ op: 'CALL' }]);
+
+        expect(calls).toEqual(['stored', 'event']);
+    });
+
+    it('Should not push the update event if the trace could not be stored', async () => {
+        const triggerEvents = jest.fn();
+        jest.spyOn(User, 'findByAuthIdWithWorkspace').mockResolvedValueOnce({
+            workspaces: [{
+                findTransaction: jest.fn().mockResolvedValueOnce({
+                    safeCreateTransactionTrace: jest.fn().mockRejectedValueOnce(new Error('db down')),
+                    triggerEvents
+                })
+            }]
+        });
+
+        await expect(db.storeTrace('123', 'My Workspace', '0x123', [{ op: 'CALL' }])).rejects.toThrow('db down');
+        expect(triggerEvents).not.toHaveBeenCalled();
     });
 
     it('Should throw an error if the transaction does not exist', async () => {

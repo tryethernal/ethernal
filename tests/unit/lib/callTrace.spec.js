@@ -98,4 +98,60 @@ describe('parseCallTrace', () => {
             expect(result.map(s => s.value)).toEqual(['100']);
         });
     });
+
+    describe('calls that move no value', () => {
+        // A delegate call runs the callee's code in the caller's context and reports the value it inherits (a proxy
+        // forwarding msg.value, for instance); it moves nothing. A static call can't carry value at all.
+        const root = calls => ({ type: 'CALL', from: A, to: B, value: '0x0', input: '0x', output: '0x', calls });
+
+        it('Should not report the inherited value of a delegate call', async () => {
+            const result = await parseCallTrace(root([
+                { type: 'DELEGATECALL', from: B, to: C, value: '0xde0b6b3a7640000', input: '0x', output: '0x',
+                  calls: [{ type: 'CALL', from: B, to: D, value: '0x5', input: '0x', output: '0x' }] }
+            ]), provider);
+
+            // The delegate call itself moves nothing; a real call made from inside it still does
+            expect(result.map(s => [s.op, s.value])).toEqual([['DELEGATECALL', null], ['CALL', '5']]);
+        });
+
+        it('Should not report a value on a static call', async () => {
+            const result = await parseCallTrace(root([
+                { type: 'STATICCALL', from: B, to: C, value: '0x64', input: '0x', output: '0x' }
+            ]), provider);
+
+            expect(result.map(s => s.value)).toEqual([null]);
+        });
+    });
+
+    describe('bytecode lookup', () => {
+        const root = calls => ({ type: 'CALL', from: A, to: B, value: '0x0', input: '0x', output: '0x', calls });
+        const calls = [
+            { type: 'CALL', from: B, to: C, value: '0x1', input: '0x', output: '0x' },
+            { type: 'CALL', from: B, to: D, value: '0x0', input: '0x', output: '0x' }
+        ];
+
+        afterEach(() => vi.useRealTimers());
+
+        it('Should keep every step, without a bytecode hash, when fetching a bytecode fails', async () => {
+            const failing = { getCode: vi.fn(async address => { if (address == C) throw new Error('boom'); return '0xabcd'; }) };
+
+            const result = await parseCallTrace(root(calls), failing);
+
+            expect(result.map(s => [s.address, s.value, s.contractHashedBytecode])).toEqual([
+                [C, '1', null],
+                [D, null, ethers.utils.keccak256('0xabcd')]
+            ]);
+        });
+
+        it('Should not wait forever for a bytecode that never comes', async () => {
+            vi.useFakeTimers();
+            const hanging = { getCode: vi.fn(() => new Promise(() => {})) };
+
+            const pending = parseCallTrace(root(calls), hanging);
+            await vi.advanceTimersByTimeAsync(10000);
+            const result = await pending;
+
+            expect(result.map(s => [s.address, s.contractHashedBytecode])).toEqual([[C, null], [D, null]]);
+        });
+    });
 });

@@ -70,14 +70,17 @@ export const useCurrentWorkspaceStore = defineStore('currentWorkspace', {
             this.browserSyncEnabled = true;
         },
 
-        restartBrowserSync() {
+        /**
+         * Hands the workspace's current tracing value to the running browser sync worker.
+         * The worker reads the value for each transaction, so a changed setting applies without restarting it:
+         * a restart would abandon the rest of the block being uploaded. Does nothing when browser sync isn't running.
+         */
+        applyTracingToBrowserSync() {
             const privateCurrentWorkspaceStore = usePrivateCurrentWorkspaceStore();
-            // Browser sync reads the tracing mode once, when it starts: restart it so a changed setting applies
             if (!privateCurrentWorkspaceStore.rpcListenerWorker)
                 return;
 
-            this.stopBrowserSync();
-            this.startBrowserSync();
+            privateCurrentWorkspaceStore.rpcListenerWorker.postMessage({ type: 'setTracing', tracing: this.tracing });
         },
 
         stopBrowserSync() {

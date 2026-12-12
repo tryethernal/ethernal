@@ -174,7 +174,7 @@ describe('Settings.vue', () => {
             ]);
         });
 
-        it('Should restart browser sync once the new tracing value is saved', async () => {
+        it('Should apply the tracing value to browser sync once it is saved', async () => {
             const updateWorkspaceSettingsMock = vi.spyOn(server, 'updateWorkspaceSettings').mockResolvedValueOnce({});
             const wrapper = mountSettings();
             await flushPromises();
@@ -185,10 +185,10 @@ describe('Settings.vue', () => {
 
             expect(updateWorkspaceSettingsMock).toHaveBeenCalledWith({ advancedOptions: { tracing: 'disabled' }});
             expect(currentWorkspaceStore.updateCurrentWorkspace).toHaveBeenCalledWith(expect.objectContaining({ tracing: 'disabled' }));
-            expect(currentWorkspaceStore.restartBrowserSync).toHaveBeenCalledTimes(1);
+            expect(currentWorkspaceStore.applyTracingToBrowserSync).toHaveBeenCalledTimes(1);
         });
 
-        it('Should not restart browser sync if saving the tracing value failed', async () => {
+        it('Should not apply the tracing value to browser sync if saving the tracing value failed', async () => {
             vi.spyOn(server, 'updateWorkspaceSettings').mockRejectedValueOnce(new Error('nope'));
             const wrapper = mountSettings();
             await flushPromises();
@@ -196,7 +196,7 @@ describe('Settings.vue', () => {
 
             await clickAdvancedUpdate(wrapper);
 
-            expect(currentWorkspaceStore.restartBrowserSync).not.toHaveBeenCalled();
+            expect(currentWorkspaceStore.applyTracingToBrowserSync).not.toHaveBeenCalled();
         });
     });
 });

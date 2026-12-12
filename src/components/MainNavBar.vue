@@ -551,7 +551,7 @@ import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import { useEnvStore } from '../stores/env';
 import { useExplorerStore } from '../stores/explorer';
 import { useUserStore } from '../stores/user';
-import { isTracingEnabled } from '../lib/tracing';
+import { isTracingEnabled } from '@/lib/tracing';
 import { useRoute } from 'vue-router';
 import WalletConnector from './WalletConnector.vue';
 

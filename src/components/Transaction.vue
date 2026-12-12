@@ -73,7 +73,7 @@ import { ref, computed, onMounted, onUnmounted, watch, inject } from 'vue';
 import { useTheme } from 'vuetify';
 import { useRouter } from 'vue-router';
 import { getBestContrastingColor } from '../lib/utils';
-import { isTracingEnabled } from '../lib/tracing';
+import { isTracingEnabled } from '@/lib/tracing';
 import TransactionOverview from './TransactionOverview.vue';
 import TransactionLogs from './TransactionLogs.vue';
 import TransactionInternalTxns from './TransactionInternalTxns.vue';
