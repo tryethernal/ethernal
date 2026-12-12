@@ -16,14 +16,15 @@ const getProvider = (_rpcServer) => {
     }
 };
 
+// A redirect would open a connection to an address nobody checked: never follow one
 const fetchOptions = (_rpcServer) => {
     const rpcServer = new URL(_rpcServer);
     if (rpcServer.username.length || rpcServer.password.length) {
         const base64Credentials = btoa(`${rpcServer.username}:${rpcServer.password}`);
-        return { headers: { 'Authorization': `Basic ${base64Credentials}` }};
+        return { redirect: 'error', headers: { 'Authorization': `Basic ${base64Credentials}` }};
     }
     else
-        return {};
+        return { redirect: 'error' };
 };
 
 const getClient = (workspace) => {

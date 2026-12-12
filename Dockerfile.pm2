@@ -15,4 +15,6 @@ CMD ["yarn", "run", "start:dev"]
 
 FROM base AS prod
 RUN yarn --prod
+# Every Node process on this machine (pm2 daemon, sync process, log listeners) refuses private/internal RPC destinations
+ENV NODE_OPTIONS="--require /app/lib/ssrfPreload.js"
 CMD ["yarn", "run", "start"]
