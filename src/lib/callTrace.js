@@ -12,6 +12,10 @@ import { ethers } from 'ethers';
  * The root call is the transaction itself, so only its sub-calls are returned, starting at depth 1
  * (same as the backend's Tracer). Works with Anvil, which can't produce the structLogs `parseTrace` needs.
  *
+ * Failed calls (frame with `error`) stay in the trace, with their revert data, but carry no value, and neither do
+ * the calls under them: the backend records every positive step value as a native-token transfer, and a reverted
+ * call, or anything under it, moved nothing. The same goes for every call when the transaction itself failed.
+ *
  * @param {Object} trace - callTracer result
  * @param {ethers.providers.Provider} provider - Provider used to fetch each callee's bytecode
  * @returns {Promise<Array<Object>>} Steps: { op, address, value, input, returnData, depth, contractHashedBytecode }
@@ -19,7 +23,7 @@ import { ethers } from 'ethers';
 export const parseCallTrace = async (trace, provider) => {
     const steps = [];
 
-    const walk = async (calls, depth) => {
+    const walk = async (calls, depth, reverted) => {
         for (const call of calls || []) {
             // A CREATE that failed has no resulting contract address, nothing to record
             if (!call.to)
@@ -27,7 +31,8 @@ export const parseCallTrace = async (trace, provider) => {
 
             const address = call.to.toLowerCase();
             const bytecode = await provider.getCode(address);
-            const value = call.value ? ethers.BigNumber.from(call.value) : ethers.constants.Zero;
+            const failed = reverted || !!call.error;
+            const value = call.value && !failed ? ethers.BigNumber.from(call.value) : ethers.constants.Zero;
             steps.push({
                 op: call.type,
                 address,
@@ -37,10 +42,10 @@ export const parseCallTrace = async (trace, provider) => {
                 depth,
                 contractHashedBytecode: bytecode != '0x' ? ethers.utils.keccak256(bytecode) : null
             });
-            await walk(call.calls, depth + 1);
+            await walk(call.calls, depth + 1, failed);
         }
     };
 
-    await walk(trace.calls, 1);
+    await walk(trace.calls, 1, !!trace.error);
     return steps;
 };

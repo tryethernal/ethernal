@@ -44,4 +44,58 @@ describe('parseCallTrace', () => {
         const result = await parseCallTrace({ type: 'CALL', from: A, to: B, value: '0x0', input: '0x', output: '0x' }, provider);
         expect(result).toEqual([]);
     });
+
+    describe('failed calls', () => {
+        // The backend turns every positive step value into a native-token transfer, so a call that
+        // did not happen must be kept in the trace (with its revert data) but carry no value.
+        const root = calls => ({ type: 'CALL', from: A, to: B, value: '0x0', input: '0x', output: '0x', calls });
+
+        it('Should keep a reverted call in the trace but not report its value', async () => {
+            const result = await parseCallTrace(root([
+                { type: 'CALL', from: B, to: E, value: '0x64', input: '0x', output: '0x08c379a0', error: 'execution reverted' }
+            ]), provider);
+
+            expect(result).toEqual([
+                { op: 'CALL', address: E, value: null, input: '0x', returnData: '0x08c379a0', depth: 1, contractHashedBytecode: null }
+            ]);
+        });
+
+        it('Should not report the value of calls under a reverted parent, even those that succeeded', async () => {
+            const result = await parseCallTrace(root([
+                {
+                    type: 'CALL', from: B, to: C, value: '0x0', input: '0x', output: '0x', error: 'execution reverted',
+                    calls: [
+                        { type: 'CALL', from: C, to: D, value: '0x64', input: '0x', output: '0x',
+                          calls: [{ type: 'CALL', from: D, to: E, value: '0x1', input: '0x', output: '0x' }] }
+                    ]
+                },
+                // A sibling outside the reverted subtree keeps its value
+                { type: 'CALL', from: B, to: F, value: '0x2', input: '0x', output: '0x' }
+            ]), provider);
+
+            expect(result.map(s => [s.address, s.depth, s.value])).toEqual([
+                [C, 1, null],
+                [D, 2, null],
+                [E, 3, null],
+                [F, 1, '2']
+            ]);
+        });
+
+        it('Should not report any value when the whole transaction failed', async () => {
+            const result = await parseCallTrace({
+                ...root([{ type: 'CALL', from: B, to: E, value: '0x64', input: '0x', output: '0x' }]),
+                error: 'execution reverted'
+            }, provider);
+
+            expect(result.map(s => s.value)).toEqual([null]);
+        });
+
+        it('Should still report the value of a successful call', async () => {
+            const result = await parseCallTrace(root([
+                { type: 'CALL', from: B, to: E, value: '0x64', input: '0x', output: '0x' }
+            ]), provider);
+
+            expect(result.map(s => s.value)).toEqual(['100']);
+        });
+    });
 });
