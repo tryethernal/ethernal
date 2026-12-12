@@ -246,7 +246,7 @@
                 </h2>
                 <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.7; max-width: 640px;">
                     Start free with the Starter plan (ad-supported, includes contract verification, token tracking, and unlimited transactions).
-                    For custom domains and L1 explorer integration, the Team plan starts at $150/month.
+                    For a custom domain, a custom native token symbol and no ads, the Team plan starts at $150/month.
                     Full whitelabel with custom branding, status page, and 5M transactions included is available on the App Chain plan at $500/month.
                 </p>
                 <v-btn
@@ -364,7 +364,7 @@ useHead({
                 "url": "https://tryethernal.com/chains/base",
                 "offers": [
                     { "@type": "Offer", "name": "Starter", "price": "0", "priceCurrency": "USD", "description": "Ad-supported, contract verification, token tracking, unlimited transactions" },
-                    { "@type": "Offer", "name": "Team", "price": "150", "priceCurrency": "USD", "priceSpecification": { "@type": "UnitPriceSpecification", "billingDuration": "P1M" }, "description": "Custom domain, native token, L1 explorer, 100k tx included" },
+                    { "@type": "Offer", "name": "Team", "price": "150", "priceCurrency": "USD", "priceSpecification": { "@type": "UnitPriceSpecification", "billingDuration": "P1M" }, "description": "Custom domain, native token, no ads, 100k tx included" },
                     { "@type": "Offer", "name": "App Chain", "price": "500", "priceCurrency": "USD", "priceSpecification": { "@type": "UnitPriceSpecification", "billingDuration": "P1M" }, "description": "Full whitelabel, custom branding, status page, 5M tx included" }
                 ]
             })

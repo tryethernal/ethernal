@@ -267,7 +267,7 @@
                     <div class="pricing-card">
                         <div class="pricing-card-name">Team</div>
                         <div class="pricing-card-price">$150 <span class="pricing-card-label">/month</span></div>
-                        <div class="pricing-card-detail">Custom domain, no ads, L1 explorer, 100k tx included.</div>
+                        <div class="pricing-card-detail">Custom domain, no ads, custom native token, 100k tx included.</div>
                     </div>
                     <div class="pricing-card">
                         <div class="pricing-card-name">App Chain</div>
@@ -401,7 +401,7 @@ useHead({
                 "offers": [
                     { "@type": "Offer", "name": "Self-hosted (MIT)", "price": "0", "priceCurrency": "USD", "description": "Free, self-hosted, MIT-licensed block explorer" },
                     { "@type": "Offer", "name": "Starter", "price": "0", "priceCurrency": "USD", "description": "Ad-supported hosted explorer with contract verification, token tracking, unlimited transactions" },
-                    { "@type": "Offer", "name": "Team", "price": "150", "priceCurrency": "USD", "priceSpecification": { "@type": "UnitPriceSpecification", "billingDuration": "P1M" }, "description": "Custom domain, native token, L1 explorer, 100k tx included" },
+                    { "@type": "Offer", "name": "Team", "price": "150", "priceCurrency": "USD", "priceSpecification": { "@type": "UnitPriceSpecification", "billingDuration": "P1M" }, "description": "Custom domain, native token, no ads, 100k tx included" },
                     { "@type": "Offer", "name": "App Chain", "price": "500", "priceCurrency": "USD", "priceSpecification": { "@type": "UnitPriceSpecification", "billingDuration": "P1M" }, "description": "Full whitelabel, custom branding, status page, 5M tx included" }
                 ]
             })

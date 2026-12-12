@@ -257,8 +257,10 @@ SELECT name, slug, price, capabilities FROM stripe_plans WHERE public = true ORD
 
 | Plan | Price | Slug | Key Features |
 |------|-------|------|-------------|
-| Free | $0 | (default) | 1 workspace, unlimited blocks, tx decoding/tracing, contract interaction, Hardhat/Anvil sync, analytics |
-| Pro | $20/mo | (in-app) | Everything in Free + unlimited workspaces |
+| Free | $0 | `free` (users.plan) | 1 workspace, 10 synced contracts, 7-day data retention (billing page; see note), tx decoding/tracing, contract interaction, Hardhat/Anvil sync |
+| Premium | $20/mo | `premium` (users.plan) | Unlimited workspaces, synced contracts and data retention. Named "Premium" in the app and on the site; bought from Settings > Billing (no deep link from the site) |
+
+Private retention is enforced per workspace (`workspaces.dataRetentionLimit`, daily job), not by plan: workspaces created at signup have 0 (never cleaned), workspaces created in-app get 7, and upgrading to Premium does not reset the 7.
 
 **Partner/White-label plans** (not public): Quicknode, Buildbear, Magma, UZH — each with custom capabilities. Check DB for details.
 

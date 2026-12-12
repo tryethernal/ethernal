@@ -293,7 +293,7 @@
                     <div class="pricing-card">
                         <div class="pricing-card-name">Team</div>
                         <div class="pricing-card-price">$150 <span class="pricing-card-label">/month</span></div>
-                        <div class="pricing-card-detail">Custom domain, no ads, L1 explorer, 100k tx included.</div>
+                        <div class="pricing-card-detail">Custom domain, no ads, custom native token, 100k tx included.</div>
                     </div>
                     <div class="pricing-card">
                         <div class="pricing-card-name">App Chain</div>

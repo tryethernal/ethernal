@@ -21,13 +21,20 @@
                     <p class="faq-a">
                         Yes. Ethernal offers free plans for both public and private explorers.
                         The public Starter plan gives you an ad-supported explorer with contract verification, token tracking, and a testnet faucet.
-                        The private Free plan includes 1 workspace with 7-day data retention, transaction decoding, tracing, contract interaction, and Hardhat/Anvil sync.
+                        The private Free plan includes 1 workspace, 10 synced contracts and 7-day data retention, plus transaction decoding, tracing, contract interaction, and Hardhat/Anvil sync.
                         No credit card required for either.
                     </p>
                 </div>
                 <div class="faq-item">
+                    <h3 class="faq-q">What does the $20 Premium plan add for private explorers?</h3>
+                    <p class="faq-a">
+                        Premium costs $20 per month and removes the three limits of the private Free plan: it allows unlimited workspaces, unlimited synced contracts and unlimited data retention.
+                        You sign up for free first, then subscribe from Settings, Billing inside the app.
+                    </p>
+                </div>
+                <div class="faq-item">
                     <h3 class="faq-q">Can I use Ethernal with any EVM chain?</h3>
-                    <p class="faq-a">Yes. Ethernal works with any EVM-compatible chain including OP Stack rollups, Arbitrum Orbit chains, Polygon CDK, and any custom EVM network. Just provide an RPC URL.</p>
+                    <p class="faq-a">Yes. Ethernal works with any EVM-compatible chain including OP Stack rollups, Arbitrum Orbit chains, and any custom EVM network. Just provide an RPC URL.</p>
                 </div>
                 <div class="faq-item">
                     <h3 class="faq-q">How long does it take to set up?</h3>
@@ -87,8 +94,10 @@ useHead({
                 "brand": { "@type": "Organization", "name": "Ethernal" },
                 "offers": [
                     { "@type": "Offer", "name": "Starter", "price": "0", "priceCurrency": "USD", "description": "Ad-supported explorer with contract verification, token tracking, and testnet faucet" },
-                    { "@type": "Offer", "name": "Team", "description": "Custom domain, native token, L1 explorer, no ads, 100k transactions included", "priceSpecification": { "@type": "UnitPriceSpecification", "price": 150, "priceCurrency": "USD", "unitCode": "MON" } },
-                    { "@type": "Offer", "name": "App Chain", "description": "Full whitelabel with custom branding, status page, total supply, 5M transactions included", "priceSpecification": { "@type": "UnitPriceSpecification", "price": 500, "priceCurrency": "USD", "unitCode": "MON" } }
+                    { "@type": "Offer", "name": "Team", "description": "Custom domain, custom native token, no ads, 100k transactions per month", "priceSpecification": { "@type": "UnitPriceSpecification", "price": 150, "priceCurrency": "USD", "unitCode": "MON" } },
+                    { "@type": "Offer", "name": "App Chain", "description": "Full whitelabel with custom branding, status page, total supply, 5M transactions included", "priceSpecification": { "@type": "UnitPriceSpecification", "price": 500, "priceCurrency": "USD", "unitCode": "MON" } },
+                    { "@type": "Offer", "name": "Private Free", "price": "0", "priceCurrency": "USD", "description": "Private explorer for local development: 1 workspace, 10 synced contracts, 7-day data retention" },
+                    { "@type": "Offer", "name": "Private Premium", "description": "Private explorer for local development: unlimited workspaces, synced contracts and data retention", "priceSpecification": { "@type": "UnitPriceSpecification", "price": 20, "priceCurrency": "USD", "unitCode": "MON" } }
                 ]
             })
         },
@@ -101,12 +110,17 @@ useHead({
                     {
                         "@type": "Question",
                         "name": "Is Ethernal free to use?",
-                        "acceptedAnswer": { "@type": "Answer", "text": "Yes. Ethernal offers free plans for both public and private explorers. The public Starter plan gives you an ad-supported explorer with contract verification, token tracking, and a testnet faucet. The private Free plan includes 1 workspace with 7-day data retention, transaction decoding, tracing, contract interaction, and Hardhat/Anvil sync. No credit card required for either." }
+                        "acceptedAnswer": { "@type": "Answer", "text": "Yes. Ethernal offers free plans for both public and private explorers. The public Starter plan gives you an ad-supported explorer with contract verification, token tracking, and a testnet faucet. The private Free plan includes 1 workspace, 10 synced contracts and 7-day data retention, plus transaction decoding, tracing, contract interaction, and Hardhat/Anvil sync. No credit card required for either." }
+                    },
+                    {
+                        "@type": "Question",
+                        "name": "What does the $20 Premium plan add for private explorers?",
+                        "acceptedAnswer": { "@type": "Answer", "text": "Premium costs $20 per month and removes the three limits of the private Free plan: it allows unlimited workspaces, unlimited synced contracts and unlimited data retention. You sign up for free first, then subscribe from Settings, Billing inside the app." }
                     },
                     {
                         "@type": "Question",
                         "name": "Can I use Ethernal with any EVM chain?",
-                        "acceptedAnswer": { "@type": "Answer", "text": "Yes. Ethernal works with any EVM-compatible chain including OP Stack rollups, Arbitrum Orbit chains, Polygon CDK, and any custom EVM network. Just provide an RPC URL." }
+                        "acceptedAnswer": { "@type": "Answer", "text": "Yes. Ethernal works with any EVM-compatible chain including OP Stack rollups, Arbitrum Orbit chains, and any custom EVM network. Just provide an RPC URL." }
                     },
                     {
                         "@type": "Question",
