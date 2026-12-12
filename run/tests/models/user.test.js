@@ -4,12 +4,14 @@
  * - The afterCreate hook is the only place enqueuing processUser (one auth:user_signup event per signup).
  * - createExplorerFromOptions passes the caller's onboarding_source and chain in the Sequelize create options,
  *   where the Explorer afterCreate hook reads them for the explorer:explorer_create event.
+ * - createExplorerFromOptions gives demo explorers a banner stating the demo plan's lifetime.
  *
  * Uses an unconnected Sequelize instance: every query is mocked.
  */
 
 require('../mocks/lib/queue');
 jest.mock('../../lib/pusher');
+jest.mock('../../lib/crypto', () => ({ ...jest.requireActual('../../lib/crypto'), encode: jest.fn(() => 'demo-jwt') }));
 
 const { Sequelize, DataTypes } = require('sequelize');
 const { enqueue } = require('../../lib/queue');
@@ -186,6 +188,47 @@ describe('User', () => {
                 { transaction, onboarding_source: 'dashboard', chain: null }
             );
             expect(createWorkspace).toHaveBeenCalledWith(expect.objectContaining({ chain: 'ethereum' }), { transaction });
+        });
+
+        describe('demo banner', () => {
+            let safeUpdateBranding;
+
+            beforeEach(() => {
+                safeUpdateBranding = jest.fn().mockResolvedValue(true);
+                createExplorer.mockResolvedValue({ id: 1, safeUpdateBranding, safeCreateSubscription: jest.fn().mockResolvedValue(true) });
+                sequelize.models.StripePlan = { findByPk: jest.fn() };
+            });
+
+            it('Should state the plan lifetime and the deletion grace period', async () => {
+                sequelize.models.StripePlan.findByPk.mockResolvedValueOnce({ capabilities: { expiresAfter: 7 }});
+
+                await user.createExplorerFromOptions({ ...baseOptions, isDemo: true, subscription: { stripePlanId: 9, stripeId: null, status: 'active' }});
+
+                expect(sequelize.models.StripePlan.findByPk).toHaveBeenCalledWith(9, { transaction });
+                const { banner } = safeUpdateBranding.mock.calls[0][0];
+                expect(banner).toContain('expire after 7 days');
+                expect(banner).toContain('deleted 48 hours later');
+                expect(banner).not.toContain('24 hours');
+                expect(banner).toContain('data-vue-action="openMigrationModal"');
+            });
+
+            it('Should follow the lifetime set on the plan', async () => {
+                sequelize.models.StripePlan.findByPk.mockResolvedValueOnce({ capabilities: { expiresAfter: 3 }});
+
+                await user.createExplorerFromOptions({ ...baseOptions, isDemo: true, subscription: { stripePlanId: 9 }});
+
+                expect(safeUpdateBranding.mock.calls[0][0].banner).toContain('expire after 3 days');
+            });
+
+            it('Should not announce an expiry when the plan has none', async () => {
+                sequelize.models.StripePlan.findByPk.mockResolvedValueOnce({ capabilities: { txLimit: 5000 }});
+
+                await user.createExplorerFromOptions({ ...baseOptions, isDemo: true, subscription: { stripePlanId: 9 }});
+
+                const { banner } = safeUpdateBranding.mock.calls[0][0];
+                expect(banner).not.toContain('expire');
+                expect(banner).toContain('demo explorer');
+            });
         });
     });
 });

@@ -24,6 +24,7 @@ const ethers = require('ethers');
 const { sanitize, slugify } = require('../lib/utils');
 const { isStripeEnabled } = require('../lib/flags');
 const { getDemoUserId, getAppDomain } = require('../lib/env');
+const { DEMO_ALREADY_CLAIMED } = require('../lib/demoLifecycle');
 const { enqueue } = require('../lib/queue');
 const Analytics = require('../lib/analytics');
 const analytics = new Analytics();
@@ -656,7 +657,8 @@ module.exports = (sequelize, DataTypes) => {
      * @param {number} userId - Target user ID
      * @param {Object} stripePlan - The free plan (price 0)
      * @returns {Promise<Explorer>} Updated explorer
-     * @throws {Error} If the explorer is not on the demo account, the plan is not free, or it has no subscription
+     * @throws {Error} If the explorer is not on the demo account, the plan is not free, or it has no subscription.
+     *   An error with code DEMO_ALREADY_CLAIMED if a concurrent claim took the explorer first.
      */
     async migrateDemoToFreePlan(userId, stripePlan) {
         if (!userId || !stripePlan) throw new Error('Missing parameter');
@@ -676,6 +678,15 @@ module.exports = (sequelize, DataTypes) => {
             throw new Error('Cannot find subscription.');
 
         return sequelize.transaction(async transaction => {
+            // Two visitors can open the same demo link at once. Lock the row and look at it again: the one
+            // who gets the lock second finds it already claimed.
+            const current = await sequelize.models.Explorer.findByPk(this.id, { transaction, lock: transaction.LOCK.UPDATE });
+            if (!current || !current.isDemo || current.userId != getDemoUserId()) {
+                const error = new Error('This demo explorer has already been claimed.');
+                error.code = DEMO_ALREADY_CLAIMED;
+                throw error;
+            }
+
             const newUser = await sequelize.models.User.findByPk(userId, { transaction });
             const dataRetentionLimit = stripePlan.capabilities.txLimit || 0;
 
