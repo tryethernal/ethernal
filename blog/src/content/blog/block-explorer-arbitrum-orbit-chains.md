@@ -106,7 +106,7 @@ Best for: teams that started with the Orbit quickstart and want to stay on a fam
 
 We built [Ethernal](https://tryethernal.com) to solve the "I need an explorer for my chain right now" problem. We power 2,600+ public explorers across 370+ unique EVM chains, with 13,000+ users.<sup>[9](#fn-9)</sup>
 
-For Orbit chains specifically, Ethernal includes native L2 bridge support: deposit tracking, withdrawal claim status, and batch monitoring. These are not add-ons that require configuration; they are part of the product for Orbit deployments. Users can see the state of a pending L1 deposit without filing a support ticket. Operators can see when the last batch was posted and whether the batch poster is active.
+For Orbit chains specifically, Ethernal includes native L2 bridge support: deposit tracking, withdrawal claim status, and batch monitoring. These are part of the product for Orbit deployments, and we set up the bridge UI for your chain on request at no extra cost. Users can see the state of a pending L1 deposit without filing a support ticket. Operators can see when the last batch was posted and whether the batch poster is active.
 
 Transaction tracing with decoded internal calls, state diffs, and balance changes is included at all tiers. For debugging retryable ticket execution failures (where the submission transaction succeeded but the redemption failed), full call traces show exactly where execution reverted inside the retried call.
 
@@ -120,7 +120,7 @@ MIT license means teams can fork and extend without copyleft constraints. If you
 Pricing for Orbit teams:
 
 - $0 Starter: ad-supported, Ethernal branding, contract verification, transaction tracing, and basic explorer features.
-- $150/mo Team: L2 bridge support included. Custom domain, no ads, 100k transactions included.
+- $150/mo Team: custom domain, no ads, 100k transactions included.
 - $500/mo App Chain: full white-label. Custom domain, logo, colors, status page, total supply display, 5M transactions included. For app chains that need their own brand.
 - Enterprise: custom pricing for high transaction volume or custom requirements.
 
@@ -160,7 +160,7 @@ Best for: teams building multi-chain analytics tools, wallets, or dashboards tha
 | **Transaction tracing** | Basic (Arb One) | Full traces | Full traces | Basic |
 | **White-label** | No | Full (self-hosted) | $500/mo | Moderate |
 | **Setup time** | N/A | Quickstart: instant / Production: days | Under 5 min | Contact sales |
-| **Starting price** | N/A | Free (self-hosted) | $0 managed / $150/mo (bridge support) | Paid EaaS |
+| **Starting price** | N/A | Free (self-hosted) | $0 managed / $150/mo (custom domain, no ads) | Paid EaaS |
 | **Multi-chain API** | No | No | No | Yes |
 
 *Partial or unknown entries reflect under-documented behavior that varies by deployment configuration. Verify directly with the provider for your specific chain type before launch.*
@@ -192,7 +192,7 @@ Most comparison articles stop at the table. This is the actual process.
 2. Click "Add Explorer," enter your chain's RPC URL and chain ID.
 3. The explorer starts indexing. Share the URL with your team.
 
-Under 5 minutes. No infrastructure to manage. L2 bridge support is available on the Team plan ($150/mo).
+Under 5 minutes. No infrastructure to manage. Bridge UI setup is available on request at no extra cost.
 
 **Self-hosted:**
 
@@ -238,11 +238,11 @@ AnyTrust-specific display (showing whether a batch used a DA certificate vs. ful
 
 ### What is the cheapest way to run a block explorer for an Orbit chain?
 
-Self-hosting Blockscout or Ethernal on your own infrastructure has no per-month SaaS cost. Ethernal requires only Docker and a server; Blockscout requires Elixir/Erlang operations experience in addition to Docker. Ethernal's managed hosting starts at $0 (Starter plan, ad-supported). L2 bridge support in Ethernal's managed hosting starts at $150/mo on the Team plan. Routescan and Blockscout Autoscout are paid EaaS with pricing available on request.
+Self-hosting Blockscout or Ethernal on your own infrastructure has no per-month SaaS cost. Ethernal requires only Docker and a server; Blockscout requires Elixir/Erlang operations experience in addition to Docker. Ethernal's managed hosting starts at $0 (Starter plan, ad-supported); the Team plan ($150/mo) adds a custom domain and removes ads. Bridge UI setup for your chain is available on request at no extra cost. Routescan and Blockscout Autoscout are paid EaaS with pricing available on request.
 
 ### How does Blockscout bridge support compare to Ethernal for Orbit chains?
 
-Blockscout has Arbitrum-specific tabs on its hosted Arbitrum One and Nova instances (batch data, L1 confirmation status, cross-chain message tracking). For custom Orbit chains deployed via self-hosting, bridge UI is configuration-dependent and better documented on the hosted instances than in bare self-hosted deployments. Ethernal includes native bridge support (deposit tracking, withdrawal claim status, batch monitoring) for Orbit chains as part of the product, with no additional configuration required on the Team plan.
+Blockscout has Arbitrum-specific tabs on its hosted Arbitrum One and Nova instances (batch data, L1 confirmation status, cross-chain message tracking). For custom Orbit chains deployed via self-hosting, bridge UI is configuration-dependent and better documented on the hosted instances than in bare self-hosted deployments. Ethernal includes native bridge support (deposit tracking, withdrawal claim status, batch monitoring) for Orbit chains as part of the product. We set up the bridge UI for your chain on request, at no extra cost.
 
 ---
 
@@ -258,7 +258,7 @@ Blockscout has Arbitrum-specific tabs on its hosted Arbitrum One and Nova instan
 
 ---
 
-If your Orbit chain is live or launching soon, [try Ethernal free at tryethernal.com](https://tryethernal.com). Paste your RPC URL and get a working explorer in under 5 minutes. Upgrade to Team ($150/mo) when you need L2 bridge support and a custom domain.
+If your Orbit chain is live or launching soon, [try Ethernal free at tryethernal.com](https://tryethernal.com). Paste your RPC URL and get a working explorer in under 5 minutes. Upgrade to Team ($150/mo) when you need a custom domain and no ads. Ask us for a bridge UI at no extra cost.
 
 ---
 
@@ -332,7 +332,7 @@ If your Orbit chain is live or launching soon, [try Ethernal free at tryethernal
       "name": "What is the cheapest way to run a block explorer for an Orbit chain?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Self-hosting Blockscout or Ethernal on your own infrastructure has no per-month SaaS cost. Ethernal requires only Docker and a server; Blockscout requires Elixir/Erlang operations experience in addition to Docker. Ethernal's managed hosting starts at $0 (Starter plan, ad-supported). L2 bridge support in Ethernal's managed hosting starts at $150/mo on the Team plan."
+        "text": "Self-hosting Blockscout or Ethernal on your own infrastructure has no per-month SaaS cost. Ethernal requires only Docker and a server; Blockscout requires Elixir/Erlang operations experience in addition to Docker. Ethernal's managed hosting starts at $0 (Starter plan, ad-supported); the Team plan ($150/mo) adds a custom domain and removes ads. Bridge UI setup for your chain is available on request at no extra cost."
       }
     },
     {
@@ -340,7 +340,7 @@ If your Orbit chain is live or launching soon, [try Ethernal free at tryethernal
       "name": "How does Blockscout bridge support compare to Ethernal for Orbit chains?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Blockscout has Arbitrum-specific tabs on its hosted Arbitrum One and Nova instances. For custom Orbit chains deployed via self-hosting, bridge UI is configuration-dependent. Ethernal includes native bridge support (deposit tracking, withdrawal claim status, batch monitoring) for Orbit chains as part of the product, with no additional configuration required on the Team plan."
+        "text": "Blockscout has Arbitrum-specific tabs on its hosted Arbitrum One and Nova instances. For custom Orbit chains deployed via self-hosting, bridge UI is configuration-dependent. Ethernal includes native bridge support (deposit tracking, withdrawal claim status, batch monitoring) for Orbit chains as part of the product. We set up the bridge UI for your chain on request, at no extra cost."
       }
     }
   ]

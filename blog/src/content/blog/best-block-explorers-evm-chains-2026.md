@@ -119,7 +119,7 @@ Open-source (MIT licensed) block explorer built for fast deployment on any EVM c
 
 **Best for:** Teams shipping L2s, app chains, or testnets that need a working explorer fast, with full control over data and no vendor lock-in. Particularly strong for solo developers on Hardhat/Anvil who need a local chain explorer, and for startups that need white-label branding without enterprise pricing.
 
-**Pricing:** Transparent, published tiers. $0 self-hosted (MIT license). $0 Starter (hosted, ad-supported, Ethernal branding). $150/mo Team (custom domain, no ads, L2 bridge support, 100k transactions included). $500/mo App Chain (full white-label, custom branding, 5M transactions included). Enterprise is custom-priced. See [pricing](https://tryethernal.com/pricing).
+**Pricing:** Transparent, published tiers. $0 self-hosted (MIT license). $0 Starter (hosted, ad-supported, Ethernal branding). $150/mo Team (custom domain, no ads, 100k transactions included). $500/mo App Chain (full white-label, custom branding, 5M transactions included). Enterprise is custom-priced. See [pricing](https://tryethernal.com/pricing).
 
 ### 4. Tenderly
 
