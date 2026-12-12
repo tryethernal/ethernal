@@ -1110,8 +1110,29 @@ module.exports = (sequelize, DataTypes) => {
         return trigger(`private-transactions;workspace=${this.workspaceId};address=${this.from}`, 'new', data);
     };
 
+    /**
+     * Stores the trace of the transaction: steps, native token transfers and their events.
+     * Idempotent: browser sync and `ethernal listen` can both send the same trace. The transaction
+     * row is locked first, so concurrent calls run one after the other, and if the transaction
+     * already has trace steps nothing is created and the existing steps are returned.
+     * @param {Object[]} steps - Parsed trace steps
+     * @returns {Promise<Object[]>} The created steps, or the existing ones if already traced
+     */
     safeCreateTransactionTrace(steps) {
         return sequelize.transaction(async transaction => {
+            await sequelize.models.Transaction.findByPk(this.id, {
+                attributes: ['id'],
+                lock: transaction.LOCK.UPDATE,
+                transaction
+            });
+
+            const existingSteps = await sequelize.models.TransactionTraceStep.findAll({
+                where: { transactionId: this.id },
+                order: [['id', 'ASC']],
+                transaction
+            });
+            if (existingSteps.length)
+                return existingSteps;
 
             // Find parent address for each step
             const findParentAddress = (step, steps) => {
