@@ -6,13 +6,15 @@
  * `RESUME_CATCHUP_MAX_BLOCKS` blocks (default 50000) from the current block. The blocks are queued with the
  * `resume` source, which blockSync does not count against the plan's monthly transaction allowance.
  * When the range is capped, the workspace's integrity check start block moves up to the first block caught up, so the
- * integrity check does not queue the skipped blocks again as ordinary (counted) gaps.
+ * integrity check does not queue the skipped blocks again as ordinary (counted) gaps. While the catch-up runs, the
+ * integrity check does no gap repair at all (see lib/resumeCatchup), for the same reason.
  * @module jobs/resumeExplorerSync
  */
 
 const { Op } = require('sequelize');
 const { Explorer, Workspace, User } = require('../models');
 const { enqueue } = require('../lib/queue');
+const { markCatchupInFlight } = require('../lib/resumeCatchup');
 const { withTimeout } = require('../lib/utils');
 const { getResumeCatchupMaxBlocks } = require('../lib/env');
 const logger = require('../lib/logger');
@@ -92,7 +94,9 @@ module.exports = async job => {
 
     const missedBlocks = from !== null && from <= to ? to - from + 1 : 0;
 
-    if (missedBlocks > 0)
+    if (missedBlocks > 0) {
+        // Set before queueing: the integrity check must not see the not-yet-stored range as gaps to repair
+        await markCatchupInFlight(workspace.id, to);
         await enqueue('batchBlockSync', `batchBlockSync-${workspace.id}-${from}-${to}`, {
             userId: explorer.admin.firebaseUserId,
             workspace: workspace.name,
@@ -101,6 +105,7 @@ module.exports = async job => {
             to,
             source: 'resume'
         });
+    }
 
     const analytics = new Analytics();
     analytics.track(explorer.userId, 'explorer:sync_resumed', {

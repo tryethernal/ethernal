@@ -8,14 +8,19 @@ require('../mocks/lib/firebase');
 require('../mocks/lib/queue');
 require('../mocks/lib/queueCaps');
 require('../mocks/lib/logger');
+jest.mock('../../lib/resumeCatchup', () => ({ isCatchupInFlight: jest.fn().mockResolvedValue(false) }));
 
 require('../../lib/firebase');
 const { enqueue, bulkEnqueue } = require('../../lib/queue');
 const queueCaps = require('../../lib/queueCaps');
+const { isCatchupInFlight } = require('../../lib/resumeCatchup');
 const logger = require('../../lib/logger');
 const integrityCheck = require('../../jobs/integrityCheck');
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+    jest.clearAllMocks();
+    isCatchupInFlight.mockResolvedValue(false);
+});
 
 const job = { data: { workspaceId: 1 }};
 const hasReachedTransactionQuota = jest.fn().mockResolvedValue(false);
@@ -72,6 +77,50 @@ describe('integrityCheck', () => {
         });
 
         expect(await integrityCheck(job)).toEqual('Transaction quota reached');
+    });
+
+    describe('when the workspace is catching up after a resumed sync', () => {
+        /** A workspace whose catch-up range (101-250) is not stored yet: gaps and a recovery range would be found. */
+        const catchingUpWorkspace = () => ({
+            explorer: { hasReachedTransactionQuota, shouldSync: true },
+            getBlocks: jest.fn()
+                .mockResolvedValueOnce([{ id: 1, number: 1 }])
+                .mockResolvedValueOnce([{ id: 1, number: 1 }])
+                .mockResolvedValueOnce([{ id: 1 }]),
+            integrityCheckStartBlockNumber: 5,
+            id: 1,
+            public: true,
+            name: 'hardhat',
+            user: { firebaseUserId: '123', name: 'hardhat' },
+            getProvider: () => ({ fetchLatestBlock: jest.fn().mockResolvedValue({ timestamp: 123, number: 250 }) }),
+            getLatestReadyBlock: jest.fn().mockResolvedValue({ number: 100, timestamp: 123 }),
+            findBlockGapsV2: jest.fn().mockResolvedValue([{ blockStart: 101, blockEnd: 250 }]),
+            safeCreateOrUpdateIntegrityCheck: jest.fn().mockResolvedValue(true)
+        });
+
+        it('Should not queue any gap repair or recovery for the catch-up range', async () => {
+            const workspace = catchingUpWorkspace();
+            jest.spyOn(Workspace, 'findOne').mockResolvedValueOnce(workspace);
+            isCatchupInFlight.mockResolvedValue(true);
+
+            expect(await integrityCheck(job)).toEqual('Catch-up in progress');
+
+            expect(isCatchupInFlight).toHaveBeenCalledWith(1);
+            expect(enqueue).not.toHaveBeenCalled();
+            expect(bulkEnqueue).not.toHaveBeenCalled();
+            expect(workspace.findBlockGapsV2).not.toHaveBeenCalled();
+        });
+
+        it('Should repair the gaps again once the catch-up marker is gone (done or expired)', async () => {
+            jest.spyOn(Workspace, 'findOne').mockResolvedValueOnce(catchingUpWorkspace());
+            isCatchupInFlight.mockResolvedValue(false);
+
+            await integrityCheck(job);
+
+            expect(bulkEnqueue).toHaveBeenCalledWith('batchBlockSync', [
+                expect.objectContaining({ name: 'batchBlockSync-1-101-250', data: expect.objectContaining({ from: 101, to: 250, source: 'integrityCheck' }) })
+            ]);
+        });
     });
 
     it('Should enqueue the first block and exit if the lower block does not exist', async () => {

@@ -8,11 +8,13 @@ require('../mocks/lib/queue');
 require('../mocks/lib/utils');
 require('../mocks/lib/analytics');
 require('../mocks/lib/logger');
+jest.mock('../../lib/resumeCatchup', () => ({ markCatchupInFlight: jest.fn().mockResolvedValue() }));
 
 const logger = require('../../lib/logger');
 const { Op } = require('sequelize');
 const { Explorer } = require('../mocks/models');
 const { enqueue } = require('../../lib/queue');
+const { markCatchupInFlight } = require('../../lib/resumeCatchup');
 const Analytics = require('../../lib/analytics');
 const resumeExplorerSync = require('../../jobs/resumeExplorerSync');
 
@@ -72,6 +74,23 @@ describe('resumeExplorerSync', () => {
             to: 250,
             source: 'resume'
         });
+    });
+
+    it('Should mark the catch-up as in flight before queueing it, so the integrity check leaves the range alone', async () => {
+        Explorer.findByPk.mockResolvedValueOnce(explorerWith({ lastStoredBlock: 100, latestBlock: 250 }));
+
+        await resumeExplorerSync(job());
+
+        expect(markCatchupInFlight).toHaveBeenCalledWith(8, 250);
+        expect(markCatchupInFlight.mock.invocationCallOrder[0]).toBeLessThan(enqueue.mock.invocationCallOrder[0]);
+    });
+
+    it('Should not queue the catch-up when the marker cannot be set', async () => {
+        Explorer.findByPk.mockResolvedValueOnce(explorerWith({ lastStoredBlock: 100, latestBlock: 250 }));
+        markCatchupInFlight.mockRejectedValueOnce(new Error('Redis down'));
+
+        await expect(resumeExplorerSync(job())).rejects.toThrow('Redis down');
+        expect(enqueue).not.toHaveBeenCalled();
     });
 
     describe('bounded catch-up', () => {
@@ -178,6 +197,7 @@ describe('resumeExplorerSync', () => {
         await resumeExplorerSync(job());
 
         expect(enqueue).not.toHaveBeenCalled();
+        expect(markCatchupInFlight).not.toHaveBeenCalled();
     });
 
     it('Should queue nothing when the explorer never stored a block', async () => {

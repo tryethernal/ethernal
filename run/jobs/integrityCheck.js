@@ -1,12 +1,14 @@
 /**
  * @fileoverview Integrity check job.
  * Detects missing blocks and gaps, enqueues recovery syncs.
+ * Does nothing while the workspace is catching up after a resumed sync (see lib/resumeCatchup).
  * @module jobs/integrityCheck
  */
 
 const models = require('../models');
 const { enqueue, bulkEnqueue } = require('../lib/queue');
 const queueCaps = require('../lib/queueCaps');
+const { isCatchupInFlight } = require('../lib/resumeCatchup');
 const { withTimeout } = require('../lib/utils');
 const moment = require('moment');
 const logger = require('../lib/logger');
@@ -69,6 +71,11 @@ module.exports = async job => {
 
     if (workspace.integrityCheckStartBlockNumber === null || workspace.integrityCheckStartBlockNumber === undefined)
         return 'Integrity checks not enabled';
+
+    // The blocks missed while the explorer was not syncing are being caught up with a free source: the ones not
+    // stored yet would be queued here as gaps with a counted one. The marker expires, so this cannot stay stuck.
+    if (await isCatchupInFlight(workspace.id))
+        return 'Catch-up in progress';
 
     if (await workspace.explorer.hasReachedTransactionQuota())
         return 'Transaction quota reached';
