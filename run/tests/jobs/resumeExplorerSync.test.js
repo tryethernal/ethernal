@@ -81,7 +81,7 @@ describe('resumeExplorerSync', () => {
 
         await resumeExplorerSync(job());
 
-        expect(markCatchupInFlight).toHaveBeenCalledWith(8, 250);
+        expect(markCatchupInFlight).toHaveBeenCalledWith(8, 101, 250);
         expect(markCatchupInFlight.mock.invocationCallOrder[0]).toBeLessThan(enqueue.mock.invocationCallOrder[0]);
     });
 
@@ -115,6 +115,7 @@ describe('resumeExplorerSync', () => {
             expect(enqueue).toHaveBeenCalledTimes(1);
             expect(enqueue).toHaveBeenCalledWith('batchBlockSync', 'batchBlockSync-8-950001-1000000', expect.objectContaining({ from: 950001, to: 1000000, source: 'resume' }));
             expect(res).toEqual('Catching up 50000 blocks (950001-1000000).');
+            expect(markCatchupInFlight).toHaveBeenCalledWith(8, 950001, 1000000);
             expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({
                 message: expect.stringContaining('capped'),
                 explorerId: 5,

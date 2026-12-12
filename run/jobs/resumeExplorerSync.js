@@ -7,7 +7,7 @@
  * `resume` source, which blockSync does not count against the plan's monthly transaction allowance.
  * When the range is capped, the workspace's integrity check start block moves up to the first block caught up, so the
  * integrity check does not queue the skipped blocks again as ordinary (counted) gaps. While the catch-up runs, the
- * integrity check does no gap repair at all (see lib/resumeCatchup), for the same reason.
+ * integrity check leaves the catch-up range alone (see lib/resumeCatchup), for the same reason.
  * @module jobs/resumeExplorerSync
  */
 
@@ -96,7 +96,7 @@ module.exports = async job => {
 
     if (missedBlocks > 0) {
         // Set before queueing: the integrity check must not see the not-yet-stored range as gaps to repair
-        await markCatchupInFlight(workspace.id, to);
+        await markCatchupInFlight(workspace.id, from, to);
         await enqueue('batchBlockSync', `batchBlockSync-${workspace.id}-${from}-${to}`, {
             userId: explorer.admin.firebaseUserId,
             workspace: workspace.name,
