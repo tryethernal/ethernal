@@ -262,7 +262,7 @@ SELECT name, slug, price, capabilities FROM stripe_plans WHERE public = true ORD
 
 Private retention is enforced per workspace (`workspaces.dataRetentionLimit`, daily job), not by plan: workspaces created at signup have 0 (never cleaned), workspaces created in-app get 7, and upgrading to Premium does not reset the 7.
 
-**Partner/White-label plans** (not public): Quicknode, Buildbear, Magma, UZH — each with custom capabilities. Check DB for details.
+**Partner/White-label plans** (not public): Quicknode, Buildbear (retired: BuildBear hibernated 2026-08-31, its scanner support was removed), Magma, UZH — each with custom capabilities. Check DB for details.
 
 **Subscription statuses:** `trial` (no card, auto-cancels at end), `trial_with_card` (will convert to paid), `active` (paying or free-tier). Partner plans (Buildbear, Demo, Quicknode, etc.) are `active` with no `stripeId`. Only subscriptions with a `stripeId` represent real Stripe billing. **Self-serve plans** are only: `free` (Starter), `explorer-150` (Team), `explorer-500` (App Chain). All other plans are partner/custom — filter by these slugs when analyzing organic signups and trials.
 
