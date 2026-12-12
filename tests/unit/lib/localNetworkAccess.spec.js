@@ -1,12 +1,13 @@
 /**
  * @fileoverview Tests for the Local Network Access helpers (address space, permission query, failure classification).
  */
-import { getAddressSpace, queryLnaPermission, watchLnaPermission, classifyRpcFailure } from '@/lib/localNetworkAccess';
+import { getAddressSpace, queryLnaPermission, watchLnaPermission, requestLnaPermission, classifyRpcFailure } from '@/lib/localNetworkAccess';
 
 describe('localNetworkAccess', () => {
     const setPermissions = (permissions) => Object.defineProperty(navigator, 'permissions', { value: permissions, configurable: true });
 
     const originalLocation = window.location;
+    const originalFetch = globalThis.fetch;
     const setPageUrl = (href) => vi.stubGlobal('location', { href });
 
     beforeEach(() => {
@@ -133,6 +134,57 @@ describe('localNetworkAccess', () => {
             expect(onChange).toHaveBeenCalledTimes(1);
             expect(onChange).toHaveBeenCalledWith('unsupported');
             expect(() => stop()).not.toThrow();
+        });
+    });
+
+    describe('requestLnaPermission', () => {
+        const stubState = (state) => setPermissions({ query: vi.fn().mockResolvedValue({ state, addEventListener: vi.fn(), removeEventListener: vi.fn() }) });
+
+        afterEach(() => vi.stubGlobal('fetch', originalFetch));
+
+        it('Should request the node declaring its address space, without CORS, and return the new permission', async () => {
+            const fetchMock = vi.fn().mockResolvedValue({});
+            vi.stubGlobal('fetch', fetchMock);
+            stubState('granted');
+
+            const state = await requestLnaPermission('http://localhost:8545');
+
+            expect(fetchMock).toHaveBeenCalledWith('http://localhost:8545/', { mode: 'no-cors', targetAddressSpace: 'loopback' });
+            expect(state).toBe('granted');
+        });
+
+        it('Should declare the local address space for a node on the LAN', async () => {
+            const fetchMock = vi.fn().mockResolvedValue({});
+            vi.stubGlobal('fetch', fetchMock);
+            stubState('granted');
+
+            await requestLnaPermission('http://192.168.1.20:8545');
+
+            expect(fetchMock).toHaveBeenCalledWith('http://192.168.1.20:8545/', { mode: 'no-cors', targetAddressSpace: 'local' });
+        });
+
+        it('Should request a websocket RPC over http, and without credentials', async () => {
+            const fetchMock = vi.fn().mockResolvedValue({});
+            vi.stubGlobal('fetch', fetchMock);
+            stubState('granted');
+
+            await requestLnaPermission('ws://user:pass@localhost:8546/path');
+
+            expect(fetchMock).toHaveBeenCalledWith('http://localhost:8546/path', { mode: 'no-cors', targetAddressSpace: 'loopback' });
+        });
+
+        it('Should report the permission when the request fails because it was refused', async () => {
+            vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+            stubState('denied');
+
+            expect(await requestLnaPermission('http://localhost:8545')).toBe('denied');
+        });
+
+        it('Should report the permission as still not granted when the prompt was dismissed', async () => {
+            vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+            stubState('prompt');
+
+            expect(await requestLnaPermission('http://localhost:8545')).toBe('prompt');
         });
     });
 
