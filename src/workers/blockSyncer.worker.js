@@ -2,6 +2,7 @@
 // For some reason the linter always thinks there are no new lines at the end of this file
 self.window = self;
 import Api from '@/workers/api';
+import { parseCallTrace } from '@/lib/callTrace';
 
 import { ethers } from 'ethers';
 
@@ -40,7 +41,7 @@ const getProvider = function(url) {
 const onError = console.log;
 
 addEventListener('message', event => {
-    const { rpcServer, apiToken, workspace } = event.data;
+    const { rpcServer, apiToken, workspace, tracing } = event.data;
 
     if (!rpcServer || !apiToken || !workspace)
         console.log(`[workers.blockSyncer] Missing parameters`);
@@ -77,6 +78,17 @@ addEventListener('message', event => {
                         console.log(`Synced transaction ${transaction.hash}`);
                     } catch(_error) {
                         console.log(`Error while syncing transaction ${transaction.hash}.`);
+                    }
+
+                    // 'hardhat' is the tracing mode where the client pushes traces (the server doesn't fetch them for private workspaces)
+                    if (tracing == 'hardhat' && receipt) {
+                        try {
+                            // callTracer works on Anvil/Hardhat/Geth without enabling step tracing
+                            const rawTrace = await provider.send('debug_traceTransaction', [transaction.hash, { tracer: 'callTracer' }]);
+                            await api.syncTrace(transaction.hash, await parseCallTrace(rawTrace, provider));
+                        } catch(_error) {
+                            console.log(`Error while tracing transaction ${transaction.hash}.`, _error);
+                        }
                     }
 
                     if (!receipt) {

@@ -34,6 +34,18 @@ class Api {
             }
         });
     }
+
+    syncTrace(transactionHash, steps) {
+        if (!transactionHash || !steps)
+            throw new Error('[workers.api.syncTrace] Missing parameter');
+
+        return axios.post(`/api/transactions/${transactionHash}/trace`, {
+            data: {
+                steps: steps,
+                workspace: this.workspace
+            }
+        });
+    }
 }
 
 export default Api;
