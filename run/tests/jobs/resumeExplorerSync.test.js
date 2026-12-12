@@ -23,15 +23,18 @@ const STOPPED_AT = '2026-12-01T10:00:00.000Z';
  * @param {Object} options
  * @param {number|null} options.lastStoredBlock - Number of the last stored block, null for no block
  * @param {number|Error} options.latestBlock - Number of the chain's current block, or an error for an unreachable RPC
+ * @param {number|null} [options.integrityCheckStartBlockNumber] - Block the workspace's integrity check starts from, null when it is off
  * @returns {Object} Explorer
  */
-const explorerWith = ({ lastStoredBlock, latestBlock }) => ({
+const explorerWith = ({ lastStoredBlock, latestBlock, integrityCheckStartBlockNumber = null }) => ({
     id: 5,
     userId: 11,
     admin: { firebaseUserId: 'fb-user' },
     workspace: {
         id: 8,
         name: 'kestrel',
+        integrityCheckStartBlockNumber,
+        update: jest.fn().mockResolvedValue(),
         getBlocks: jest.fn().mockResolvedValue(lastStoredBlock === null ? [] : [{ number: lastStoredBlock }]),
         getProvider: jest.fn(() => ({
             fetchLatestBlock: latestBlock instanceof Error ? jest.fn().mockRejectedValue(latestBlock) : jest.fn().mockResolvedValue({ number: latestBlock })
@@ -115,6 +118,37 @@ describe('resumeExplorerSync', () => {
             await resumeExplorerSync(job());
 
             expect(enqueue).toHaveBeenCalledWith('batchBlockSync', 'batchBlockSync-8-4001-5000', expect.objectContaining({ from: 4001, to: 5000 }));
+        });
+
+        it('Should move the integrity check start up to the first block caught up, so it does not queue the skipped range as a gap', async () => {
+            const explorer = explorerWith({ lastStoredBlock: 100, latestBlock: 1000000, integrityCheckStartBlockNumber: 0 });
+            Explorer.findByPk.mockResolvedValueOnce(explorer);
+
+            await resumeExplorerSync(job());
+
+            expect(explorer.workspace.update).toHaveBeenCalledTimes(1);
+            expect(explorer.workspace.update).toHaveBeenCalledWith({ integrityCheckStartBlockNumber: 950001 });
+        });
+
+        it('Should leave the integrity check alone when it is off for the workspace', async () => {
+            const explorer = explorerWith({ lastStoredBlock: 100, latestBlock: 1000000, integrityCheckStartBlockNumber: null });
+            Explorer.findByPk.mockResolvedValueOnce(explorer);
+
+            await resumeExplorerSync(job());
+
+            expect(explorer.workspace.update).not.toHaveBeenCalled();
+        });
+
+        it('Should not move the integrity check start back, or when nothing was capped', async () => {
+            const startedLater = explorerWith({ lastStoredBlock: 100, latestBlock: 1000000, integrityCheckStartBlockNumber: 990000 });
+            Explorer.findByPk.mockResolvedValueOnce(startedLater);
+            await resumeExplorerSync(job());
+            expect(startedLater.workspace.update).not.toHaveBeenCalled();
+
+            const notCapped = explorerWith({ lastStoredBlock: 100, latestBlock: 250, integrityCheckStartBlockNumber: 0 });
+            Explorer.findByPk.mockResolvedValueOnce(notCapped);
+            await resumeExplorerSync(job());
+            expect(notCapped.workspace.update).not.toHaveBeenCalled();
         });
 
         it('Should not cap a gap smaller than RESUME_CATCHUP_MAX_BLOCKS', async () => {

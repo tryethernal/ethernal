@@ -5,6 +5,8 @@
  * from the block after the last one stored before it stopped up to the chain's current block, going back at most
  * `RESUME_CATCHUP_MAX_BLOCKS` blocks (default 50000) from the current block. The blocks are queued with the
  * `resume` source, which blockSync does not count against the plan's monthly transaction allowance.
+ * When the range is capped, the workspace's integrity check start block moves up to the first block caught up, so the
+ * integrity check does not queue the skipped blocks again as ordinary (counted) gaps.
  * @module jobs/resumeExplorerSync
  */
 
@@ -78,6 +80,13 @@ module.exports = async job => {
                 to
             });
             from = cappedFrom;
+
+            // The integrity check treats every block missing since its start block as a gap to repair (with an
+            // ordinary source, so it would bypass the cap and count against the allowance): the skipped
+            // range must not be seen as one
+            const integrityCheckStart = workspace.integrityCheckStartBlockNumber;
+            if (integrityCheckStart !== null && integrityCheckStart !== undefined && integrityCheckStart < cappedFrom)
+                await workspace.update({ integrityCheckStartBlockNumber: cappedFrom });
         }
     }
 
