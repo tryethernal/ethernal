@@ -10,18 +10,30 @@ const { getFreeTierDefaultRetentionDays } = require('../lib/env');
 const { Workspace, Explorer, StripeSubscription } = require('../models');
 
 module.exports = async () => {
+    const retentionDays = getFreeTierDefaultRetentionDays();
+
+    // Private workspaces are selected whatever limit they were saved with (0 = never cleaned, left over from before
+    // the limit followed the plan). Other workspaces only when they carry a limit.
     const workspaces = await Workspace.findAll({
         where: {
-            dataRetentionLimit: {
-                [Op.gt]: 0
-            },
+            [Op.or]: [
+                { dataRetentionLimit: { [Op.gt]: 0 } },
+                { public: false }
+            ],
             '$explorer$': null
         },
         include: ['explorer', { association: 'user', attributes: ['id', 'plan'], required: true }],
-        attributes: ['id', 'dataRetentionLimit']
+        attributes: ['id', 'dataRetentionLimit', 'public']
     });
     // Premium is unlimited: never delete for a premium owner, even if the workspace still carries a stale limit.
-    const limitedWorkspaces = workspaces.filter(w => !w.user.isPremium);
+    // A free owner's private workspace keeps at least the free-tier retention: a saved 0 or a shorter limit is
+    // raised to it, a longer saved limit is honoured.
+    const limitedWorkspaces = workspaces
+        .filter(w => !w.user.isPremium)
+        .map(w => ({
+            id: w.id,
+            dataRetentionLimit: w.public ? w.dataRetentionLimit : Math.max(w.dataRetentionLimit, retentionDays)
+        }));
 
     const stripeSubscriptions = await StripeSubscription.findAll({
         where: {
@@ -51,8 +63,6 @@ module.exports = async () => {
             to: new Date(new Date() - 60 * 60 * 24 * workspace.dataRetentionLimit * 1000)
         });
     }
-
-    const retentionDays = getFreeTierDefaultRetentionDays();
 
     const freeTierWorkspaces = stripeSubscriptions
         .filter(ss => ['free', 'demo'].includes(ss.stripePlan.slug))
