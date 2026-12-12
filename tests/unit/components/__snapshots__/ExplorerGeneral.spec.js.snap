@@ -2,6 +2,7 @@
 
 exports[`ExplorerGeneral.vue > Should display inactive subscription message 1`] = `
 "<!--v-if-->
+<!--v-if-->
 <div class="v-alert v-theme--light bg-error v-alert--density-default v-alert--variant-flat my-2" role="alert">
   <!----><span class="v-alert__underlay"></span>
   <!---->
@@ -66,7 +67,7 @@ exports[`ExplorerGeneral.vue > Should display loading 1`] = `
         <circle class="v-progress-circular__overlay" fill="transparent" cx="50%" cy="50%" r="20" stroke-width="5.714285714285714" stroke-dasharray="125.66370614359172" stroke-dashoffset="125.66370614359172px"></circle>
       </svg>
       <!---->
-    </div> Your subscripion is being activated. The explorer will be ready soon.
+    </div> Your subscription is being activated. The explorer will be ready soon.
   </div>
   <!---->
   <!----><span class="v-card__underlay"></span>
@@ -75,6 +76,7 @@ exports[`ExplorerGeneral.vue > Should display loading 1`] = `
 
 exports[`ExplorerGeneral.vue > Should display the explorer page 1`] = `
 "<!--v-if-->
+<!--v-if-->
 <!--v-if-->
 <div class="text-body-2 mt-4"><span class="text-caption">Explorer URL: <a href="//a.test.com" target="_blank">https://a.test.com</a></span><br><span class="text-caption">Workspace: Test Workspace - http://localhost:8545 (1)</span></div>
 <div class="v-row mt-2">
@@ -106,16 +108,19 @@ exports[`ExplorerGeneral.vue > Should display the explorer page 1`] = `
 `;
 
 exports[`ExplorerGeneral.vue > Should display trial message 1`] = `
-"<div class="v-alert v-theme--light bg-warning v-alert--density-default v-alert--variant-flat my-2" role="alert">
+"<div class="v-alert v-theme--light text-warning v-alert--density-default v-alert--variant-tonal my-2 trial-alert" role="alert">
   <!----><span class="v-alert__underlay"></span>
   <!---->
   <div class="v-alert__prepend"><i class="mdi-alert-circle mdi v-icon notranslate v-theme--light" style="font-size: 28px; height: 28px; width: 28px;" aria-hidden="true" density="default"></i></div>
   <div class="v-alert__content">
-    <!----> This explorer is on a free trial plan. To keep it running once it's over, add a payment method.
+    <!---->
+    <!---->
+    <div class="font-weight-bold">Your Team trial ends on Dec 18, 2026.</div> Add a payment method to keep syncing: Team is $150 / month from Dec 18, 2026. Without one, your explorer stays online but stops synchronizing blocks.
   </div>
   <!---->
   <!---->
 </div>
+<!--v-if-->
 <!--v-if-->
 <div class="text-body-2 mt-4"><span class="text-caption">Explorer URL: <a href="//test." target="_blank">https://test.</a></span><br><span class="text-caption">Workspace: Test Workspace - http://localhost:8545 (1)</span></div>
 <div class="v-row mt-2">
@@ -148,6 +153,7 @@ exports[`ExplorerGeneral.vue > Should display trial message 1`] = `
 
 exports[`ExplorerGeneral.vue > Should not display danger zone if SSO 1`] = `
 "<!--v-if-->
+<!--v-if-->
 <!--v-if-->
 <div class="text-body-2 mt-4"><span class="text-caption">Explorer URL: <a href="//a.test.com" target="_blank">https://a.test.com</a></span><br><span class="text-caption">Workspace: Test Workspace - http://localhost:8545 (1)</span></div>
 <div class="v-row mt-2">

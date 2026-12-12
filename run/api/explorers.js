@@ -50,6 +50,12 @@ const authMiddleware = require('../middlewares/auth');
 const stripeMiddleware = require('../middlewares/stripe');
 const secretMiddleware = require('../middlewares/secret');
 const { SYNC_FAILURE_THRESHOLD } = require('../lib/syncHelpers');
+const { STARTER_PLAN_SLUG } = require('../lib/syncStopped');
+const Analytics = require('../lib/analytics');
+const analytics = new Analytics();
+
+/** Where a trial was started from, as reported by the client. Anything else counts as the dashboard. */
+const TRIAL_SOURCES = ['onboarding', 'dashboard'];
 
 /**
  * Get orbit config for a given explorer
@@ -102,8 +108,8 @@ router.post('/customL1Parent', authMiddleware, async (req, res, next) => {
 
         // Validate RPC and fetch network ID
         let networkId;
-        const provider = new ProviderConnector(data.backendRpcServer);
         try {
+            const provider = new ProviderConnector(data.backendRpcServer);
             networkId = await withTimeout(provider.fetchNetworkId());
             if (!networkId)
                 throw 'Error';
@@ -205,8 +211,8 @@ router.put('/:id/orbitConfig', authMiddleware, async (req, res, next) => {
 
         if (params.config.parentChainRpcServer) {
             let networkId;
-            const provider = new ProviderConnector(params.config.parentChainRpcServer);
             try {
+                const provider = new ProviderConnector(params.config.parentChainRpcServer);
                 networkId = await withTimeout(provider.fetchNetworkId());
                 if (!networkId)
                     throw 'Error';
@@ -280,8 +286,8 @@ router.post('/:id/orbitConfig', authMiddleware, async (req, res, next) => {
 
         // Validate the frontend RPC is reachable
         let networkId;
-        const provider = new ProviderConnector(configInput.parentChainRpcServer);
         try {
+            const provider = new ProviderConnector(configInput.parentChainRpcServer);
             networkId = await withTimeout(provider.fetchNetworkId());
             if (!networkId)
                 throw 'Error';
@@ -296,8 +302,8 @@ router.post('/:id/orbitConfig', authMiddleware, async (req, res, next) => {
         if (hasNewCustomL1) {
             // Validate backend RPC and fetch network ID
             let backendNetworkId;
-            const backendProvider = new ProviderConnector(configInput.customL1.rpcServer);
             try {
+                const backendProvider = new ProviderConnector(configInput.customL1.rpcServer);
                 backendNetworkId = await withTimeout(backendProvider.fetchNetworkId());
                 if (!backendNetworkId)
                     throw 'Error';
@@ -471,8 +477,8 @@ router.post('/:id/opConfig', authMiddleware, async (req, res, next) => {
         if (hasNewCustomL1) {
             // Validate RPC and fetch network ID
             let networkId;
-            const provider = new ProviderConnector(configInput.customL1.rpcServer);
             try {
+                const provider = new ProviderConnector(configInput.customL1.rpcServer);
                 networkId = await withTimeout(provider.fetchNetworkId());
                 if (!networkId)
                     throw 'Error';
@@ -675,8 +681,19 @@ router.post('/:id/startTrial', authMiddleware, async (req, res, next) => {
 
         const customer = await stripe.customers.retrieve(subscription.customer);
 
-        await db.createExplorerSubscription(user.id, explorer.id,  plan.id, { ...subscription, customer });
+        // Explorers created by the signup wizard already have a subscription row (free plan): move it to the trial plan.
+        // A second row would leave the old one in place, and an expiring one gets the explorer deleted.
+        if (explorer.stripeSubscription)
+            await db.updateExplorerSubscription(user.id, explorer.id, plan.id, { ...subscription, customer });
+        else
+            await db.createExplorerSubscription(user.id, explorer.id,  plan.id, { ...subscription, customer });
         await db.disableUserTrial(user.id);
+
+        analytics.track(user.id, 'explorer:trial_start', {
+            explorer_id: explorer.id,
+            plan_slug: plan.slug,
+            source: TRIAL_SOURCES.indexOf(data.source) > -1 ? data.source : 'dashboard'
+        });
 
         res.sendStatus(200);
     } catch(error) {
@@ -781,8 +798,8 @@ router.put('/:id/startSync', [authMiddleware], async (req, res, next) => {
         if (await explorer.hasReachedTransactionQuota())
             return managedError(new Error('Transaction quota reached. Upgrade your plan to resume sync.'), req, res);
 
-        const provider = new ProviderConnector(explorer.workspace.rpcServer);
         try {
+            const provider = new ProviderConnector(explorer.workspace.rpcServer);
             await withTimeout(provider.fetchNetworkId());
         } catch(error) {
             return managedError(new Error(`This explorer's RPC is not reachable. Please update it in order to start syncing.`), req, res);
@@ -1093,7 +1110,7 @@ router.delete('/:id', authMiddleware, async (req, res, next) => {
     }
 });
 
-router.get('/plans', [authMiddleware, stripeMiddleware], async (req, res, next) => {
+router.get('/plans', stripeMiddleware, async (req, res, next) => {
     try {
         const plans = await db.getExplorerPlans();
 
@@ -1161,8 +1178,8 @@ router.post('/:id/settings', authMiddleware, async (req, res, next) => {
 
         if (data.rpcServer && data.rpcServer != explorer.rpcServer) {
             let networkId;
-            const provider = new ProviderConnector(data.rpcServer);
             try {
+                const provider = new ProviderConnector(data.rpcServer);
                 networkId = await withTimeout(provider.fetchNetworkId());
                 if (!networkId)
                     throw 'Error';
@@ -1195,8 +1212,8 @@ router.post('/', authMiddleware, async (req, res, next) => {
         const user = await db.getUser(data.uid, ['stripeCustomerId', 'canUseDemoPlan']);
 
         let networkId;
-        const provider = new ProviderConnector(backendRpcServer);
         try {
+            const provider = new ProviderConnector(backendRpcServer);
             networkId = await withTimeout(provider.fetchNetworkId());
             if (!networkId)
                 throw 'Error';
@@ -1210,7 +1227,8 @@ router.post('/', authMiddleware, async (req, res, next) => {
             chain: data.chain,
             networkId,
             tracing: data.tracing,
-            frontendRpcServer: data.frontendRpcServer
+            frontendRpcServer: data.frontendRpcServer,
+            onboarding_source: 'dashboard'
         };
 
         if (data.faucet && data.faucet.amount && data.faucet.interval)
@@ -1368,10 +1386,22 @@ router.get('/search', async (req, res, next) => {
         if (!explorer)
             return res.status(400).json({ error: "Couldn't find explorer.", mainDomain: getAppDomain() });
 
-        if (!explorer.stripeSubscription)
+        // An explorer that stopped syncing (unpaid trial or cancelled plan) has no subscription but stays online,
+        // at its Ethernal address and on its custom domain, with the Starter plan's limits.
+        const isNotSyncing = !explorer.stripeSubscription && !!explorer.syncStoppedAt;
+
+        if (!explorer.stripeSubscription && !isNotSyncing)
             return res.status(400).json({ error: "This explorer is not active.", mainDomain: getAppDomain() });
 
-        const capabilities = explorer.stripeSubscription.stripePlan.capabilities;
+        let capabilities;
+        if (isNotSyncing) {
+            const starterPlan = await db.getStripePlan(STARTER_PLAN_SLUG);
+            if (!starterPlan)
+                throw new Error(`Cannot find the ${STARTER_PLAN_SLUG} plan to display a not syncing explorer.`);
+            capabilities = starterPlan.capabilities;
+        }
+        else
+            capabilities = explorer.stripeSubscription.stripePlan.capabilities;
 
         const fields = {
             id: explorer.id,
@@ -1386,6 +1416,7 @@ router.get('/search', async (req, res, next) => {
             gasAnalyticsEnabled: explorer.gasAnalyticsEnabled,
             displayTopAccounts: explorer.displayTopAccounts,
             isDemo: explorer.isDemo,
+            syncStoppedAt: isNotSyncing ? explorer.syncStoppedAt : null,
             mainDomain: getAppDomain()
         };
 

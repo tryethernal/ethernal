@@ -8,14 +8,19 @@ require('../mocks/lib/firebase');
 require('../mocks/lib/queue');
 require('../mocks/lib/queueCaps');
 require('../mocks/lib/logger');
+jest.mock('../../lib/resumeCatchup', () => ({ getCatchupRange: jest.fn().mockResolvedValue(null) }));
 
 require('../../lib/firebase');
 const { enqueue, bulkEnqueue } = require('../../lib/queue');
 const queueCaps = require('../../lib/queueCaps');
+const { getCatchupRange } = require('../../lib/resumeCatchup');
 const logger = require('../../lib/logger');
 const integrityCheck = require('../../jobs/integrityCheck');
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+    jest.clearAllMocks();
+    getCatchupRange.mockResolvedValue(null);
+});
 
 const job = { data: { workspaceId: 1 }};
 const hasReachedTransactionQuota = jest.fn().mockResolvedValue(false);
@@ -72,6 +77,112 @@ describe('integrityCheck', () => {
         });
 
         expect(await integrityCheck(job)).toEqual('Transaction quota reached');
+    });
+
+    describe('when the workspace is catching up after a resumed sync (blocks 101-250 are being caught up)', () => {
+        const range = { from: 101, to: 250 };
+
+        /**
+         * Blocks 1-100 are stored, 101-250 are not stored yet. Live sync has stored `latestReady` (default: nothing
+         * above block 100) and the chain is at `latest`.
+         */
+        const catchingUpWorkspace = ({ gaps, latestReady = 100, latest = 250, startBlock = 5 }) => ({
+            explorer: { hasReachedTransactionQuota, shouldSync: true },
+            getBlocks: jest.fn()
+                .mockResolvedValueOnce([{ id: 1, number: 1 }])
+                .mockResolvedValueOnce([{ id: 1, number: startBlock }])
+                .mockResolvedValueOnce([{ id: 1 }]),
+            integrityCheckStartBlockNumber: startBlock,
+            id: 1,
+            public: true,
+            name: 'hardhat',
+            user: { firebaseUserId: '123', name: 'hardhat' },
+            getProvider: () => ({ fetchLatestBlock: jest.fn().mockResolvedValue({ timestamp: 123, number: latest }) }),
+            getLatestReadyBlock: jest.fn().mockResolvedValue({ number: latestReady, timestamp: 123 }),
+            findBlockGapsV2: jest.fn().mockResolvedValue(gaps),
+            safeCreateOrUpdateIntegrityCheck: jest.fn().mockResolvedValue(true)
+        });
+
+        it('Should not queue a gap inside the catch-up range, nor a recovery of it', async () => {
+            jest.spyOn(Workspace, 'findOne').mockResolvedValueOnce(catchingUpWorkspace({ gaps: [{ blockStart: 101, blockEnd: 250 }] }));
+            getCatchupRange.mockResolvedValue(range);
+
+            await integrityCheck(job);
+
+            expect(getCatchupRange).toHaveBeenCalledWith(1);
+            expect(enqueue).not.toHaveBeenCalled();
+            expect(bulkEnqueue).not.toHaveBeenCalled();
+        });
+
+        it('Should repair a gap above the catch-up range right away, while the marker is set', async () => {
+            jest.spyOn(Workspace, 'findOne').mockResolvedValueOnce(catchingUpWorkspace({
+                gaps: [{ blockStart: 101, blockEnd: 250 }, { blockStart: 260, blockEnd: 270 }],
+                latestReady: 280,
+                latest: 280
+            }));
+            getCatchupRange.mockResolvedValue(range);
+
+            await integrityCheck(job);
+
+            expect(bulkEnqueue).toHaveBeenCalledTimes(1);
+            expect(bulkEnqueue).toHaveBeenCalledWith('batchBlockSync', [
+                expect.objectContaining({ name: 'batchBlockSync-1-260-270', data: expect.objectContaining({ from: 260, to: 270, source: 'integrityCheck' }) })
+            ]);
+        });
+
+        it('Should only repair the part of a gap that is above the catch-up range', async () => {
+            jest.spyOn(Workspace, 'findOne').mockResolvedValueOnce(catchingUpWorkspace({
+                gaps: [{ blockStart: 101, blockEnd: 270 }],
+                latestReady: 280,
+                latest: 280
+            }));
+            getCatchupRange.mockResolvedValue(range);
+
+            await integrityCheck(job);
+
+            expect(bulkEnqueue).toHaveBeenCalledWith('batchBlockSync', [
+                expect.objectContaining({ name: 'batchBlockSync-1-251-270', data: expect.objectContaining({ from: 251, to: 270 }) })
+            ]);
+        });
+
+        it('Should only recover the blocks above the catch-up range', async () => {
+            jest.spyOn(Workspace, 'findOne').mockResolvedValueOnce(catchingUpWorkspace({ gaps: [], latestReady: 100, latest: 300 }));
+            getCatchupRange.mockResolvedValue(range);
+
+            await integrityCheck(job);
+
+            expect(enqueue).toHaveBeenCalledTimes(1);
+            expect(enqueue).toHaveBeenCalledWith('batchBlockSync', 'batchBlockSync-1-251-300', expect.objectContaining({ from: 251, to: 300, source: 'recovery' }));
+        });
+
+        it('Should not queue the integrity check start block when it is inside the catch-up range', async () => {
+            const workspace = catchingUpWorkspace({ gaps: [], startBlock: 101 });
+            workspace.getBlocks = jest.fn()
+                .mockResolvedValueOnce([{ id: 1, number: 1 }])
+                .mockResolvedValueOnce([]);
+            jest.spyOn(Workspace, 'findOne').mockResolvedValueOnce(workspace);
+            getCatchupRange.mockResolvedValue(range);
+
+            expect(await integrityCheck(job)).toEqual('Catch-up in progress');
+
+            expect(enqueue).not.toHaveBeenCalled();
+        });
+
+        it('Should repair every gap, including the range, when there is no catch-up marker', async () => {
+            jest.spyOn(Workspace, 'findOne').mockResolvedValueOnce(catchingUpWorkspace({
+                gaps: [{ blockStart: 101, blockEnd: 250 }, { blockStart: 260, blockEnd: 270 }],
+                latestReady: 280,
+                latest: 280
+            }));
+            getCatchupRange.mockResolvedValue(null);
+
+            await integrityCheck(job);
+
+            expect(bulkEnqueue).toHaveBeenCalledWith('batchBlockSync', [
+                expect.objectContaining({ name: 'batchBlockSync-1-101-250', data: expect.objectContaining({ from: 101, to: 250, source: 'integrityCheck' }) }),
+                expect.objectContaining({ name: 'batchBlockSync-1-260-270', data: expect.objectContaining({ from: 260, to: 270, source: 'integrityCheck' }) })
+            ]);
+        });
     });
 
     it('Should enqueue the first block and exit if the lower block does not exist', async () => {

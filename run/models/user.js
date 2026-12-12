@@ -20,8 +20,10 @@ const {
 const { randomUUID } = require('crypto');
 const uuidAPIKey = require('uuid-apikey');
 const { isSelfHosted } = require('../lib/flags');
+const { getFreeTierDefaultRetentionDays } = require('../lib/env');
 const { sanitize, slugify, validateBNString } = require('../lib/utils');
 const { enqueue } = require('../lib/queue');
+const { GRACE_PERIOD_HOURS } = require('../lib/demoLifecycle');
 const { trigger } = require('../lib/pusher');
 const { encode, decrypt, encrypt, firebaseHash } = require('../lib/crypto');
 
@@ -124,6 +126,23 @@ module.exports = (sequelize, DataTypes) => {
                 },
             ]
         });
+    }
+
+    /**
+     * Subset of the user that is safe to publish on the real-time channel.
+     * Credentials (api key and token, password hash and salt), billing and integration ids are never part of it.
+     * @returns {Object} Public fields of the user
+     */
+    toBroadcastJSON() {
+        return {
+            id: this.id,
+            email: this.email,
+            plan: this.plan,
+            isPremium: this.isPremium,
+            currentWorkspaceId: this.currentWorkspaceId,
+            canTrial: this.canTrial,
+            cryptoPaymentEnabled: this.cryptoPaymentEnabled
+        };
     }
 
     /**
@@ -306,10 +325,11 @@ module.exports = (sequelize, DataTypes) => {
      * @param {string} [passwordHash] - Hashed password for self-hosted
      * @param {string} [passwordSalt] - Password salt for self-hosted
      * @param {string} [qnId] - QuickNode ID
+     * @param {Object} [signupContext] - Signup context forwarded to the processUser job (source, flow, chain)
      * @returns {Promise<User>} Created user
      * @throws {Error} If email already registered
      */
-    static async safeCreate(firebaseUserId, email, apiKey, stripeCustomerId, plan, explorerSubscriptionId, passwordHash, passwordSalt, qnId) {
+    static async safeCreate(firebaseUserId, email, apiKey, stripeCustomerId, plan, explorerSubscriptionId, passwordHash, passwordSalt, qnId, signupContext) {
         if (!firebaseUserId || !email || !apiKey || !stripeCustomerId || !plan) throw new Error('[User.createUser] Missing parameter');
 
         const existingUser = await User.findOne({
@@ -334,7 +354,7 @@ module.exports = (sequelize, DataTypes) => {
             passwordHash: passwordHash,
             passwordSalt: passwordSalt,
             qnId
-        }));
+        }), { signupContext });
     }
 
     /**
@@ -344,7 +364,8 @@ module.exports = (sequelize, DataTypes) => {
      * @param {string} [options.frontendRpcServer] - Frontend RPC URL
      * @param {string} options.name - Explorer name
      * @param {number} options.networkId - Chain ID
-     * @param {string} [options.chain='ethereum'] - Chain type
+     * @param {string} [options.chain='ethereum'] - Chain type. Also reported (null when absent) on the explorer_create analytics event
+     * @param {string} [options.onboarding_source] - Where the explorer was created from, reported on the explorer_create analytics event
      * @param {string} [options.tracing='other'] - Tracing type
      * @param {Object} [options.faucet] - Faucet configuration
      * @param {string} [options.token] - Native token symbol
@@ -354,7 +375,7 @@ module.exports = (sequelize, DataTypes) => {
      * @param {Object} [options.subscription] - Stripe subscription data
      * @returns {Promise<Explorer>} Created explorer
      */
-    createExplorerFromOptions({ backendRpcServer, frontendRpcServer, name, networkId, chain = 'ethereum', tracing = 'other', faucet, token, slug, totalSupply, branding, qnEndpointId, domains = [], isDemo = false, subscription, integrityCheckStartBlockNumber }) {
+    createExplorerFromOptions({ backendRpcServer, frontendRpcServer, name, networkId, chain, onboarding_source, tracing = 'other', faucet, token, slug, totalSupply, branding, qnEndpointId, domains = [], isDemo = false, subscription, integrityCheckStartBlockNumber }) {
         if (!backendRpcServer || !name || !networkId)
             throw new Error('Missing parameters');
 
@@ -366,7 +387,7 @@ module.exports = (sequelize, DataTypes) => {
             const workspace = await this.createWorkspace(sanitize({
                 name: name,
                 public: true,
-                chain: chain,
+                chain: chain === undefined ? 'ethereum' : chain,
                 networkId: networkId,
                 rpcServer: backendRpcServer,
                 tracing: tracing,
@@ -405,13 +426,19 @@ module.exports = (sequelize, DataTypes) => {
                 rpcServer: frontendRpcServer || backendRpcServer,
                 themes: { 'default': {}},
                 domain: `${explorerSlug}.${process.env.APP_DOMAIN}`
-            }), { transaction });
+            }), { transaction, onboarding_source, chain: chain || null });
 
             let updatedBranding = branding;
             if (isDemo) {
                 const jwtToken = encode({ explorerId: explorer.id });
+                // The lifetime is the demo plan's, as enforced by removeExpiredExplorers
+                const demoPlan = subscription && await sequelize.models.StripePlan.findByPk(subscription.stripePlanId, { transaction });
+                const expiresAfterDays = demoPlan && demoPlan.capabilities && demoPlan.capabilities.expiresAfter;
+                const lifetime = expiresAfterDays ?
+                    ` that will expire after ${expiresAfterDays} ${expiresAfterDays == 1 ? 'day' : 'days'} (deleted ${GRACE_PERIOD_HOURS} hours later)` :
+                    '';
                 updatedBranding = {
-                    banner: `This is a demo explorer that will expire after 24 hours and is limited to 5,000 txs. To remove the limit & set it up permanently,&nbsp;<a data-vue-action="openMigrationModal" data-jwt="${jwtToken}" href="#">click here</a>.`
+                    banner: `This is a demo explorer${lifetime} and is limited to 5,000 txs. To remove the limit & set it up permanently,&nbsp;<a data-vue-action="openMigrationModal" data-jwt="${jwtToken}" href="#">click here</a>.`
                 };
             }
 
@@ -452,6 +479,38 @@ module.exports = (sequelize, DataTypes) => {
      */
     disableTrialMode() {
         return this.update({ canTrial: false });
+    }
+
+    /**
+     * Data retention, in days, that the plan gives to a private workspace. 0 means unlimited.
+     * Free plan: the free-tier default (7 days). Premium: unlimited.
+     * @param {string} [plan=this.plan] - Plan to compute the limit for
+     * @returns {number} Retention in days
+     */
+    getPlanDataRetentionLimit(plan = this.plan) {
+        return plan == 'premium' ? 0 : getFreeTierDefaultRetentionDays();
+    }
+
+    /**
+     * Changes the user's plan and keeps the retention limit of their private workspaces in step:
+     * upgrading to premium clears it (unlimited), downgrading to free restores the free-tier limit.
+     * Does nothing when the plan is unchanged, so a free user's workspaces are never rewritten by an unrelated
+     * billing event.
+     * @param {string} plan - 'free' or 'premium'
+     * @returns {Promise<User>} The user
+     */
+    safeUpdatePlan(plan) {
+        if (this.plan == plan)
+            return Promise.resolve(this);
+
+        return sequelize.transaction(async transaction => {
+            await this.update({ plan }, { transaction });
+            await sequelize.models.Workspace.update(
+                { dataRetentionLimit: this.getPlanDataRetentionLimit(plan) },
+                { where: { userId: this.id, public: false }, transaction }
+            );
+            return this;
+        });
     }
 
     async safeCreateWorkspaceWithExplorer(data) {
@@ -512,7 +571,7 @@ module.exports = (sequelize, DataTypes) => {
                 gasLimit: data.settings && data.settings.gasLimit,
                 gasPrice: data.settings && data.settings.gasPrice,
                 tracing: data.tracing,
-                dataRetentionLimit: data.dataRetentionLimit,
+                dataRetentionLimit: data.dataRetentionLimit === undefined && !data.public ? this.getPlanDataRetentionLimit() : data.dataRetentionLimit,
                 qnEndpointId: data.qnEndpointId
             }), { transaction });
 
@@ -564,10 +623,12 @@ module.exports = (sequelize, DataTypes) => {
   }, {
     hooks: {
         afterCreate(user, options) {
-            return enqueue('processUser', `processUser-${user.id}`, { id: user.id });
+            // The only place that enqueues processUser, so a signup emits a single auth:user_signup event.
+            // Callers give the signup context (source, flow, chain) through the create options.
+            return enqueue('processUser', `processUser-${user.id}`, { id: user.id, ...options.signupContext });
         },
         afterUpdate(user, options) {
-            trigger(`private-cache-users;id=${user.id}`, 'updated', user);
+            trigger(`private-cache-users;id=${user.id}`, 'updated', user.toBroadcastJSON());
         }
     },
     sequelize,

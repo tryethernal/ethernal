@@ -22,7 +22,7 @@ exports[`ExplorerBilling.vue > Should display button to start subscription 1`] =
   <update-explorer-plan-modal-stub></update-explorer-plan-modal-stub>
   <explorer-quota-management-modal-stub></explorer-quota-management-modal-stub>
   <div class="v-card-text"><button type="button" class="v-btn v-btn--elevated v-theme--light bg-primary v-btn--density-default v-btn--size-default v-btn--variant-elevated"><span class="v-btn__overlay"></span><span class="v-btn__underlay"></span>
-      <!----><span class="v-btn__content" data-no-activator="">Start Subscription</span>
+      <!----><span class="v-btn__content" data-no-activator="">Choose a Plan</span>
       <!---->
       <!---->
     </button></div>
@@ -53,10 +53,13 @@ exports[`ExplorerBilling.vue > Should display explorer billing status 1`] = `
   <update-explorer-plan-modal-stub></update-explorer-plan-modal-stub>
   <explorer-quota-management-modal-stub></explorer-quota-management-modal-stub>
   <div class="v-card-text">
-    <div>Plan: <b>Explorer 500</b></div>
+    <div> Plan: <b>Explorer 500</b>
+      <!--v-if-->
+    </div>
     <div> Status: <b class="success--text">Active</b>
       <!--v-if-->
     </div>
+    <!--v-if-->
     <div> Monthly Transaction Quota: <b>10 / 20</b> (Resetting Invalid DateTime) | <a href="#">Manage Quota</a></div><button type="button" class="v-btn v-btn--elevated v-theme--light bg-primary v-btn--density-default v-btn--size-default v-btn--variant-elevated mt-2"><span class="v-btn__overlay"></span><span class="v-btn__underlay"></span>
       <!----><span class="v-btn__content" data-no-activator="">Update Plan</span>
       <!---->
@@ -91,8 +94,11 @@ exports[`ExplorerBilling.vue > Should display trial without card message 1`] = `
   <update-explorer-plan-modal-stub></update-explorer-plan-modal-stub>
   <explorer-quota-management-modal-stub></explorer-quota-management-modal-stub>
   <div class="v-card-text">
-    <div>Plan: <b>Explorer 500</b></div>
-    <div> Status: <b class="">Trial</b> | Add a payment method to keep the explorer up after your trial period. </div>
+    <div> Plan: <b>Explorer 500</b>
+      <!--v-if-->
+    </div>
+    <div> Status: <b class="">Trial</b> · ends Aug 28, 2023</div>
+    <!--v-if-->
     <div> Monthly Transaction Quota: <b>10 / 20</b> (Resetting Invalid DateTime)
       <!--v-if-->
     </div><button type="button" class="v-btn v-btn--elevated v-theme--light bg-primary v-btn--density-default v-btn--size-default v-btn--variant-elevated mt-2"><span class="v-btn__overlay"></span><span class="v-btn__underlay"></span>
@@ -132,10 +138,13 @@ exports[`ExplorerBilling.vue > Should not display update button if sso 1`] = `
   <update-explorer-plan-modal-stub></update-explorer-plan-modal-stub>
   <explorer-quota-management-modal-stub></explorer-quota-management-modal-stub>
   <div class="v-card-text">
-    <div>Plan: <b>Explorer 500</b></div>
+    <div> Plan: <b>Explorer 500</b>
+      <!--v-if-->
+    </div>
     <div> Status: <b class="success--text">Active</b>
       <!--v-if-->
     </div>
+    <!--v-if-->
     <div> Monthly Transaction Quota: <b>10 / 20</b> (Resetting Invalid DateTime) | <a href="#">Manage Quota</a></div>
     <!--v-if-->
     <!--v-if-->

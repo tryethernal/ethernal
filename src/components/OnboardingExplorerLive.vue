@@ -2,6 +2,7 @@
     @fileoverview Explorer live step — plan selection after explorer creation.
     Two-column layout: compact plan cards on left, feature detail panel on right.
     @component OnboardingExplorerLive
+    @prop error - Error message to display when starting the selected plan failed
     @emits plan-selected - Emitted with { planSlug, isTrial }
 -->
 <template>
@@ -71,6 +72,11 @@
                         </div>
                     </div>
 
+                    <div v-if="error" class="error-msg">
+                        <v-icon size="16" color="#EF4444">mdi-alert-circle</v-icon>
+                        <span>{{ error }}</span>
+                    </div>
+
                     <v-btn
                         color="#3D95CE"
                         size="large"
@@ -96,18 +102,24 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import OnboardingEnterpriseModal from './OnboardingEnterpriseModal.vue';
 
 const props = defineProps({
     explorer: { type: Object, required: true },
-    defaultPlan: { type: String, default: 'explorer-150' }
+    defaultPlan: { type: String, default: 'explorer-150' },
+    error: { type: String, default: '' }
 });
 
 const emit = defineEmits(['plan-selected']);
 const selectedPlan = ref(props.defaultPlan);
 const enterpriseModalRef = ref(null);
 const planLoading = ref(false);
+
+// The parent reports a failed plan selection through `error`: stop the spinner so the user can retry.
+watch(() => props.error, (error) => {
+    if (error) planLoading.value = false;
+});
 
 const explorerUrl = computed(() => {
     if (!props.explorer) return '';
@@ -383,6 +395,19 @@ function confirmPlan() {
     gap: 8px;
     font-size: 13px;
     color: #94a3b8;
+}
+
+.error-msg {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    border-radius: 8px;
+    margin-bottom: 12px;
+    color: #EF4444;
+    font-size: 13px;
 }
 
 .plan-detail-cta {

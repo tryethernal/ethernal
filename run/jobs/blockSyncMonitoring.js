@@ -58,10 +58,12 @@ module.exports = async () => {
         if (!latestLocalBlock)
             continue;
 
-        const provider = explorer.workspace.getProvider();
         let latestRemoteBlock;
 
         try {
+            // Inside the try: getProvider throws for an RPC the SSRF guard refuses (a legacy localhost or
+            // private URL), and one such explorer must not stop the check for the ones after it.
+            const provider = explorer.workspace.getProvider();
             latestRemoteBlock = await withTimeout(provider.fetchLatestBlock());
         } catch (_error) {
             logger.info(`Couldn't reach network for blockSyncMonitoring`, { id: explorer.id, name: explorer.name });

@@ -1596,6 +1596,32 @@ describe('makeExplorerDemo', () => {
     });
 });
 
+describe('migrateDemoExplorerToFreePlan', () => {
+    it('Should throw an error if a parameter is missing', async () => {
+        await expect(db.migrateDemoExplorerToFreePlan(1, 1)).rejects.toThrow('Missing parameter');
+    });
+
+    it('Should throw an error if no user', async () => {
+        jest.spyOn(User, 'findByPk').mockResolvedValueOnce(null);
+        await expect(db.migrateDemoExplorerToFreePlan(1, 1, { id: 1 })).rejects.toThrow('Cannot find user');
+    });
+
+    it('Should throw an error if no explorer', async () => {
+        jest.spyOn(User, 'findByPk').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(Explorer, 'findByPk').mockResolvedValueOnce(null);
+        await expect(db.migrateDemoExplorerToFreePlan(1, 1, { id: 1 })).rejects.toThrow('Cannot find explorer');
+    });
+
+    it('Should call the explorer migration function', async () => {
+        const migrateDemoToFreePlan = jest.fn();
+        const plan = { id: 1, price: 0 };
+        jest.spyOn(User, 'findByPk').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(Explorer, 'findByPk').mockResolvedValueOnce({ migrateDemoToFreePlan });
+        await db.migrateDemoExplorerToFreePlan(1, 1, plan);
+        expect(migrateDemoToFreePlan).toHaveBeenCalledWith(1, plan);
+    });
+});
+
 describe('migrateDemoExplorer', () => {
     it('Should throw an error if no user', (done) => {
         jest.spyOn(User, 'findByPk').mockResolvedValueOnce(null);
@@ -3212,6 +3238,20 @@ describe('getWorkspaceBlock', () => {
             });
     });
 
+    it('Should keep orbitStatus when the workspace has an Orbit config', async () => {
+        jest.spyOn(Block, 'findOne').mockResolvedValueOnce({ toJSON: () => ({ number: 1, orbitStatus: 'processed_on_rollup', hasOrbitConfig: true })});
+        const block = await db.getWorkspaceBlock(1, 1);
+        expect(block).toEqual({ number: 1, orbitStatus: 'processed_on_rollup' });
+    });
+
+    it('Should strip orbitStatus when the workspace has no Orbit config', async () => {
+        jest.spyOn(Block, 'findOne').mockResolvedValueOnce({ toJSON: () => ({ number: 1, orbitStatus: 'processed_on_rollup', hasOrbitConfig: false })});
+        const block = await db.getWorkspaceBlock(1, 1);
+        expect(block).toEqual({ number: 1 });
+        expect(block).not.toHaveProperty('orbitStatus');
+        expect(block).not.toHaveProperty('hasOrbitConfig');
+    });
+
     it('Should return null when block not found', (done) => {
         jest.spyOn(Block, 'findOne').mockResolvedValueOnce(null);
         db.getWorkspaceBlock(1, 'latest')
@@ -3800,6 +3840,15 @@ describe('updateUserPlan', () => {
                 expect(user).toEqual({ id: 1, workspaces: [expect.anything()] });
                 done();
             });
+    });
+
+    it('Should change the plan through the user model, which keeps the data retention of its workspaces in step', async () => {
+        const safeUpdatePlan = jest.fn().mockResolvedValue();
+        jest.spyOn(User, 'findByAuthId').mockResolvedValueOnce({ safeUpdatePlan, toJSON: () => ({ id: 1 }) });
+
+        await db.updateUserPlan('123', 'free');
+
+        expect(safeUpdatePlan).toHaveBeenCalledWith('free');
     });
 });
 

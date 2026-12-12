@@ -6,6 +6,7 @@
 
 const { OpDeposit, Transaction } = require('../models');
 const logger = require('../lib/logger');
+const { isWorkspaceSyncing } = require('../lib/syncState');
 
 module.exports = async (job) => {
     const {
@@ -24,6 +25,10 @@ module.exports = async (job) => {
 
     if (!workspaceId || !l1TransactionHash || !from)
         throw new Error('Missing required parameters');
+
+    // Frozen while the explorer is not syncing (trial ended unpaid, or plan cancelled)
+    if (!await isWorkspaceSyncing(workspaceId))
+        return 'Explorer is not syncing';
 
     // Check if deposit already exists
     const existing = await OpDeposit.findOne({

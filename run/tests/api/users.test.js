@@ -193,6 +193,8 @@ describe(`POST ${BASE_URL}`, () => {
                     stripeCustomerId: '1234',
                     plan: 'free'
                 });
+                // The User afterCreate hook is the only place enqueuing processUser
+                expect(enqueue).not.toHaveBeenCalledWith('processUser', expect.anything(), expect.anything());
                 done();
             });
     });

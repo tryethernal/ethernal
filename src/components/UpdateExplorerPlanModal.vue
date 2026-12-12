@@ -11,6 +11,7 @@
                     :pendingCancelation="options.pendingCancelation"
                     :currentPlanSlug="options.currentPlanSlug"
                     :isTrialing="options.isTrialing"
+                    :cycleEndsAt="options.cycleEndsAt"
                     :explorerId="options.explorerId"
                     :stripeSuccessUrl="`http://app.${envStore.mainDomain}/explorers/${options.explorerId}?justCreated=true`"
                     :stripeCancelUrl="`http://app.${envStore.mainDomain}/explorers/${options.explorerId}`"

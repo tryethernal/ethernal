@@ -63,7 +63,11 @@ export const useUserStore = defineStore('user', {
                     window.smartsupp('email', null);
                 }
 
-                if (envStore.hasAnalyticsEnabled && window.posthog && typeof window.posthog.reset === 'function')
+                // Only drop the analytics identity when there is an identified user to drop (logout, expired session).
+                // A logged-out page load must keep it: the shared .tryethernal.com cookie carries the landing/blog
+                // visitor's anonymous id and first-touch UTM into signup, and a reset here destroys both.
+                if (envStore.hasAnalyticsEnabled && window.posthog && typeof window.posthog.reset === 'function' &&
+                    window.posthog.get_property('$user_state') === 'identified')
                     window.posthog.reset();
             }
         }

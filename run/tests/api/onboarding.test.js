@@ -11,12 +11,14 @@ require('../mocks/lib/crypto');
 require('../mocks/lib/utils');
 require('../mocks/lib/env');
 require('../mocks/lib/firebase');
+require('../mocks/lib/chains');
 
 const db = require('../../lib/firebase');
 const { enqueue } = require('../../lib/queue');
 const { ProviderConnector } = require('../../lib/rpc');
 const crypto = require('../../lib/crypto');
 const flags = require('../../lib/flags');
+const chains = require('../../lib/chains');
 
 const supertest = require('supertest');
 const app = require('../../app');
@@ -108,7 +110,30 @@ describe(`POST ${BASE_URL}/setup`, () => {
             });
     });
 
-    it('Should return 200 for private path: creates user + workspace, enqueues processUser', (done) => {
+    it('Should return 400 and create nothing if public path and the network id is forbidden', (done) => {
+        jest.spyOn(db, 'getUserByEmail').mockResolvedValueOnce(null);
+        ProviderConnector.mockImplementationOnce(() => ({
+            fetchNetworkId: jest.fn().mockResolvedValue(56)
+        }));
+        jest.spyOn(chains, 'isChainAllowed').mockResolvedValueOnce(false);
+        const createUser = jest.spyOn(db, 'createUser');
+        const createExplorerFromOptions = jest.spyOn(db, 'createExplorerFromOptions');
+
+        request.post(`${BASE_URL}/setup`)
+            .send({ email: 'test@test.com', password: 'pass123', path: 'public', rpcServer: 'http://rpc.test', explorerName: 'My Explorer' })
+            .expect(400)
+            .then(({ text }) => {
+                expect(text).toEqual(`You can't create a demo with this network id (56). If you'd still like an explorer for this chain. Please reach out to contact@tryethernal.com, and we'll set one up for you.`);
+                expect(chains.isChainAllowed).toHaveBeenCalledWith(56);
+                expect(createUser).not.toHaveBeenCalled();
+                expect(createExplorerFromOptions).not.toHaveBeenCalled();
+                expect(mockCustomerCreate).not.toHaveBeenCalled();
+                expect(enqueue).not.toHaveBeenCalled();
+                done();
+            });
+    });
+
+    it('Should return 200 for private path: creates user + workspace, passes the signup context to createUser', (done) => {
         jest.spyOn(flags, 'isFirebaseAuthEnabled').mockReturnValueOnce(false);
         jest.spyOn(db, 'getUserByEmail').mockResolvedValueOnce(null);
         jest.spyOn(db, 'createUser').mockResolvedValueOnce({ id: 1, firebaseUserId: 'uid-123' });
@@ -122,18 +147,16 @@ describe(`POST ${BASE_URL}/setup`, () => {
             .then(({ body }) => {
                 expect(db.createUser).toHaveBeenCalledWith(
                     expect.any(String),
-                    expect.objectContaining({ email: 'test@test.com' })
+                    expect.objectContaining({ email: 'test@test.com' }),
+                    { source: 'onboarding', flow: 'private', chain: null }
                 );
                 expect(db.createWorkspace).toHaveBeenCalledWith(
                     expect.any(String),
                     expect.objectContaining({ name: expect.any(String) })
                 );
                 expect(db.setCurrentWorkspace).toHaveBeenCalled();
-                expect(enqueue).toHaveBeenCalledWith(
-                    'processUser',
-                    expect.stringContaining('processUser-'),
-                    expect.objectContaining({ id: 1 })
-                );
+                // The User afterCreate hook is the only place enqueuing processUser, from the context given to createUser
+                expect(enqueue).not.toHaveBeenCalledWith('processUser', expect.anything(), expect.anything());
                 expect(body.token).toBeDefined();
                 expect(body.user).toBeDefined();
                 expect(body.workspace).toBeDefined();
@@ -142,7 +165,7 @@ describe(`POST ${BASE_URL}/setup`, () => {
             });
     });
 
-    it('Should return 200 for public path: creates user + workspace + explorer, enqueues processUser', (done) => {
+    it('Should return 200 for public path: creates user + workspace + explorer, passes the signup context to createUser', (done) => {
         jest.spyOn(flags, 'isFirebaseAuthEnabled').mockReturnValueOnce(false);
         jest.spyOn(db, 'getUserByEmail').mockResolvedValueOnce(null);
         jest.spyOn(db, 'createUser').mockResolvedValueOnce({ id: 1, firebaseUserId: 'uid-123' });
@@ -161,20 +184,22 @@ describe(`POST ${BASE_URL}/setup`, () => {
                 path: 'public',
                 rpcServer: 'http://rpc.test',
                 explorerName: 'My Explorer',
-                nativeToken: 'ETH'
+                nativeToken: 'ETH',
+                chainParam: 'base'
             })
             .expect(200)
             .then(({ body }) => {
-                expect(db.createUser).toHaveBeenCalled();
+                expect(chains.isChainAllowed).toHaveBeenCalledWith(123);
+                expect(db.createUser).toHaveBeenCalledWith(
+                    expect.any(String),
+                    expect.objectContaining({ email: 'test@test.com' }),
+                    { source: 'onboarding', flow: 'public', chain: 'base' }
+                );
                 expect(db.createExplorerFromOptions).toHaveBeenCalledWith(
                     1,
-                    expect.objectContaining({ name: 'My Explorer' })
+                    expect.objectContaining({ name: 'My Explorer', onboarding_source: 'onboarding', chain: 'base' })
                 );
-                expect(enqueue).toHaveBeenCalledWith(
-                    'processUser',
-                    expect.stringContaining('processUser-'),
-                    expect.objectContaining({ id: 1 })
-                );
+                expect(enqueue).not.toHaveBeenCalledWith('processUser', expect.anything(), expect.anything());
                 expect(body.token).toBeDefined();
                 expect(body.user).toBeDefined();
                 expect(body.workspace).toBeDefined();

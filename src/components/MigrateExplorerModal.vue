@@ -38,6 +38,7 @@
                 </v-card-text>
                 <Explorer-Plan-Selector
                     :explorerId="explorerId"
+                    :demoToken="explorerToken"
                     :stripeSuccessUrl="`http://app.${mainDomain}/overview?justMigrated=${explorerId}`"
                     :stripeCancelUrl="`http://app.${mainDomain}/overview?explorerToken=${explorerToken}`"
                     @planCreated="planCreated"></Explorer-Plan-Selector>

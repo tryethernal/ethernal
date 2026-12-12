@@ -84,39 +84,31 @@ const findPatterns = async (rpcServer, contractAddress, abi) => {
     return tokenData;
 };
 
-const fetchEtherscanData = async (address, workspace) => {
-    let scannerHost = 'api.etherscan.io/api';
-    let apiKey = getScannerKey('ETHERSCAN');
+/** Timeout for scanner calls, in ms. */
+const SCANNER_TIMEOUT = 30000;
 
-    switch (workspace.chain) {
-        case 'arbitrum':
-            scannerHost = 'api.arbiscan.io/api';
-            apiKey = getScannerKey('ARBISCAN');
-            break;
-        case 'bsc':
-            scannerHost = 'api.bscscan.com/api';
-            apiKey = getScannerKey('BSSCAN');
-            break;
-        case 'matic':
-            scannerHost = 'api.polygonscan.com/api';
-            apiKey = getScannerKey('POLYGONSCAN');
-            break;
-        case 'avax':
-            scannerHost = 'api.snowtrace.io/api';
-            apiKey = getScannerKey('SNOWTRACE');
-            break;
-        default:
-        break;
-    }
+// Etherscan API V2 serves every chain below behind a single Etherscan key, selected by `chainid`.
+// The per-explorer V1 hosts (arbiscan, bscscan, polygonscan, snowtrace) are retired.
+const ETHERSCAN_V2_CHAIN_IDS = {
+    ethereum: 1,
+    arbitrum: 42161,
+    bsc: 56,
+    matic: 137,
+    avax: 43114
+};
+
+const fetchEtherscanData = async (address, workspace) => {
+    const apiKey = getScannerKey('ETHERSCAN');
+    const chainId = ETHERSCAN_V2_CHAIN_IDS[workspace.chain] || ETHERSCAN_V2_CHAIN_IDS.ethereum;
+    const endpoint = `https://api.etherscan.io/v2/api?chainid=${chainId}&module=contract&action=getsourcecode&address=${address}&apikey=${apiKey}`;
 
     if (!apiKey)
         return null;
 
-    const endpoint = `https://${scannerHost}?module=contract&action=getsourcecode&address=${address}&apikey=${apiKey}`;
     try {
         const response = await withTimeout(
-            axios.get(endpoint),
-            30000 // 30 second timeout for external API calls
+            axios.get(endpoint, { timeout: SCANNER_TIMEOUT }),
+            SCANNER_TIMEOUT
         );
         return response ? response.data : null;
     } catch (error) {
@@ -128,10 +120,19 @@ const fetchEtherscanData = async (address, workspace) => {
 };
 
 const findScannerMetadata = async (workspace, contract) => {
+    // BuildBear is retired (hibernating since 2026-08-31) and has no scanner: no lookup at all, and no fallback to Etherscan.
+    if (workspace.chain === 'buildbear')
+        return {};
+
     const scannerData = await fetchEtherscanData(contract.address, workspace);
 
     if (scannerData && scannerData.status >= 400)
         return scannerData;
+
+    // Etherscan answers with a string `result` when it rejects the request (bad key, rate limit, retired endpoint...).
+    // An unverified contract is not an error: it comes back as status 1 with an empty ContractName.
+    if (scannerData && scannerData.message == 'NOTOK' && typeof scannerData.result == 'string')
+        logger.error(`Scanner lookup failed for ${contract.address}: ${scannerData.result}`, { location: 'jobs.contractProcessing.findScannerMetadata', data: { contractId: contract.id, workspaceId: workspace.id } });
 
     if (scannerData && scannerData.message != 'NOTOK' && scannerData.result[0].ContractName != '') {
         const abi = JSON.parse(scannerData.result[0].ABI || '[]');
@@ -156,7 +157,7 @@ const findScannerMetadata = async (workspace, contract) => {
             constructorArguments: scannerData.result[0].ConstructorArguments,
             runs: scannerData.result[0].Runs,
             contractName: scannerData.result[0].ContractName.split('.sol')[0],
-            evmVersion: scannerData.result[0].EvmVersion,
+            evmVersion: scannerData.result[0].EVMVersion,
             sources: parsedSources,
             libraries: scannerData.result[0].Library,
         };

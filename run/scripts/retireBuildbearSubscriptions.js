@@ -9,7 +9,9 @@
  *
  * Behaviour:
  * - Subscriptions are selected by plan name only. Only those whose workspace is on the `buildbear`
- *   chain are removed; any other one is listed and skipped.
+ *   chain and that have no `stripeId` are removed; any other one is listed and skipped. A row with a
+ *   `stripeId` is a Stripe-billed subscription: it is reported before anything is removed and is never
+ *   deleted here (deleting the local row would orphan the Stripe billing).
  * - The export is written BEFORE any removal (a write failure aborts the run). It is a new
  *   timestamped file per run and never overwrites an earlier one. Nothing is written when there is
  *   nothing to remove, so a re-run (idempotent) cannot clobber the record.
@@ -79,6 +81,7 @@ const retire = async ({ StripePlan, StripeSubscription, outDir, confirm = false,
         workspaceId: subscription.explorer && subscription.explorer.workspace ? subscription.explorer.workspace.id : null,
         workspaceChain: subscription.explorer && subscription.explorer.workspace ? subscription.explorer.workspace.chain : null,
         stripePlanId: subscription.stripePlanId,
+        stripeId: subscription.stripeId || null,
         status: subscription.status,
         createdAt: subscription.createdAt
     }));
@@ -92,10 +95,23 @@ const retire = async ({ StripePlan, StripeSubscription, outDir, confirm = false,
     fs.writeFileSync(exportPath, JSON.stringify(rows, null, 2), { flag: 'wx', mode: 0o600 });
     log(`Export written to ${exportPath}`);
 
-    const skipped = rows.filter(row => row.workspaceChain !== BUILDBEAR_CHAIN);
-    skipped.forEach(row => log(`SKIP subscription ${row.subscriptionId} (explorer ${row.explorerId}): workspace chain is ${JSON.stringify(row.workspaceChain)}, not "${BUILDBEAR_CHAIN}"`));
+    /**
+     * Why a row must not be removed, or null when it can be.
+     * @param {Object} row - Export row
+     * @returns {string|null}
+     */
+    const skipReason = row => {
+        if (row.stripeId)
+            return `it has a Stripe subscription (${row.stripeId}); end it in Stripe, not here`;
+        if (row.workspaceChain !== BUILDBEAR_CHAIN)
+            return `workspace chain is ${JSON.stringify(row.workspaceChain)}, not "${BUILDBEAR_CHAIN}"`;
+        return null;
+    };
 
-    const toRemove = subscriptions.filter((_, i) => rows[i].workspaceChain === BUILDBEAR_CHAIN);
+    const skipped = rows.filter(row => skipReason(row));
+    skipped.forEach(row => log(`SKIP subscription ${row.subscriptionId} (explorer ${row.explorerId}): ${skipReason(row)}`));
+
+    const toRemove = subscriptions.filter((_, i) => !skipReason(rows[i]));
     log(`${toRemove.length} to remove, ${skipped.length} skipped.`);
 
     if (!confirm) {

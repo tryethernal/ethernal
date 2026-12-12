@@ -25,6 +25,7 @@ const moment = require('moment');
 const { sanitize, slugify, processRawRpcObject, preserveUnstorableInts } = require('../lib/utils');
 const { getTransactionMethodDetails } = require('../lib/abi');
 const { ProviderConnector } = require('../lib/rpc');
+const { guardRpcUrl } = require('../lib/ssrfGuard');
 const logger = require('../lib/logger');
 const { getMaxBlockForSyncReset } = require('../lib/env');
 const { bulkEnqueue } = require('../lib/queue');
@@ -193,14 +194,18 @@ module.exports = (sequelize, DataTypes) => {
      * @returns {PublicClient} Viem public client instance
      */
     getViemPublicClient() {
+        // User-supplied URL: refuse private/internal targets before anything connects (also arms the DNS check)
+        guardRpcUrl(this.rpcServer);
+
+        // A redirect would resolve a hostname the DNS guard has never seen
         const fetchOptions = () => {
             const rpcServer = new URL(this.rpcServer);
             if (rpcServer.username.length || rpcServer.password.length) {
                 const base64Credentials = btoa(`${rpcServer.username}:${rpcServer.password}`);
-                return { headers: { 'Authorization': `Basic ${base64Credentials}` }};
+                return { redirect: 'error', headers: { 'Authorization': `Basic ${base64Credentials}` }};
             }
             else
-                return {};
+                return { redirect: 'error' };
         };
 
         const provider = this.rpcServer.startsWith('http') ?
@@ -2872,7 +2877,18 @@ module.exports = (sequelize, DataTypes) => {
         return contractCount < 10;
     }
 
-    async safeCreatePartialBlock(block) {
+    /**
+     * Stores a block and its transactions in 'syncing' state (receipts are fetched later).
+     * @param {Object} block - Raw block with its transactions
+     * @param {Object} [options]
+     * @param {number} [options.quotaSubscriptionId] - When set, the subscription's transactionQuota is incremented
+     *   by the block's transaction count in the same database transaction as the inserts, so the counter
+     *   moves if and only if the block is stored (an already-stored block is not counted twice).
+     * @param {boolean} [options.skipBillingQuota] - When set, the block is not counted by increaseStripeBillingQuota either
+     *   (the catch-up after a resumed sync)
+     * @returns {Promise<Object|null>} The stored block with its transactions, or null if it already existed
+     */
+    async safeCreatePartialBlock(block, options = {}) {
         return sequelize.transaction(async sequelizeTransaction => {
             try {
                 // Pre-load workspace to prevent N+1 queries in block afterCreate hook
@@ -2978,7 +2994,9 @@ module.exports = (sequelize, DataTypes) => {
                         // Pass cached workspace to prevent N+1 queries in afterCreate hook
                         cachedWorkspace: workspace,
                         // Skip transaction trace jobs in afterCreate hook to prevent connection timeouts
-                        skipTransactionTraceJobs: true
+                        skipTransactionTraceJobs: true,
+                        // Carried to the block's afterCreate hook, which tells removeStalledBlock not to bill the block
+                        skipBillingQuota: options.skipBillingQuota
                     }
                 );
 
@@ -3031,6 +3049,16 @@ module.exports = (sequelize, DataTypes) => {
                             transaction: sequelizeTransaction
                         });
                     }
+                }
+
+                // Last statement before commit: the subscription row is shared by every block of the
+                // explorer, so the row lock must be held as briefly as possible.
+                if (options.quotaSubscriptionId && transactionsToInsert.length > 0) {
+                    await sequelize.models.StripeSubscription.increment('transactionQuota', {
+                        by: transactionsToInsert.length,
+                        where: { id: options.quotaSubscriptionId },
+                        transaction: sequelizeTransaction
+                    });
                 }
 
                 return { ...createdBlock, transactions: storedTransactions };
@@ -3845,7 +3873,7 @@ module.exports = (sequelize, DataTypes) => {
 
     async safeDestroyAccounts() {
         return sequelize.transaction(async transaction => {
-            const accounts = await sequelize.models.Account.findAll();
+            const accounts = await sequelize.models.Account.findAll({ where: { workspaceId: this.id }, transaction });
             for (let i = 0; i < accounts.length; i++)
                 await accounts[i].destroy({ transaction });
         });

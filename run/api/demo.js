@@ -5,13 +5,14 @@
  *
  * @route POST /explorers/:id/v2_dexes - Create V2 DEX for demo explorer
  * @route GET /explorers - Get demo explorer by token
- * @route POST /migrateExplorer - Migrate demo explorer to user account with trial
+ * @route POST /migrateExplorer - Migrate demo explorer to user account with a trial on Team or App Chain
+ * @route POST /migrateExplorerToFreePlan - Migrate demo explorer to user account on the free plan
  * @route POST /explorers - Create new demo explorer
  */
 
 const express = require('express');
 const axios = require('axios');
-const { getDemoUserId, getDefaultPlanSlug, getAppDomain, getDemoTrialSlug, getStripeSecretKey, getDefaultExplorerTrialDays, whitelistedNetworkIdsForDemo, maxDemoExplorersForNetwork, getDiscordDemoExplorerChannelWebhook, getLinkupApiKey, getAnthropicApiKey } = require('../lib/env');
+const { getDemoUserId, getDefaultPlanSlug, getAppDomain, getDemoTrialSlug, getStripeSecretKey, getDefaultExplorerTrialDays, whitelistedNetworkIdsForDemo, maxDemoExplorersForNetwork, getDiscordDemoExplorerChannelWebhook } = require('../lib/env');
 const stripe = require('stripe')(getStripeSecretKey());
 const { generateSlug } = require('random-word-slugs');
 const router = express.Router();
@@ -21,11 +22,37 @@ const { decode } = require('../lib/crypto');
 const { enqueue } = require('../lib/queue');
 const { withTimeout, sanitize } = require('../lib/utils');
 const authMiddleware = require('../middlewares/auth');
+const ipRateLimit = require('../middlewares/ipRateLimit');
 const db = require('../lib/firebase');
 const { managedError, unmanagedError } = require('../lib/errors');
 const { isChainAllowed } = require('../lib/chains');
 const logger = require('../lib/logger');
+const { DEMO_ALREADY_CLAIMED } = require('../lib/demoLifecycle');
 const { isDripEmailEnabled, isProspectingEnabled } = require('../lib/flags');
+const Analytics = require('../lib/analytics');
+const analytics = new Analytics();
+
+/** Plans a demo explorer can start its trial on. Prices and limits come from the stored plans. */
+const DEMO_TRIAL_PLAN_SLUGS = ['explorer-150', 'explorer-500'];
+
+const FREE_PLAN_SLUG = 'free';
+
+/*
+    Per-IP limits on demo creation. Each demo starts a long-lived sync, so bulk creation is what costs us.
+    Generous on purpose: a developer trying a few RPCs, or a few colleagues behind one office IP, stay well under.
+*/
+const demoCreateHourlyLimit = ipRateLimit({
+    name: 'demo-create-hour',
+    windowMs: 60 * 60 * 1000,
+    max: 10,
+    message: 'Too many demo explorers created from your network. Please try again in a little while, or reach out to contact@tryethernal.com.'
+});
+const demoCreateDailyLimit = ipRateLimit({
+    name: 'demo-create-day',
+    windowMs: 24 * 60 * 60 * 1000,
+    max: 30,
+    message: 'Too many demo explorers created from your network today. Please try again tomorrow, or reach out to contact@tryethernal.com.'
+});
 
 /*
     Creates a uniswap v2 dex for a demo explorer
@@ -108,6 +135,10 @@ router.post('/migrateExplorer', authMiddleware, async (req, res, next) => {
         if (!decodedToken || !decodedToken.explorerId)
             return managedError(new Error('Invalid token.'), req, res);
 
+        // Without a plan the trial starts on the DEMO_TRIAL_SLUG plan, so a modal opened before this change keeps working
+        if (data.stripePlanSlug && DEMO_TRIAL_PLAN_SLUGS.indexOf(data.stripePlanSlug) === -1)
+            return managedError(new Error('Invalid plan.'), req, res);
+
         const explorer = await db.getExplorerById(getDemoUserId(), decodedToken.explorerId);
         if (!explorer)
             return managedError(new Error('Could not find explorer.'), req, res);
@@ -122,7 +153,7 @@ router.post('/migrateExplorer', authMiddleware, async (req, res, next) => {
         if (!user.canTrial)
             return managedError(new Error(`You've already used your trial.`), req, res);
 
-        const plan = await db.getStripePlan(getDemoTrialSlug());
+        const plan = await db.getStripePlan(data.stripePlanSlug || getDemoTrialSlug());
         if (!plan)
             return managedError(new Error('Could not find plan.'), req, res);
 
@@ -147,6 +178,68 @@ router.post('/migrateExplorer', authMiddleware, async (req, res, next) => {
         // Cancel any pending drip emails now that the user has upgraded
         await db.skipDripEmailsForExplorer(explorer.id);
 
+        const response = { explorerId: explorer.id };
+        if (subscription.trial_end)
+            response.trialEndsAt = new Date(subscription.trial_end * 1000).toISOString();
+
+        res.status(200).send(response);
+    } catch(error) {
+        unmanagedError(error, req, next);
+    }
+});
+
+/*
+    Moves a demo explorer to the signed-in user on the free plan (no Stripe), for users who can't start a trial.
+    Same authorization as /migrateExplorer: a valid demo token and a signed-in user.
+    Puts the explorer on the free plan, makes it public again, clears the demo/deletion flags and stops the drip emails.
+
+    @param {string} token - The demo explorer token
+    @returns {object} - { explorerId }
+*/
+router.post('/migrateExplorerToFreePlan', authMiddleware, async (req, res, next) => {
+    const data = req.body.data;
+    try {
+        if (!data.token)
+            return managedError(new Error('Missing parameter.'), req, res);
+
+        const decodedToken = decode(data.token);
+        if (!decodedToken || !decodedToken.explorerId)
+            return managedError(new Error('Invalid token.'), req, res);
+
+        const explorer = await db.getExplorerById(getDemoUserId(), decodedToken.explorerId);
+        if (!explorer)
+            return managedError(new Error('Could not find explorer.'), req, res);
+
+        if (!explorer.isDemo)
+            return managedError(new Error('This token has already been used. Please create another demo explorer and try again.'), req, res);
+
+        const user = await db.getUser(data.uid);
+        if (!user)
+            return managedError(new Error('Could not find user.'), req, res);
+
+        const plan = await db.getStripePlan(FREE_PLAN_SLUG);
+        if (!plan || plan.price !== 0)
+            return managedError(new Error('Could not find plan.'), req, res);
+
+        try {
+            await db.migrateDemoExplorerToFreePlan(explorer.id, user.id, plan);
+        } catch(error) {
+            // Someone else claimed the explorer between the check above and the claim
+            if (error.code === DEMO_ALREADY_CLAIMED)
+                return managedError(new Error('This token has already been used. Please create another demo explorer and try again.'), req, res);
+            throw error;
+        }
+
+        analytics.track(user.id, 'explorer:demo_migrate', { is_trial: false, plan_slug: plan.slug });
+
+        // Cancel any pending drip emails now that the explorer is kept
+        await db.skipDripEmailsForExplorer(explorer.id);
+
+        // The explorer changed owner: restart its sync process, like the paid migration does
+        await enqueue('updateExplorerSyncingProcess', `updateExplorerSyncingProcess-${explorer.id}`, {
+            explorerSlug: explorer.slug, reset: true
+        });
+
         res.status(200).send({ explorerId: explorer.id });
     } catch(error) {
         unmanagedError(error, req, next);
@@ -155,8 +248,8 @@ router.post('/migrateExplorer', authMiddleware, async (req, res, next) => {
 
 /*
     Creates a free demo explorer from a RPC server
-    Demo explorers are deleted after 24 hours. They have a banner on the top of the page with
-    a link to convert to a free trial.
+    Demo explorers go offline after 7 days and are deleted 48 hours later (see removeExpiredExplorers).
+    They have a banner on the top of the page with a link to convert to a free trial.
     Some chainIds are blocked from being used for demo explorers. Those are the ones that have a
     high volume of transactions, already have an explorer, and are likely to be rate limited causing
     the explorer to not function properly.
@@ -167,7 +260,7 @@ router.post('/migrateExplorer', authMiddleware, async (req, res, next) => {
     @param {string} token (optional) - The native token to use for the explorer
     @returns {object} - The explorer object
 */
-router.post('/explorers', async (req, res, next) => {
+router.post('/explorers', demoCreateHourlyLimit, demoCreateDailyLimit, async (req, res, next) => {
     const data = req.body;
     try {
         if (!data.rpcServer || !data.email)
@@ -178,9 +271,9 @@ router.post('/explorers', async (req, res, next) => {
             name = generateSlug();
         }
 
-        const provider = new ProviderConnector(data.rpcServer);
         let networkId;
         try {
+            const provider = new ProviderConnector(data.rpcServer);
             networkId = await withTimeout(provider.fetchNetworkId());
         } catch(error) {
             networkId = null;
@@ -230,7 +323,9 @@ router.post('/explorers', async (req, res, next) => {
         if (!explorer)
             return managedError(new Error('Could not create explorer. Please retry.'), req, res);
 
-        // Create drip email schedule (steps 1-6) and send step 1 immediately,
+        analytics.track(`demo:${explorer.id}`, 'explorer:demo_create', { explorer_id: explorer.id, chain_id: networkId });
+
+        // Create drip email schedule (steps 1, 4, 5, 6) and send step 1 immediately,
         // or fall back to the legacy welcome email when drip is not configured
         if (isDripEmailEnabled()) {
             try {
@@ -240,25 +335,12 @@ router.post('/explorers', async (req, res, next) => {
                     scheduleId: step1 ? step1.id : null,
                     email: data.email,
                     explorerSlug: explorer.slug,
-                    step: 1
+                    step: 1,
+                    expiresAfterDays: stripePlan.capabilities?.expiresAfter ?? null
                 }, 1);
             } catch (error) {
                 // Non-blocking: drip schedule failure should not break demo creation
                 logger.error(error.message, { location: 'api.demo.createDripSchedule', explorerId: explorer.id, error });
-            }
-
-            // Enqueue profile enrichment (async, independent of drip emails)
-            if (getLinkupApiKey() && getAnthropicApiKey()) {
-                try {
-                    await enqueue('enrichDemoProfile', `enrichDemoProfile-${explorer.id}`, {
-                        explorerId: explorer.id,
-                        email: data.email,
-                        rpcServer: data.rpcServer,
-                        networkId: networkId ? String(networkId) : null
-                    });
-                } catch (error) {
-                    logger.error(error.message, { location: 'api.demo.enrichDemoProfile', explorerId: explorer.id, error });
-                }
             }
 
             // Capture demo profile for prospecting pipeline

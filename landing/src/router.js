@@ -10,6 +10,7 @@ export const routes = [
     { path: '/hardhat-block-explorer', name: 'hardhat', component: () => import('./pages/HardhatPage.vue') },
     { path: '/anvil-block-explorer', name: 'anvil', component: () => import('./pages/AnvilPage.vue') },
     { path: '/ganache-block-explorer', name: 'ganache', component: () => import('./pages/GanachePage.vue') },
+    { path: '/local-block-explorer', name: 'local-block-explorer', component: () => import('./pages/LocalBlockExplorerPage.vue') },
     { path: '/kaleido', name: 'kaleido', component: () => import('./pages/KaleidoPage.vue') },
     { path: '/chainstack', name: 'chainstack', component: () => import('./pages/ChainstackPage.vue') },
     { path: '/github-actions', name: 'github-actions', component: () => import('./pages/GithubActionsPage.vue') },
@@ -18,6 +19,14 @@ export const routes = [
     { path: '/arbitrum-orbit', name: 'arbitrum-orbit', component: () => import('./pages/OrbitPage.vue') },
     { path: '/op-stack', name: 'op-stack', component: () => import('./pages/OpStackPage.vue') },
     { path: '/launch-block-explorer', name: 'launch-block-explorer', component: () => import('./pages/LaunchBlockExplorerPage.vue') },
+    { path: '/docs/api', name: 'docs-api', component: () => import('./pages/ApiDocsPage.vue') },
+
+    // Guides
+    { path: '/guides', name: 'guides', component: () => import('./pages/guides/GuidesIndexPage.vue') },
+    { path: '/guides/create-block-explorer', name: 'guides-create-block-explorer', component: () => import('./pages/guides/CreateBlockExplorerGuide.vue') },
+    { path: '/guides/self-host-block-explorer', name: 'guides-self-host-block-explorer', component: () => import('./pages/guides/SelfHostBlockExplorerGuide.vue') },
+    { path: '/guides/op-stack-block-explorer', name: 'guides-op-stack-block-explorer', component: () => import('./pages/guides/OpStackBlockExplorerGuide.vue') },
+    { path: '/guides/arbitrum-orbit-block-explorer', name: 'guides-arbitrum-orbit-block-explorer', component: () => import('./pages/guides/ArbitrumOrbitBlockExplorerGuide.vue') },
 
     // Competitor comparison pages
     { path: '/blockscout-alternative', name: 'blockscout-alternative', component: () => import('./pages/compare/BlockscoutAlternativePage.vue') },
@@ -47,12 +56,16 @@ export const routes = [
     { path: '/chains/xai', name: 'chains-xai', component: () => import('./pages/chains/XaiPage.vue') },
     { path: '/chains/proof-of-play-apex', name: 'chains-proof-of-play-apex', component: () => import('./pages/chains/ProofOfPlayApexPage.vue') },
     { path: '/chains/redstone', name: 'chains-redstone', component: () => import('./pages/chains/RedstonePage.vue') },
-    { path: '/chains/lisk', name: 'chains-lisk', component: () => import('./pages/chains/LiskPage.vue') },
     { path: '/chains/cyber', name: 'chains-cyber', component: () => import('./pages/chains/CyberPage.vue') },
     { path: '/chains/mint', name: 'chains-mint', component: () => import('./pages/chains/MintPage.vue') },
     { path: '/chains/ethereum', name: 'chains-ethereum', component: () => import('./pages/chains/EthereumPage.vue') },
     { path: '/chains/polygon-pos', name: 'chains-polygon-pos', component: () => import('./pages/chains/PolygonPosPage.vue') },
-    { path: '/chains/bnb-chain', name: 'chains-bnb-chain', component: () => import('./pages/chains/BnbChainPage.vue') }
+    { path: '/chains/bnb-chain', name: 'chains-bnb-chain', component: () => import('./pages/chains/BnbChainPage.vue') },
+
+    // Prerendered as the 404 page (served with HTTP 404 by Caddy); excluded from the sitemap
+    { path: '/404', name: 'not-found', component: () => import('./pages/NotFoundPage.vue') },
+    // Catch-all so the 404 page keeps rendering after hydration on unknown URLs (dynamic, so never prerendered or in the sitemap)
+    { path: '/:pathMatch(.*)*', name: 'not-found-catch-all', component: () => import('./pages/NotFoundPage.vue') }
 ];
 
 export const scrollBehavior = () => ({ top: 0 });

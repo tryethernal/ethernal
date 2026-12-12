@@ -4,6 +4,230 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.18] - 2026-12-12
+### Fixed
+- Security hardening of real-time updates and token metadata loading
+
+## [5.19.17] - 2026-12-12
+### Fixed
+- fix(demo): real expiry in banner, no AI enrichment, demo_migrate event, atomic free claim (#1436)
+
+
+## [5.19.16] - 2026-12-12
+### Added
+- feat(billing): hosted-explorer trial rework (Team/App Chain choice, not-syncing instead of switch-off) (#1435)
+
+
+## [5.19.15] - 2026-12-12
+### Fixed
+- fix(onboarding): show trial start failure in the wizard (#23) (#1434)
+
+
+## [5.19.14] - 2026-12-12
+### Fixed
+- fix(contracts): look up contract metadata via Etherscan API V2 (#19) (#1433)
+
+
+## [5.19.13] - 2026-12-11
+### Fixed
+- Redeploy of v5.19.12 (backend build failed during a Docker Hub outage)
+
+
+## [5.19.12] - 2026-12-11
+### Fixed
+- feat(drip): redesigned 4-step demo emails; keep a demo on free Starter (#1430)
+
+
+## [5.19.11] - 2026-12-11
+### Fixed
+- fix(retention): private workspace retention follows the plan (Premium unlimited, Free 7 days) (#1429)
+- fix(reset): only delete the reset workspace's accounts, not every account in the database (#1432)
+
+
+## [5.19.10] - 2026-12-11
+### Fixed
+- fix(security): RPC SSRF guard, real client IP + demo rate limits, BuildBear fail-soft (#1426)
+
+
+## [5.19.9] - 2026-12-11
+### Fixed
+- fix(onboarding): handle Chrome Local Network Access in the private flow (#1425)
+
+
+## [5.19.8] - 2026-12-11
+### Fixed
+- URGENT: wizard explorers start on free Starter instead of the expiring demo plan (#14) (#1428)
+- fix(landing): dev-tool pages match the product; local block explorer comparison page (#1424)
+- fix(analytics): keep landing PostHog identity into signup; one signup event; explorer_create source (#1422)
+
+
+## [5.19.7] - 2026-12-11
+### Fixed
+- Tighter authorization scoping on workspace API routes (#1423)
+
+## [5.19.6] - 2026-11-25
+### Fixed
+- Add security policy (#1420)
+
+
+## [5.19.5] - 2026-11-24
+### Fixed
+- Security hardening of authentication and contract verification (see GHSA-h95w-84r3-2wmx and GHSA-gcv3-72c3-2jq3). Self-hosted operators should upgrade.
+
+## [5.19.4] - 2026-11-20
+### Fixed
+- Block sync no longer slows to a crawl when receipts are queued: blocks still waiting on receipts get time to finish instead of being deleted and re-synced
+- Removing a block no longer deletes analytics data belonging to other explorers that share the same timestamp
+- Reverting a block is much faster and holds database locks far more briefly
+- Demo explorers now stop syncing as soon as they reach their transaction limit
+- Explorer setup now rejects high-volume chains that aren't supported for free explorers
+
+## [5.19.3] - 2026-11-20
+### Fixed
+- Self-hosted explorers now process contracts found during block sync, so their tokens and NFTs appear on the Tokens and NFTs pages (#1414)
+- NFTs whose metadata is stored fully on chain (data: URIs) now show their name, description and image (#1415)
+
+
+## [5.19.2] - 2026-11-13
+### Fixed
+- docs: self-hosted Ethernal is out of beta (#1413)
+
+
+## [5.19.1] - 2026-11-13
+### Fixed
+- Live updates (websockets) work again on all explorers
+- SSL certificates are only issued for the main domain, direct subdomains and registered custom domains
+- The OP Stack "Challenge Period" setting is now saved
+- The Arbitrum Orbit page lists every field the Orbit setup needs
+### Changed
+- Landing pages use the maintained @unhead/vue head manager
+- CI actions upgraded off deprecated Node runtimes
+
+## [5.19.0] - 2026-11-13
+### Added
+- Block explorer guides: create a block explorer, self-host with Docker, OP Stack and Arbitrum Orbit setup
+### Changed
+- Clearer search titles and descriptions on the homepage, launch, pricing and comparison pages
+- Signup attribution: the dashboard now reports analytics again (only on app.tryethernal.com)
+### Fixed
+- Unknown pages on tryethernal.com return a real 404 page instead of the homepage
+- www.tryethernal.com redirects to tryethernal.com
+- The App Chains page no longer returns an error
+- Structured data (FAQ, pricing, breadcrumbs) is now included in landing pages
+
+## [5.18.7] - 2026-11-13
+### Fixed
+- chore(blog): wind down automated blog pipeline, noindex posts without search traction (#1409)
+- ci: retry Fly deploys in release_back on transient API errors (#1408)
+
+
+## [5.18.6] - 2026-11-12
+### Fixed
+- ci: build arm64 release images on a native arm64 runner (#1407)
+
+
+## [5.18.5] - 2026-11-12
+### Fixed
+- Self-hosted Docker images: each release tag on Docker Hub now includes both amd64 and arm64 builds (previously only one architecture per tag), and `latest` now tracks the newest release. If you run on `latest`, back up Postgres before `make update`: this release moves `latest` from a May 2025 build to the current one.
+
+## [5.18.4] - 2026-11-12
+### Fixed
+- Self-hosted: stalled-block checks no longer fail on every block trying to queue hosted-only billing work (#1403)
+- Self-hosted: an explorer's sync process now restarts after a host or PM2 restart instead of being silently skipped when only one explorer exists; existing installs recover automatically within a few minutes of upgrading (#1404)
+
+## [5.18.3] - 2026-11-06
+### Fixed
+- fix(monitoring): stop paging on a single slow WAL upload (#1400)
+
+
+## [5.18.2] - 2026-11-03
+### Removed
+- Lisk chain page and all Lisk mentions on the landing site and blog (old Lisk links now redirect to the OP Stack page)
+
+
+## [5.18.1] - 2026-10-26
+### Fixed
+- Frontend deploy failing because the app build ran out of memory
+
+
+## [5.18.0] - 2026-10-26
+### Added
+- Interactive API reference on every public explorer at /docs/api, and a central reference at tryethernal.com/docs/api
+- Public explorer API: call any public explorer's API on its own domain (or with the explorer slug as `apikey`), no workspace parameters needed
+- Etherscan-compatible actions: account balance/balancemulti/txlist, transaction getstatus/gettxreceiptstatus, block getblocknumberbytime and logs getLogs
+- Contract verification now also works on `<slug>.tryethernal.com` explorer domains without an `apikey`
+
+
+## [5.17.278] - 2026-10-25
+### Fixed
+- blog: publish - The 12% Problem: What Actually Helps Humans Catch Business-Logic Bugs
+
+
+## [5.17.277] - 2026-10-23
+### Fixed
+- blog: publish - The Security Scanner You Trust Was Never Benchmarked
+
+
+## [5.17.276] - 2026-10-21
+### Fixed
+- blog: publish - RANCID, Not ACID: A New Framework for Why Cross-Chain Systems Keep Failing
+
+
+## [5.17.275] - 2026-10-19
+### Fixed
+- blog: publish - Ethereum's Gas Limit Jumped 5x. Your Keeper Bots Didn't Notice.
+
+
+## [5.17.274] - 2026-10-16
+### Fixed
+- fix(blocks): only show rollup status on workspaces with an Orbit config (#1390)
+
+
+## [5.17.273] - 2026-10-15
+### Fixed
+- blog: publish - The Config Line That Cost $292 Million
+
+
+## [5.17.272] - 2026-10-13
+### Fixed
+- blog: publish - The Two Functions That Make a Modular Proxy Legible: ERC-8167
+
+
+## [5.17.271] - 2026-10-01
+### Fixed
+- blog: publish - 720 IP Addresses Is All It Takes to Isolate an Ethereum Node in 2026
+
+
+## [5.17.270] - 2026-09-27
+### Fixed
+- blog: publish - Four Slots, Sixteen Chunks: Inside EIP-7864 and the New Cost of Contract Storage Layout
+
+
+## [5.17.269] - 2026-09-13
+### Fixed
+- blog: publish - Ethereum's Block Gossip Has a Bandwidth Problem. The Fix Trades Away Security on Purpose.
+
+
+## [5.17.268] - 2026-09-09
+### Fixed
+- blog: publish - One Agent Contract, Six Draft Standards: Ethereum's Composability Tax
+
+
+## [5.17.267] - 2026-09-07
+### Fixed
+- blog: publish - Ethereum Fixed Its Block-Broadcast Speed Problem. It Just Found a Second Deadline to Worry About.
+
+
+## [5.17.266] - 2026-09-05
+### Fixed
+- blog: publish - The Transaction State Your Block Explorer Can't See Yet
+
+
+## [5.17.265] - 2026-08-23
+### Fixed
+- blog: publish - The DEX Trade That Was Never on a DEX
+
+
 ## [5.17.264] - 2026-08-13
 ### Fixed
 - fix(sync): stop a single out-of-range field from losing the whole block (#1367)

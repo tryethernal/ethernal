@@ -115,7 +115,7 @@ exports[`MigrateExplorerModal.vue > Should display plan selector if trial not av
     <div class="v-card-title">Setup up your explorer</div>
     <div class="v-card-text"> You've already used your free trial, please choose a plan below to finalize your explorer. <div>To setup crypto payment (Team plan or above), reach out to contact@tryethernal.com.</div>
     </div>
-    <explorer-plan-selector-stub explorerid="1" stripesuccessurl="http://app.ethernal.local:8080/overview?justMigrated=1" stripecancelurl="http://app.ethernal.local:8080/overview?explorerToken=token" bestvalueslug="explorer-150" istrialing="false" pendingcancelation="false"></explorer-plan-selector-stub>
+    <explorer-plan-selector-stub explorerid="1" demotoken="token" stripesuccessurl="http://app.ethernal.local:8080/overview?justMigrated=1" stripecancelurl="http://app.ethernal.local:8080/overview?explorerToken=token" bestvalueslug="explorer-150" istrialing="false" pendingcancelation="false"></explorer-plan-selector-stub>
     <!---->
     <!----><span class="v-card__underlay"></span>
   </div>

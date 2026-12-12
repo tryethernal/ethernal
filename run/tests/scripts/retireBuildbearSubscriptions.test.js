@@ -4,10 +4,11 @@ const path = require('path');
 
 const { retire, parseArgs } = require('../../scripts/retireBuildbearSubscriptions');
 
-const makeSubscription = (id, chain, { failStopSync = false } = {}) => ({
+const makeSubscription = (id, chain, { failStopSync = false, stripeId = null } = {}) => ({
     id,
     explorerId: id * 10,
     stripePlanId: 7,
+    stripeId,
     status: 'active',
     createdAt: new Date('2025-01-01T00:00:00Z'),
     explorer: {
@@ -51,9 +52,9 @@ describe('retireBuildbearSubscriptions', () => {
         expect(exportFiles()).toHaveLength(1);
         const exported = JSON.parse(fs.readFileSync(result.exportPath, 'utf8'));
         expect(exported).toEqual([
-            { subscriptionId: 1, explorerId: 10, workspaceId: 100, workspaceChain: 'buildbear', stripePlanId: 7, status: 'active', createdAt: '2025-01-01T00:00:00.000Z' },
-            { subscriptionId: 2, explorerId: 20, workspaceId: 200, workspaceChain: 'buildbear', stripePlanId: 7, status: 'active', createdAt: '2025-01-01T00:00:00.000Z' },
-            { subscriptionId: 3, explorerId: 30, workspaceId: 300, workspaceChain: 'ethereum', stripePlanId: 7, status: 'active', createdAt: '2025-01-01T00:00:00.000Z' }
+            { subscriptionId: 1, explorerId: 10, workspaceId: 100, workspaceChain: 'buildbear', stripePlanId: 7, stripeId: null, status: 'active', createdAt: '2025-01-01T00:00:00.000Z' },
+            { subscriptionId: 2, explorerId: 20, workspaceId: 200, workspaceChain: 'buildbear', stripePlanId: 7, stripeId: null, status: 'active', createdAt: '2025-01-01T00:00:00.000Z' },
+            { subscriptionId: 3, explorerId: 30, workspaceId: 300, workspaceChain: 'ethereum', stripePlanId: 7, stripeId: null, status: 'active', createdAt: '2025-01-01T00:00:00.000Z' }
         ]);
         expect(log).toHaveBeenCalledWith(expect.stringContaining('3 "Buildbear Live" subscription(s) found'));
         expect(log).toHaveBeenCalledWith(expect.stringContaining('SKIP subscription 3'));
@@ -74,6 +75,24 @@ describe('retireBuildbearSubscriptions', () => {
         });
         expect(subscriptions[2].destroy).not.toHaveBeenCalled();
         expect(subscriptions[2].explorer.stopSync).not.toHaveBeenCalled();
+    });
+
+    it('Exports the stripeId and never removes a Stripe-billed subscription, even on a buildbear workspace', async () => {
+        const billed = makeSubscription(4, 'buildbear', { stripeId: 'sub_123' });
+        subscriptions.push(billed);
+        const reportedBeforeAnyRemoval = [];
+        subscriptions[0].destroy.mockImplementation(async () => {
+            reportedBeforeAnyRemoval.push(log.mock.calls.some(call => /SKIP subscription 4.*Stripe.*sub_123/.test(call[0])));
+        });
+
+        const result = await run({ confirm: true });
+
+        expect(JSON.parse(fs.readFileSync(result.exportPath, 'utf8')).find(row => row.subscriptionId === 4).stripeId).toBe('sub_123');
+        expect(result.skipped.map(row => row.subscriptionId)).toEqual([3, 4]);
+        expect(result.removed).toBe(2);
+        expect(billed.destroy).not.toHaveBeenCalled();
+        expect(billed.explorer.stopSync).not.toHaveBeenCalled();
+        expect(reportedBeforeAnyRemoval).toEqual([true]);
     });
 
     it('Does not remove anything and fails if the export cannot be written', async () => {

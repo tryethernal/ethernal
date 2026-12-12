@@ -2,6 +2,13 @@
 
 Complete reference for the automated marketing pipeline: blog content, Twitter, drip emails, and tracking.
 
+> **Status (2026-11-13): the blog draft pipeline, weekly trend scan and tweet pipeline are wound down.**
+> Over ~8 months, ~78 automated posts earned ~35 Google clicks and no attributable signups, and the
+> draft pipeline failed ~70% of runs from August on. The GitHub Actions schedules were removed (manual
+> `workflow_dispatch` still works); the tweet pipeline last posted on 2026-05-13. Posts that never earned
+> search impressions carry `noindex: true` in frontmatter (robots noindex + excluded from the sitemap).
+> The sections below describe the pipeline as it was built.
+
 ## Architecture Overview
 
 ```
@@ -19,8 +26,8 @@ Tweet Pipeline (5x/day, Hetzner server)
   → Queued → Published via Twitter API v2
 
 Drip Emails (on demo creation, app server)
-  → 6-step sequence over 7 days via Mailjet
-  → Profile enrichment (linkup.so + Claude CLI)
+  → 4 fixed-copy emails over 7 days via Mailjet (steps 1, 4, 5, 6)
+  → Profile enrichment (linkup.so + Claude CLI) kept for sales follow-up, no longer used in emails
   → PostHog tracking (sent/opened/clicked)
 
 Tracking Flywheel (PostHog)
@@ -301,54 +308,65 @@ Reads unread threads from AgentMail inbox (`ethernal@agentmail.to`), scores stor
 
 ## Drip Email Campaign (App Server)
 
-6-step email sequence sent to demo explorer creators via Mailjet.
+4-email sequence sent to demo explorer creators via Mailjet. Fixed copy, no AI-written text (redesigned 2026-12; steps 2 and 3 were removed, the others kept their numbers).
 
 ### Lifecycle
 
 ```
-Demo Created → 6-row schedule in demo_drip_schedules
-  → processDripEmails (every 15 min) finds pending → enqueues sendDripEmail
-  → Mailjet sends email → webhooks report opens/clicks → PostHog
+Demo Created → 4-row schedule in demo_drip_schedules (steps 1, 4, 5, 6)
+  → step 1 is also enqueued directly by POST /api/demo/explorers
+  → processDripEmails (every 15 min) finds due rows → enqueues sendDripEmail
+  → sendDripEmail claims the row (conditional UPDATE of sentAt), then sends via Mailjet
+  → webhooks report opens/clicks → PostHog
   → Day 7: explorer expires (48h grace via deleteAfter on workspace)
   → removeExpiredExplorers deletes workspace → PostHog explorer:demo_expired
 ```
+
+Rows are skipped (never sent, never retried) when:
+- the explorer migrated (`isDemo = false`) or the person unsubscribed;
+- the step no longer exists (pending rows of steps 2 and 3 from before the redesign);
+- the demo is **permanent**: its plan has no `expiresAfter` capability (e.g. `demo-permanent`), or it has no plan. Steps 4, 5 and 6 are skipped for those, step 1 is still sent. This is the same rule `removeExpiredExplorers` uses to decide what expires.
+
+A failed Mailjet call releases the claim and fails the job; the row is picked up again on the next 15-minute run.
 
 ### Key Files
 
 | File | Purpose |
 |------|---------|
-| `run/jobs/processDripEmails.js` | Recurring job (15 min), finds pending emails, enqueues sendDripEmail |
-| `run/jobs/sendDripEmail.js` | Sends single email via Mailjet, tracks in PostHog |
-| `run/jobs/enrichDemoProfile.js` | At demo creation: linkup.so research + Claude CLI copy generation |
+| `run/jobs/processDripEmails.js` | Recurring job (15 min), finds due rows, skips the ones above, enqueues sendDripEmail. Fails (after processing the rest) if a row failed. |
+| `run/jobs/sendDripEmail.js` | Claims the row, sends one email via Mailjet with `List-Unsubscribe` headers, tracks in PostHog |
+| `run/jobs/enrichDemoProfile.js` | At demo creation: linkup.so research + Claude CLI copy generation. Stored on the explorer; **not read by any email** |
 | `run/lib/enrichment.js` | Domain resolution, linkup.so API, free email/public RPC provider filters |
-| `run/emails/drip-content.js` | 6-step email content generator (subjects, bodies, CTAs) |
+| `run/emails/drip-content.js` | Content for steps 1, 4, 5, 6 (subjects, bodies, CTAs) and the send offsets. `PLANS` and `TRIAL` at the top hold the plan prices and the trial wording |
+| `run/emails/drip-base.html` | Shared HTML template (table layout, inline styles, dark mode). Also used by the two trial account emails (`utmSource`, `footerReason` and the unsubscribe link are placeholders) |
+| `run/emails/trial-content.js`, `run/jobs/sendTrialEmail.js` | Account emails around the end of a trial, no unsubscribe link: `trial_ending` (Stripe `customer.subscription.trial_will_end`, trials without a payment method only) and `sync_stopped` (explorer stopped syncing; says whether the trial or the paid plan ended) |
 | `run/models/demodripschedule.js` | Sequelize model for `demo_drip_schedules` table |
 | `run/webhooks/mailjet.js` | `POST /webhooks/mailjet` for open/click → PostHog |
-| `run/api/demo.js` | `GET /api/demo/unsubscribe` endpoint |
+| `run/api/demoUnsubscribe.js` | `GET` (footer link) and `POST` (one-click, RFC 8058) `/api/demo/unsubscribe` |
 
 ### Email Steps
 
-| Step | Timing | Format | Content | Links to |
-|------|--------|--------|---------|----------|
-| 1 | +1h | Plain text (transactional) | Welcome, quick-start tips | Explorer |
-| 2 | +1d | Branded HTML | Feature highlights | Explorer |
-| 3 | +2d | Branded HTML | Enriched: tailored benefits | Migration flow (`?explorerToken=<jwt>`) |
-| 4 | +3d | Branded HTML | Enriched: company context | Migration flow |
-| 5 | +5d | Branded HTML | Enriched: expiration warning | Migration flow |
-| 6 | +6d | Branded HTML | Enriched: recovery hook | Migration flow |
+All emails are HTML with a plain-text part. Offsets come from `SEND_OFFSET_HOURS` in `drip-content.js`.
 
-Steps 2-6 use `drip-base.html` template. Unsubscribe uses AES-256-CBC tokens (format: `IV.ciphertext`, URL-safe base64).
+| Step | Timing | Subject | Button | Links to |
+|------|--------|---------|--------|----------|
+| 1 | +0h | Your Ethernal demo is live | Open explorer | Explorer |
+| 4 | +72h | Keeping your demo: plans and prices | Keep my explorer | Migration flow (`?explorerToken=<jwt>`) |
+| 5 | +120h | Your demo goes offline in 2 days | Keep my explorer | Migration flow |
+| 6 | +168h | Your demo is offline and will be deleted in 48 hours | Keep my explorer | Migration flow |
+
+Unsubscribe uses AES-256-CBC tokens (format: `IV.ciphertext`, URL-safe base64). Every email carries `List-Unsubscribe: <unsubscribe URL>` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`; Mailjet only adds its own header when none is set.
 
 ### Enrichment
 
-At demo creation, `enrichDemoProfile` researches the company:
+Not used in the emails any more (the copy is fixed text). `enrichDemoProfile` still runs at demo creation and stores its result on the explorer for sales follow-up. It researches the company:
 - Domain resolution: email domain first, RPC URL domain fallback
 - Skips free email providers (gmail, hotmail, etc.) and public RPC providers
 - Calls linkup.so API for company research
 - Calls `claude -p` CLI for personalized copy generation
 - Results stored in `explorer.enrichment` JSON column
 - Caches per domain for 7 days
-- Fields: `companyContext` (step 4), `tailoredBenefits` (step 3), `expirationWarning` (step 5), `recoveryHook` (step 6)
+- Fields: `companyContext`, `tailoredBenefits`, `expirationWarning`, `recoveryHook` (formerly fed steps 4, 3, 5, 6)
 
 ### Env Vars
 
@@ -372,6 +390,16 @@ Feature flag: `isDripEmailEnabled()` in `run/lib/flags.js`.
 
 ### Identity & attribution
 
+- **The app resets the PostHog identity only when there is an identified user to drop.** `src/stores/user.js` `updateUser(null)` calls `posthog.reset()` only if `posthog.get_property('$user_state') === 'identified'` (logout, expired session). A logged-out page load must not reset: the shared `.tryethernal.com` cookie carries the landing/blog visitor's anonymous id and first-touch data (`$initial_*` UTM and referrer) into signup, and a reset destroys both. `tests/unit/stores/user.spec.js` pins the property name, so an SDK upgrade that drops `$user_state` fails CI.
+- **Landing/blog events are personless** (`person_profiles: 'identified_only'`), so they carry no person properties. Channel reports on anonymous visitors must use event properties (`$referring_domain`, `utm_*`) or `$session_entry_*`, not `$initial_*` person properties, which show "(direct)" by design.
+
+### App build args & host allowlist
+
+- **The app only sends events if its build has PostHog env vars.** `Dockerfile.caddyfile` (app-build stage) takes `VITE_POSTHOG_API_KEY`, `VITE_POSTHOG_API_HOST` and `VITE_POSTHOG_ALLOWED_HOSTS`; the `deploy_caddy` job in `.github/workflows/test_and_deploy.yml` passes them as literal build args (`phc_...` project key = public, write-only; host `/ingest`, the Caddy proxy; allowlist `app.tryethernal.com`).
+- **Host allowlist.** The same SPA bundle is served on every public explorer subdomain and custom domain, which must never send events. `src/plugins/posthog.js` initialises only if key + host are set AND (`VITE_POSTHOG_ALLOWED_HOSTS` is unset OR `window.location.hostname` is in that comma-separated list, trimmed, case-insensitive). Otherwise `$posthog` is a no-op stub and `window.posthog` stays undefined. Self-hosted builds (`Dockerfile.frontend`) set none of these and stay analytics-free.
+- **No cookie domain is set on purpose:** posthog-js's default cross-subdomain cookie on `.tryethernal.com` is what joins the landing/blog anonymous id to the app session, and `identify(String(user.id))` then merges it with the backend's `auth:user_signup` person.
+- **History:** the app sent no PostHog events from 2026-03-04 (#4f58125 moved the app build from Netlify to `Dockerfile.caddyfile`, dropping the env vars) until this fix shipped, so no landing/blog visit could be joined to a signup in that window.
+
 - **Frontend distinct_id is anonymous on first load.** It only gets bridged to the backend user id once `posthog.identify(String(user.id), {email, plan})` runs.
 - **Bridge lives in `src/stores/user.js` `updateUser()`** — fires on signin, signup, and any user refresh. `posthog.reset()` runs on logout. `window.posthog` is set in `src/plugins/posthog.js` so all the `window.posthog.capture(...)` calls in onboarding components find a real client.
 - **Without `identify()`, no funnel from a marketing surface to `auth:user_signup` / `workspace:workspace_create` / `explorer:subscription_create` will work** — those backend events use the numeric user id as `distinctId` and live in a different namespace from the anonymous landing cookie.
@@ -388,7 +416,7 @@ Every outbound link we control carries `utm_source` + `utm_medium` + `utm_campai
 | `landing` | `navbar` / `mobile_nav` / `footer` | `signin` / `get_started` | `landing/src/components/LandingNavbar.vue`, `LandingFooter.vue` |
 | `blog` | `footer` / `mid_article_cta` / `end_article_cta` | `signin` / `<post.id>` | `blog/src/components/Footer.astro`, `blog/src/layouts/PostLayout.astro` |
 | `twitter` | `social` | `blog_promo` | `tweet-pipeline/promote-blog.sh` |
-| `drip` | `email` | `demo_drip_step_<N>` / `brand_header` / `brand_footer` | `run/jobs/sendDripEmail.js`, `run/emails/drip-base.html` |
+| `drip` | `email` | `demo_drip_step_<N>` (every link, header and footer included; `utm_content` = `cta` / `header` / `footer` / `pricing`) | `run/jobs/sendDripEmail.js`, `run/emails/drip-content.js`, `run/emails/drip-base.html` |
 | `transactional` | `email` | `demo_ready` | `run/jobs/sendDemoExplorerLink.js` |
 | `prospect` | `email` | `cold` / `followup_<N>` | `run/jobs/sendProspectEmail.js` (regex post-processor on AI body) |
 | `tool` | `inline_cta` | `<tool_name>` | `landing/src/pages/tools/*.vue` |
@@ -399,10 +427,10 @@ When adding a new outbound link to a tryethernal.com surface from anywhere we co
 
 | Event | Source | Properties |
 |-------|--------|------------|
-| `auth:user_signup` | `run/jobs/processUser.js` | $set: email, plan, can_trial |
+| `auth:user_signup` | `run/jobs/processUser.js`, enqueued once by the `User` afterCreate hook (`run/models/user.js`) | $set: email, plan, can_trial; source, flow, chain (passed by the caller as the `signupContext` create option, default source `direct`) |
 | `auth:user_signin` | `run/api/users.js` | (none) |
 | `workspace:workspace_create` | `run/models/workspace.js` afterCreate hook | (none) |
-| `explorer:explorer_create` | `run/models/explorer.js` afterCreate hook | is_demo, onboarding_source, chain |
+| `explorer:explorer_create` | `run/models/explorer.js` afterCreate hook | is_demo, onboarding_source (`onboarding` or `dashboard`), chain (caller-supplied, null if none); both come from the create options set in `User.createExplorerFromOptions` |
 | `explorer:subscription_create` | `run/models/stripesubscription.js` | is_demo, plan_slug, status, is_onboarding |
 | `explorer:subscription_update` | `run/models/stripesubscription.js` | is_demo, plan_slug, status |
 | `explorer:subscription_delete` | `run/models/stripesubscription.js` | is_demo, plan_slug |

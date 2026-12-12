@@ -19,8 +19,8 @@ const { encrypt, firebaseHash, encode } = require('../lib/crypto');
 const { sanitize, withTimeout } = require('../lib/utils');
 const { ProviderConnector } = require('../lib/rpc');
 const db = require('../lib/firebase');
-const { enqueue } = require('../lib/queue');
 const { managedError, unmanagedError } = require('../lib/errors');
+const { isChainAllowed } = require('../lib/chains');
 
 const setupRateLimit = rateLimit({
     windowMs: 60 * 1000,
@@ -67,8 +67,8 @@ router.post('/setup', setupRateLimit, async (req, res, next) => {
         // Validate RPC for public path before creating anything
         let networkId;
         if (data.path === 'public') {
-            const provider = new ProviderConnector(data.rpcServer);
             try {
+                const provider = new ProviderConnector(data.rpcServer);
                 networkId = await withTimeout(provider.fetchNetworkId());
             } catch {
                 networkId = null;
@@ -76,6 +76,10 @@ router.post('/setup', setupRateLimit, async (req, res, next) => {
 
             if (!networkId)
                 return managedError(new Error("Our servers can't query this RPC. Please use an RPC that is reachable from the internet."), req, res);
+
+            const allowed = await isChainAllowed(networkId);
+            if (!allowed)
+                return managedError(new Error('You can\'t create a demo with this network id (' + networkId + '). If you\'d still like an explorer for this chain. Please reach out to contact@tryethernal.com, and we\'ll set one up for you.'), req, res);
         }
 
         // Generate API key
@@ -109,6 +113,10 @@ router.post('/setup', setupRateLimit, async (req, res, next) => {
             plan: plan,
             passwordSalt,
             passwordHash
+        }, {
+            source: 'onboarding',
+            flow: data.path,
+            chain: data.chainParam || null
         });
 
         // Create workspace and explorer
@@ -116,7 +124,11 @@ router.post('/setup', setupRateLimit, async (req, res, next) => {
         if (data.path === 'public') {
             // createExplorerFromOptions creates its own workspace internally,
             // so we don't create one separately (would cause duplicate name error)
-            const stripePlan = await db.getStripePlan(getDefaultPlanSlug());
+            // A wizard explorer belongs to a real signed-up user: it starts on the free Starter plan, which never
+            // expires. The default plan (demo) expires after 7 days and the explorer would be deleted 48h later.
+            // "Continue with Free" therefore needs no plan change, and a paid trial moves it from here (startTrial).
+            // Without Stripe (self-hosted) the default plan stays in charge.
+            const stripePlan = await db.getStripePlan(isStripeEnabled() ? 'free' : getDefaultPlanSlug());
 
             const options = sanitize({
                 name: data.explorerName,
@@ -158,14 +170,6 @@ router.post('/setup', setupRateLimit, async (req, res, next) => {
 
         // Generate auth token
         const token = encode({ firebaseUserId: uid, apiKey });
-
-        // Enqueue processUser job
-        await enqueue('processUser', `processUser-${user.id}`, {
-            id: user.id,
-            source: 'onboarding',
-            flow: data.path,
-            chain: data.chainParam || null
-        });
 
         const response = { token, user, workspace };
         if (explorer)
