@@ -218,4 +218,12 @@ describe('retireBuildbearSubscriptions', () => {
             fs.rmSync(repoRoot, { recursive: true, force: true });
         }
     });
+    it('Refuses an export directory inside the backend source directory even without a git checkout', async () => {
+        const appRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-app-'));
+        try {
+            await expect(run({ repoRoot: null, appRoot, outDir: path.join(appRoot, 'exports') })).rejects.toThrow('inside the repository');
+        } finally {
+            fs.rmSync(appRoot, { recursive: true, force: true });
+        }
+    });
 });

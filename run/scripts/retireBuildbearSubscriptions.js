@@ -17,7 +17,7 @@
  *   timestamped file per run and never overwrites an earlier one. Nothing is written when there is
  *   nothing to remove, so a re-run (idempotent) cannot clobber the record.
  * - When run from a git checkout, `--out` must be outside it (the repo is public; the export holds customer ids).
- *   In the backend image there is no checkout, so any directory is accepted.
+ *   It must never be inside the backend source directory either (e.g. /app in the images or the dev mount).
  * - A removal deletes the subscription row and stops the explorer's sync, like cancelling a
  *   subscription without Stripe billing does. Unlike the product path it emits NO
  *   `explorer:subscription_delete` analytics event, so these don't count as customer churn.
@@ -54,6 +54,8 @@ const findRepoRoot = start => {
     }
 };
 const REPO_ROOT = findRepoRoot(__dirname);
+/** The backend source directory (run/ in a checkout, /app in the images). */
+const APP_ROOT = path.resolve(__dirname, '..');
 
 /**
  * Throws if `dir` is inside `repoRoot`.
@@ -90,14 +92,17 @@ const assertOutsideRepo = (dir, repoRoot) => {
  * @param {string} params.outDir - Directory (outside the repo) receiving the export file
  * @param {boolean} [params.confirm=false] - Remove the subscriptions; otherwise dry run
  * @param {string} [params.repoRoot] - Repository root, overridable for tests
+ * @param {string} [params.appRoot] - Backend source directory, overridable for tests
  * @param {Function} [params.log] - Output function
  * @param {Function} [params.checkRedis] - Resolves when Redis answers, rejects otherwise (called once before any removal)
  * @returns {Promise<{found: number, exportPath: string|null, removed: number, skipped: Object[], failures: Object[]}>}
  * @throws {Error} If the plan can't be found uniquely, the export dir is invalid or the export can't be written
  */
-const retire = async ({ StripePlan, StripeSubscription, outDir, confirm = false, repoRoot = REPO_ROOT, log = console.log, checkRedis }) => {
+const retire = async ({ StripePlan, StripeSubscription, outDir, confirm = false, repoRoot = REPO_ROOT, appRoot = APP_ROOT, log = console.log, checkRedis }) => {
     if (!outDir)
         throw new Error('Missing parameter: outDir');
+    // Never inside the backend source directory either (it is the mounted checkout in the dev Docker setup, where .git is not visible)
+    assertOutsideRepo(outDir, appRoot);
     if (repoRoot)
         assertOutsideRepo(outDir, repoRoot);
 
