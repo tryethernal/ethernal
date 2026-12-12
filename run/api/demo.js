@@ -12,7 +12,7 @@
 
 const express = require('express');
 const axios = require('axios');
-const { getDemoUserId, getDefaultPlanSlug, getAppDomain, getDemoTrialSlug, getStripeSecretKey, getDefaultExplorerTrialDays, whitelistedNetworkIdsForDemo, maxDemoExplorersForNetwork, getDiscordDemoExplorerChannelWebhook, getLinkupApiKey, getAnthropicApiKey } = require('../lib/env');
+const { getDemoUserId, getDefaultPlanSlug, getAppDomain, getDemoTrialSlug, getStripeSecretKey, getDefaultExplorerTrialDays, whitelistedNetworkIdsForDemo, maxDemoExplorersForNetwork, getDiscordDemoExplorerChannelWebhook } = require('../lib/env');
 const stripe = require('stripe')(getStripeSecretKey());
 const { generateSlug } = require('random-word-slugs');
 const router = express.Router();
@@ -27,6 +27,7 @@ const db = require('../lib/firebase');
 const { managedError, unmanagedError } = require('../lib/errors');
 const { isChainAllowed } = require('../lib/chains');
 const logger = require('../lib/logger');
+const { DEMO_ALREADY_CLAIMED } = require('../lib/demoLifecycle');
 const { isDripEmailEnabled, isProspectingEnabled } = require('../lib/flags');
 const Analytics = require('../lib/analytics');
 const analytics = new Analytics();
@@ -220,7 +221,16 @@ router.post('/migrateExplorerToFreePlan', authMiddleware, async (req, res, next)
         if (!plan || plan.price !== 0)
             return managedError(new Error('Could not find plan.'), req, res);
 
-        await db.migrateDemoExplorerToFreePlan(explorer.id, user.id, plan);
+        try {
+            await db.migrateDemoExplorerToFreePlan(explorer.id, user.id, plan);
+        } catch(error) {
+            // Someone else claimed the explorer between the check above and the claim
+            if (error.code === DEMO_ALREADY_CLAIMED)
+                return managedError(new Error('This token has already been used. Please create another demo explorer and try again.'), req, res);
+            throw error;
+        }
+
+        analytics.track(user.id, 'explorer:demo_migrate', { is_trial: false, plan_slug: plan.slug });
 
         // Cancel any pending drip emails now that the explorer is kept
         await db.skipDripEmailsForExplorer(explorer.id);
@@ -331,20 +341,6 @@ router.post('/explorers', demoCreateHourlyLimit, demoCreateDailyLimit, async (re
             } catch (error) {
                 // Non-blocking: drip schedule failure should not break demo creation
                 logger.error(error.message, { location: 'api.demo.createDripSchedule', explorerId: explorer.id, error });
-            }
-
-            // Enqueue profile enrichment (async, independent of drip emails)
-            if (getLinkupApiKey() && getAnthropicApiKey()) {
-                try {
-                    await enqueue('enrichDemoProfile', `enrichDemoProfile-${explorer.id}`, {
-                        explorerId: explorer.id,
-                        email: data.email,
-                        rpcServer: data.rpcServer,
-                        networkId: networkId ? String(networkId) : null
-                    });
-                } catch (error) {
-                    logger.error(error.message, { location: 'api.demo.enrichDemoProfile', explorerId: explorer.id, error });
-                }
             }
 
             // Capture demo profile for prospecting pipeline
