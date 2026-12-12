@@ -1,6 +1,7 @@
 import flushPromises from 'flush-promises';
 
 import Settings from '@/components/Settings.vue';
+import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 
 describe('Settings.vue', () => {
     beforeEach(async () => {
@@ -135,5 +136,67 @@ describe('Settings.vue', () => {
 
         expect(confirmMock).toHaveBeenCalled();
         expect(resetWorkspaceMock).toHaveBeenCalled();
+    });
+
+    describe('Transactions Tracing', () => {
+        const mountSettings = () => mount(Settings, {
+            global: {
+                stubs: ['Workspace-List', 'Billing', 'Account'],
+                plugins: [createTestingPinia({
+                    initialState: {
+                        currentWorkspace: { id: 1, name: 'Hardhat', rpcServer: 'http://localhost:8545', tracing: 'hardhat' }
+                    }
+                })],
+                mocks: {
+                    $route: { query: { tab: 'workspace' }}
+                }
+            }
+        });
+
+        const clickAdvancedUpdate = async wrapper => {
+            const button = wrapper.findAll('button').find(b => b.text() == 'Update' && !b.attributes('id'));
+            await button.trigger('click');
+            await flushPromises();
+        };
+
+        beforeEach(() => {
+            vi.spyOn(server, 'getImportedAccounts').mockResolvedValueOnce({ data: [] });
+        });
+
+        it('Should label the options by where traces come from, without naming a single tool', async () => {
+            const wrapper = mountSettings();
+            await flushPromises();
+
+            expect(wrapper.vm.advancedOptionsDesc[0].choices).toEqual([
+                { label: 'Disabled', slug: 'disabled' },
+                { label: 'Sent from my machine (browser sync, CLI, Hardhat plugin)', slug: 'hardhat' },
+                { label: 'Fetched by Ethernal from the RPC (public explorers)', slug: 'other' }
+            ]);
+        });
+
+        it('Should restart browser sync once the new tracing value is saved', async () => {
+            const updateWorkspaceSettingsMock = vi.spyOn(server, 'updateWorkspaceSettings').mockResolvedValueOnce({});
+            const wrapper = mountSettings();
+            await flushPromises();
+            const currentWorkspaceStore = useCurrentWorkspaceStore();
+
+            wrapper.vm.settings.tracing = 'disabled';
+            await clickAdvancedUpdate(wrapper);
+
+            expect(updateWorkspaceSettingsMock).toHaveBeenCalledWith({ advancedOptions: { tracing: 'disabled' }});
+            expect(currentWorkspaceStore.updateCurrentWorkspace).toHaveBeenCalledWith(expect.objectContaining({ tracing: 'disabled' }));
+            expect(currentWorkspaceStore.restartBrowserSync).toHaveBeenCalledTimes(1);
+        });
+
+        it('Should not restart browser sync if saving the tracing value failed', async () => {
+            vi.spyOn(server, 'updateWorkspaceSettings').mockRejectedValueOnce(new Error('nope'));
+            const wrapper = mountSettings();
+            await flushPromises();
+            const currentWorkspaceStore = useCurrentWorkspaceStore();
+
+            await clickAdvancedUpdate(wrapper);
+
+            expect(currentWorkspaceStore.restartBrowserSync).not.toHaveBeenCalled();
+        });
     });
 });

@@ -22,6 +22,7 @@ const PM2 = require('../lib/pm2');
 const { getPm2Host, getPm2Secret } = require('../lib/env');
 const router = express.Router();
 const { managedError, unmanagedError } = require('../lib/errors');
+const { DEFAULT_PRIVATE_TRACING } = require('../lib/tracing');
 
 /**
  * Retrieves the list of token transfers for a workspace
@@ -143,7 +144,8 @@ router.post('/', authMiddleware, async (req, res, next) => {
             rpcServer: data.workspaceData.rpcServer,
             settings: data.workspaceData.settings,
             public: data.workspaceData.public,
-            tracing: data.workspaceData.tracing,
+            // Private workspaces trace by default (client-pushed traces); public explorers keep their own default
+            tracing: data.workspaceData.tracing || (data.workspaceData.public ? undefined : DEFAULT_PRIVATE_TRACING),
             dataRetentionLimit: user.defaultDataRetentionLimit,
             erc721LoadingEnabled: false
         }));

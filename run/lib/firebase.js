@@ -16,6 +16,7 @@ const logger = require('./logger');
 const { firebaseHash }  = require('./crypto');
 const { ORBIT_L2_TO_L1_LOG_TOPIC } = require('../constants/orbit');
 const { sanitize, withTimeout } = require('./utils');
+const { isTracingEnabled } = require('./tracing');
 
 const ACTIVE_WALLET_COUNT_CACHE_TTL_SECONDS = 300;
 // Shared Redis client uses maxRetriesPerRequest: null, so commands queue indefinitely
@@ -3283,7 +3284,7 @@ const getAddressTransactionStats = async (workspaceId, address) => {
 
     let stats = await workspace.getAddressTransactionStats(address) || {};
     stats.tokenTransferCount = await workspace.countAddressTokenTransfers(address);
-    if (workspace.tracing) {
+    if (isTracingEnabled(workspace.tracing)) {
         const traceStepCount = await workspace.countAddressTransactionTraceSteps(address);
         stats.internalTransactionCount = traceStepCount;
     }

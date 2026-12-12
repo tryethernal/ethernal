@@ -61,6 +61,16 @@ export const useCurrentWorkspaceStore = defineStore('currentWorkspace', {
             this.browserSyncEnabled = true;
         },
 
+        restartBrowserSync() {
+            const privateCurrentWorkspaceStore = usePrivateCurrentWorkspaceStore();
+            // Browser sync reads the tracing mode once, when it starts: restart it so a changed setting applies
+            if (!privateCurrentWorkspaceStore.rpcListenerWorker)
+                return;
+
+            this.stopBrowserSync();
+            this.startBrowserSync();
+        },
+
         stopBrowserSync() {
             const privateCurrentWorkspaceStore = usePrivateCurrentWorkspaceStore();
             privateCurrentWorkspaceStore.rpcListenerWorker.terminate();

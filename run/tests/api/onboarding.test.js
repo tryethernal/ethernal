@@ -126,7 +126,7 @@ describe(`POST ${BASE_URL}/setup`, () => {
                 );
                 expect(db.createWorkspace).toHaveBeenCalledWith(
                     expect.any(String),
-                    expect.objectContaining({ name: expect.any(String) })
+                    expect.objectContaining({ name: expect.any(String), public: false, tracing: 'hardhat' })
                 );
                 expect(db.setCurrentWorkspace).toHaveBeenCalled();
                 expect(enqueue).toHaveBeenCalledWith(

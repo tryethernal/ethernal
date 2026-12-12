@@ -66,7 +66,7 @@
                         </template>
                     </v-list-item>
 
-                    <v-list-item v-if="currentWorkspaceStore.tracing" :to="'/txsInternal'" title="Internal Transactions" :color="route.path === '/txsInternal' ? 'primary' : undefined">
+                    <v-list-item v-if="isTracingEnabled(currentWorkspaceStore.tracing)" :to="'/txsInternal'" title="Internal Transactions" :color="route.path === '/txsInternal' ? 'primary' : undefined">
                         <template v-slot:title>
                             <span class="text-body-2">Internal Transactions</span>
                         </template>
@@ -303,7 +303,7 @@
                                 </template>
                             </v-list-item>
 
-                            <v-list-item v-if="currentWorkspaceStore.tracing" :to="'/txsInternal'" title="Internal Transactions">
+                            <v-list-item v-if="isTracingEnabled(currentWorkspaceStore.tracing)" :to="'/txsInternal'" title="Internal Transactions">
                                 <template v-slot:title>
                                     <span class="text-body-2">Internal Transactions</span>
                                 </template>
@@ -551,6 +551,7 @@ import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import { useEnvStore } from '../stores/env';
 import { useExplorerStore } from '../stores/explorer';
 import { useUserStore } from '../stores/user';
+import { isTracingEnabled } from '../lib/tracing';
 import { useRoute } from 'vue-router';
 import WalletConnector from './WalletConnector.vue';
 

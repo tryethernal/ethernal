@@ -73,6 +73,7 @@ import { ref, computed, onMounted, onUnmounted, watch, inject } from 'vue';
 import { useTheme } from 'vuetify';
 import { useRouter } from 'vue-router';
 import { getBestContrastingColor } from '../lib/utils';
+import { isTracingEnabled } from '../lib/tracing';
 import TransactionOverview from './TransactionOverview.vue';
 import TransactionLogs from './TransactionLogs.vue';
 import TransactionInternalTxns from './TransactionInternalTxns.vue';
@@ -109,7 +110,7 @@ let pusherUnsubscribe = null;
 // Computed properties for improved null safety
 const hasLogs = computed(() => transaction.value.receipt && transaction.value.receipt.logCount > 0);
 const logCount = computed(() => transaction.value.receipt ? transaction.value.receipt.logCount : 0);
-const hasInternalTxns = computed(() => currentWorkspaceStore.tracing && transaction.value.internalTransactionCount && transaction.value.internalTransactionCount > 0);
+const hasInternalTxns = computed(() => isTracingEnabled(currentWorkspaceStore.tracing) && transaction.value.internalTransactionCount && transaction.value.internalTransactionCount > 0);
 
 // Initialize empty transaction with safe defaults
 const resetTransaction = () => {

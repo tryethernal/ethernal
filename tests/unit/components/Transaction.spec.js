@@ -252,4 +252,40 @@ describe('Transaction.vue', () => {
 
         expect(wrapper.html()).toMatchSnapshot();
     });
+
+    it.each([
+        ['disabled', false],
+        [null, false],
+        ['hardhat', true],
+        ['other', true]
+    ])('Should show the internal transactions tab only when tracing is on (tracing: %p)', async (tracing, expected) => {
+        vi.spyOn(server, 'getTransaction')
+            .mockResolvedValue({ data: {
+                ...USDCTransferTx,
+                block: { gasLimit: '1000' },
+                traceSteps: [],
+                formattedBalanceChanges: {},
+                tokenTransferCount: 2,
+                internalTransactionCount: 2,
+                receipt: { ...USDCTransferTx.receipt, status: 1 },
+            }});
+
+        const wrapper = mount(Transaction, {
+            props: {
+                hash: '0x05d709954d59bfaa43bcf629b0a415d30e56ab1400d96dc7bd0ed1664a702759'
+            },
+            global: {
+                stubs,
+                plugins: [router, createTestingPinia({
+                    initialState: {
+                        explorer: { id: 1, token: 'ETL' },
+                        currentWorkspace: { tracing }
+                    }
+                })]
+            }
+        });
+        await flushPromises();
+
+        expect(wrapper.text().includes('Internal Transactions (2)')).toBe(expected);
+    });
 });

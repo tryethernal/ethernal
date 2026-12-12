@@ -21,6 +21,7 @@ const { ProviderConnector } = require('../lib/rpc');
 const db = require('../lib/firebase');
 const { enqueue } = require('../lib/queue');
 const { managedError, unmanagedError } = require('../lib/errors');
+const { DEFAULT_PRIVATE_TRACING } = require('../lib/tracing');
 
 const setupRateLimit = rateLimit({
     windowMs: 60 * 1000,
@@ -145,6 +146,7 @@ router.post('/setup', setupRateLimit, async (req, res, next) => {
                 name: data.workspaceName || `${data.email}'s workspace`,
                 chain: data.chain || 'ethereum',
                 public: false,
+                tracing: DEFAULT_PRIVATE_TRACING,
                 rpcServer: data.rpcServer || 'http://localhost:8545',
                 networkId: networkId || data.networkId || '1'
             };

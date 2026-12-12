@@ -2485,7 +2485,7 @@ describe('getAddressTransactionStats', () => {
 
     it('Should return transaction stats', (done) => {
         jest.spyOn(Workspace, 'findByPk').mockResolvedValueOnce({
-            tracing: true,
+            tracing: 'hardhat',
             countAddressTokenTransfers: jest.fn().mockResolvedValueOnce(1),
             getAddressTransactionStats: jest.fn().mockResolvedValueOnce({
                 tokenTransferCount: 1,
@@ -2498,6 +2498,21 @@ describe('getAddressTransactionStats', () => {
                 expect(res).toEqual({ tokenTransferCount: 1, internalTransactionCount: 1 });
                 done();
             });
+    });
+
+    it('Should not count internal transactions when tracing is "disabled"', async () => {
+        const countAddressTransactionTraceSteps = jest.fn().mockResolvedValueOnce(1);
+        jest.spyOn(Workspace, 'findByPk').mockResolvedValueOnce({
+            tracing: 'disabled',
+            countAddressTokenTransfers: jest.fn().mockResolvedValueOnce(1),
+            getAddressTransactionStats: jest.fn().mockResolvedValueOnce({ tokenTransferCount: 1 }),
+            countAddressTransactionTraceSteps
+        });
+
+        const res = await db.getAddressTransactionStats(1, '0x123');
+
+        expect(res).toEqual({ tokenTransferCount: 1 });
+        expect(countAddressTransactionTraceSteps).not.toHaveBeenCalled();
     });
 
     it('Should return transaction stats without internal transactions', (done) => {

@@ -3,6 +3,7 @@
 self.window = self;
 import Api from '@/workers/api';
 import { parseCallTrace } from '@/lib/callTrace';
+import { shouldPushTraces } from '@/lib/tracing';
 
 import { ethers } from 'ethers';
 
@@ -80,8 +81,8 @@ addEventListener('message', event => {
                         console.log(`Error while syncing transaction ${transaction.hash}.`);
                     }
 
-                    // 'hardhat' is the tracing mode where the client pushes traces (the server doesn't fetch them for private workspaces)
-                    if (tracing == 'hardhat' && receipt) {
+                    // Browser sync is only for private workspaces, where the server never fetches traces: the client pushes them
+                    if (shouldPushTraces(tracing) && receipt) {
                         try {
                             // callTracer works on Anvil/Hardhat/Geth without enabling step tracing
                             const rawTrace = await provider.send('debug_traceTransaction', [transaction.hash, { tracer: 'callTracer' }]);
