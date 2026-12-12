@@ -248,6 +248,7 @@
                             v-else-if="currentStep === 3 && selectedPath === 'public'"
                             :explorer="createdExplorer"
                             :default-plan="context.plan || 'explorer-150'"
+                            :error="planError"
                             @plan-selected="onPlanSelected"
                         />
                         <div v-else-if="currentStep === 3 && selectedPath === 'private'" class="private-success">
@@ -470,6 +471,7 @@ const stepLabels = ['Path', 'Setup', 'Account', 'Done'];
 const isWideStep = computed(() => currentStep.value === 3 && selectedPath.value === 'public');
 const liveBlockNumber = ref(null);
 const showSuccessModal = ref(false);
+const planError = ref('');
 const confettiCanvas = ref(null);
 let blockPollInterval = null;
 
@@ -721,12 +723,23 @@ function redirectSignedInUser() {
     }
 }
 
+/**
+ * Handles the plan chosen on the last step. For a paid plan, starts the trial first;
+ * if that fails the error is shown on the plan step and the success modal is NOT displayed,
+ * since the explorer would otherwise stay on its expiring default plan.
+ * @param {{ planSlug: string, isTrial: boolean }} payload - Selected plan
+ */
 async function onPlanSelected({ planSlug, isTrial }) {
+    planError.value = '';
     if (isTrial && createdExplorer.value && planSlug !== 'free' && planSlug !== 'enterprise') {
         try {
             await $server.startTrial(createdExplorer.value.id, planSlug);
         } catch (error) {
-            console.error('Failed to start trial:', error);
+            const message = error.response?.data;
+            const isUserMessage = (error.response?.status || 0) < 500 && typeof message === 'string' && message.length < 300 && !message.includes('<');
+            planError.value = isUserMessage ? message : 'Could not start your trial. Please try again.';
+            track('onboarding:trial_start_error', { plan_slug: planSlug, error: planError.value });
+            return;
         }
     }
     showSuccessModal.value = true;
