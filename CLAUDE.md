@@ -118,6 +118,7 @@ managedWorkerError(error, jobName, jobData, workerName); // Job errors
 2. **Batch large operations** in chunks of 10K to avoid connection timeouts (~2-3 min limit)
 3. **Check FK dependencies** before deleting
 4. **Use `SET CONSTRAINTS ALL DEFERRED`** inside transactions for cross-table deletes
+5. **Migrations run before rollout, so old code keeps running during and after them.** A data repair of a state the outgoing code still writes gets undone (the June 2026 recovery backfill was re-stranded this way). Ship such a repair in the release after the code fix, or make the read path tolerant.
 
 ### Large Tables — Use `CREATE INDEX CONCURRENTLY`
 
