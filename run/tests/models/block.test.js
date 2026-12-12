@@ -10,6 +10,7 @@ jest.mock('../../lib/queue');
 
 const { Sequelize, DataTypes } = require('sequelize');
 const blockFactory = require('../../models/block');
+const { enqueue } = require('../../lib/queue');
 
 const WORKSPACE_ID = 7;
 const BLOCK_ID = 42;
@@ -391,5 +392,31 @@ describe('Block#checkPartial', () => {
 
             expect(await block.revertIfPartial()).toEqual(false);
         });
+    });
+});
+
+describe('Block#afterCreate stalled block check', () => {
+    const cachedWorkspace = { public: true, tracing: null, integrityCheckStartBlockNumber: 0, update: jest.fn() };
+    let Block;
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        ({ Block } = buildSequelize());
+    });
+
+    it('Should queue the check without any exemption for a block that counts against the allowance', async () => {
+        const block = Block.build({ id: BLOCK_ID, workspaceId: WORKSPACE_ID, number: 5, timestamp: 0 }, { isNewRecord: false });
+
+        await block.afterCreate({ cachedWorkspace });
+
+        expect(enqueue).toHaveBeenCalledWith('removeStalledBlock', `removeStalledBlock-${BLOCK_ID}`, { blockId: BLOCK_ID, workspaceId: WORKSPACE_ID }, null, null, expect.any(Number));
+    });
+
+    it('Should tell the check not to bill a block that is not counted against the allowance', async () => {
+        const block = Block.build({ id: BLOCK_ID, workspaceId: WORKSPACE_ID, number: 5, timestamp: 0 }, { isNewRecord: false });
+
+        await block.afterCreate({ cachedWorkspace, skipBillingQuota: true });
+
+        expect(enqueue).toHaveBeenCalledWith('removeStalledBlock', `removeStalledBlock-${BLOCK_ID}`, { blockId: BLOCK_ID, workspaceId: WORKSPACE_ID, skipBillingQuota: true }, null, null, expect.any(Number));
     });
 });

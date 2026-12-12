@@ -156,7 +156,7 @@ function statusText(subscription) {
     if (!subscription) return 'Inactive';
     else if (subscription.isActive) return 'Active';
     else if (subscription.isPendingCancelation) return 'Pending Cancelation';
-    else if (subscription.isTrialing) return 'Ongoing Trial - Set up a payment method to keep your explorer running';
+    else if (subscription.isTrialing) return 'Ongoing Trial - Add a payment method to keep your explorer syncing';
     else if (subscription.isTrialingWithCard) return 'Ongoing Trial';
     return '';
 }

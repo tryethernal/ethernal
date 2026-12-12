@@ -7,5 +7,5 @@
 /** Queues registered only when not self-hosted, by priority tier. */
 module.exports = {
     high: ['updateApproximatedRecord', 'increaseStripeBillingQuota'],
-    low: ['sendDemoExplorerLink', 'sendDripEmail', 'processDripEmails', 'enrichDemoProfile'],
+    low: ['sendDemoExplorerLink', 'sendDripEmail', 'sendTrialEmail', 'processDripEmails', 'enrichDemoProfile'],
 };

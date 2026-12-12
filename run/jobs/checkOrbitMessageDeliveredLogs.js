@@ -10,6 +10,8 @@ const { ORBIT_BRIDGE_MESSAGE_DELIVERED_EVENT_ABI } = require('../constants/orbit
 const PM2 = require('../lib/pm2');
 const { getPm2Host, getPm2Secret } = require('../lib/env');
 const { OrbitChainConfig } = require('../models');
+const { getSyncingWorkspaceIds } = require('../lib/syncState');
+const logger = require('../lib/logger');
 
 module.exports = async () => {
     const orbitConfigs = await OrbitChainConfig.findAll({
@@ -19,11 +21,19 @@ module.exports = async () => {
         include: 'parentWorkspace'
     });
 
+    // No listener is started for an explorer that is not syncing (trial ended unpaid, or plan cancelled)
+    const syncingWorkspaceIds = await getSyncingWorkspaceIds(orbitConfigs.map(orbitConfig => orbitConfig.workspaceId));
+
     const newProcesses = [];
     const existingProcesses = [];
     for (const orbitConfig of orbitConfigs) {
         // Additional safety check to ensure parentWorkspaceId is valid
         if (!orbitConfig.parentWorkspaceId) {
+            continue;
+        }
+
+        if (!syncingWorkspaceIds.has(Number(orbitConfig.workspaceId))) {
+            logger.info({ message: 'Not starting the Orbit deposit listener, the explorer is not syncing', workspaceId: orbitConfig.workspaceId, parentWorkspaceId: orbitConfig.parentWorkspaceId });
             continue;
         }
 

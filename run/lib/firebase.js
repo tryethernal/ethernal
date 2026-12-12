@@ -2665,6 +2665,30 @@ const deleteExplorerSubscription = async (userId, explorerId) => {
 };
 
 /**
+ * Ends an explorer's subscription because its trial or paid plan ended: the explorer stays online
+ * but stops syncing, and is marked with the date and the reason.
+ * @param {number} userId - The user ID
+ * @param {number} explorerId - The explorer ID
+ * @param {string} reason - `trial_ended` or `plan_ended` (see lib/syncStopped)
+ * @returns {Promise<StripeSubscription|null>} The ended subscription (with its plan), or null if the explorer had none
+ */
+const endExplorerSubscription = async (userId, explorerId, reason) => {
+    if (!userId || !explorerId || !reason) throw new Error('Missing parameter');
+
+    const explorer = await Explorer.findOne({
+        where: {
+            id: explorerId,
+            userId: userId
+        }
+    });
+
+    if (!explorer)
+        throw new Error(`Can't find explorer`);
+
+    return explorer.safeEndSubscription(reason);
+};
+
+/**
  * Cancels an explorer's subscription at period end.
  * @param {number} userId - The user ID
  * @param {number} explorerId - The explorer ID
@@ -5557,6 +5581,7 @@ module.exports = {
     updateExplorerSubscription: updateExplorerSubscription,
     cancelExplorerSubscription: cancelExplorerSubscription,
     deleteExplorerSubscription: deleteExplorerSubscription,
+    endExplorerSubscription: endExplorerSubscription,
     getContractById: getContractById,
     revertExplorerSubscriptionCancelation: revertExplorerSubscriptionCancelation,
     createExplorerFromWorkspace: createExplorerFromWorkspace,

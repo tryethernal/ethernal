@@ -1073,14 +1073,14 @@ export default {
                 return axios.put(resource, { data: { stripePlanSlug, quota }});
             },
 
-            startTrial(explorerId, stripePlanSlug) {
+            startTrial(explorerId, stripePlanSlug, source) {
                 const resource = `${envStore.apiRoot}/api/explorers/${explorerId}/startTrial`;
-                return axios.post(resource, { data: { stripePlanSlug }});
+                return axios.post(resource, { data: { stripePlanSlug, source }});
             },
 
-            migrateDemoExplorer(token) {
+            migrateDemoExplorer(token, stripePlanSlug) {
                 const resource = `${envStore.apiRoot}/api/demo/migrateExplorer`;
-                return axios.post(resource, { data: { token }});
+                return axios.post(resource, { data: { token, stripePlanSlug }});
             },
 
             migrateDemoExplorerToFreePlan(token) {

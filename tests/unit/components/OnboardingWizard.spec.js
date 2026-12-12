@@ -54,7 +54,7 @@ describe('OnboardingWizard.vue plan selection', () => {
         wrapper.findComponent(OnboardingExplorerLive).vm.$emit('plan-selected', { planSlug: 'explorer-150', isTrial: true });
         await flushPromises();
 
-        expect(server.startTrial).toHaveBeenCalledWith(7, 'explorer-150');
+        expect(server.startTrial).toHaveBeenCalledWith(7, 'explorer-150', 'onboarding');
         expect(wrapper.vm.showSuccessModal).toBe(true);
     });
 

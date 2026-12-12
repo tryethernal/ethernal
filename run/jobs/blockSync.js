@@ -88,12 +88,19 @@ module.exports = async job => {
                 return 'No active subscription';
 
             // The cached explorer is a snapshot taken when the batch was enqueued, possibly thousands of
-            // blocks ago, so the quota is read live. Single query, no per-association lazy loading.
+            // blocks ago, so the quota is read live, and so is whether the explorer should still sync (a plan
+            // may have ended since: already-queued chunks must stop). Single query, no per-association lazy loading.
             quotaExplorer = await Explorer.findOne({
                 where: { workspaceId: data.workspaceId },
-                attributes: ['id', 'shouldEnforceQuota'],
+                attributes: ['id', 'shouldSync', 'shouldEnforceQuota'],
                 include: quotaSubscriptionInclude()
             });
+
+            if (quotaExplorer && !quotaExplorer.shouldSync)
+                return 'Sync is disabled';
+
+            if (quotaExplorer && !quotaExplorer.stripeSubscription)
+                return 'No active subscription';
 
             if (quotaExplorer && await quotaExplorer.hasReachedTransactionQuota())
                 return 'Transaction quota reached';
@@ -513,7 +520,10 @@ module.exports = async job => {
         let syncedBlock;
         try {
             syncedBlock = await workspace.safeCreatePartialBlock(processedBlock, {
-                quotaSubscriptionId: quota.getQuotaSubscriptionId(workspace, quotaExplorer)
+                // The catch-up after a resumed sync is not counted against the monthly transaction allowance,
+                // neither at storage time nor, later, by increaseStripeBillingQuota
+                quotaSubscriptionId: data.source == 'resume' ? null : quota.getQuotaSubscriptionId(workspace, quotaExplorer),
+                ...(data.source == 'resume' && { skipBillingQuota: true })
             });
         } catch(error) {
             // A block carrying data the schema cannot represent will fail

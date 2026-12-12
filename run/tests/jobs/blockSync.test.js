@@ -772,11 +772,14 @@ describe('blockSync transaction quota', () => {
      * @param {Object} options
      * @param {boolean} options.reached - Whether the transaction quota is reached
      * @param {string} [options.planSlug] - Slug of the explorer's plan
+     * @param {boolean} [options.shouldSync=true] - Whether sync is still switched on
+     * @param {boolean} [options.subscribed=true] - Whether the explorer still has a subscription
      * @returns {Object} Explorer-like object
      */
-    const quotaExplorer = ({ reached, planSlug }) => ({
+    const quotaExplorer = ({ reached, planSlug, shouldSync = true, subscribed = true }) => ({
+        shouldSync,
         hasReachedTransactionQuota: jest.fn().mockResolvedValue(reached),
-        stripeSubscription: { id: 42, stripePlan: { slug: planSlug } }
+        stripeSubscription: subscribed ? { id: 42, stripePlan: { slug: planSlug } } : null
     });
 
     beforeEach(() => {
@@ -809,6 +812,28 @@ describe('blockSync transaction quota', () => {
             expect(mockSafeCreatePartialBlock).not.toHaveBeenCalled();
         });
 
+        // The cached explorer is a snapshot: a plan may have ended since the chunk was queued
+        it('Should stop when the live explorer no longer has sync switched on', async () => {
+            const findOne = jest.spyOn(Explorer, 'findOne').mockResolvedValueOnce(quotaExplorer({ reached: false, planSlug: 'demo', shouldSync: false }));
+
+            const res = await blockSync({ opts: { priority: 1 }, data: { ...jobData, source: 'resume', cachedWorkspace }});
+
+            expect(res).toEqual('Sync is disabled');
+            expect(findOne).toHaveBeenCalledWith(expect.objectContaining({ attributes: expect.arrayContaining(['shouldSync']) }));
+            expect(ProviderConnector).not.toHaveBeenCalled();
+            expect(mockSafeCreatePartialBlock).not.toHaveBeenCalled();
+        });
+
+        it('Should stop when the live explorer no longer has a subscription', async () => {
+            jest.spyOn(Explorer, 'findOne').mockResolvedValueOnce(quotaExplorer({ reached: false, planSlug: 'demo', subscribed: false }));
+
+            const res = await blockSync({ opts: { priority: 1 }, data: { ...jobData, source: 'resume', cachedWorkspace }});
+
+            expect(res).toEqual('No active subscription');
+            expect(ProviderConnector).not.toHaveBeenCalled();
+            expect(mockSafeCreatePartialBlock).not.toHaveBeenCalled();
+        });
+
         it('Should count the block at storage time for an explorer on the default plan', async () => {
             jest.spyOn(Explorer, 'findOne').mockResolvedValueOnce(quotaExplorer({ reached: false, planSlug: 'demo' }));
 
@@ -836,6 +861,15 @@ describe('blockSync transaction quota', () => {
             await blockSync({ opts: { priority: 1 }, data: { ...jobData, cachedWorkspace }});
 
             expect(mockSafeCreatePartialBlock).toHaveBeenCalledWith(expect.anything(), { quotaSubscriptionId: null });
+        });
+
+        // The blocks missed while an explorer was not syncing are caught up once, after the owner chose a plan
+        it('Should not count the catch-up after a resumed sync against the transaction allowance', async () => {
+            jest.spyOn(Explorer, 'findOne').mockResolvedValueOnce(quotaExplorer({ reached: false, planSlug: 'demo' }));
+
+            await blockSync({ opts: { priority: 1 }, data: { ...jobData, source: 'resume', cachedWorkspace }});
+
+            expect(mockSafeCreatePartialBlock).toHaveBeenCalledWith(expect.anything(), { quotaSubscriptionId: null, skipBillingQuota: true });
         });
 
         it('Should not count at storage time when self-hosted', async () => {
