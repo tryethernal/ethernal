@@ -25,6 +25,7 @@ const {
 const moment = require('moment');
 
 const { trigger } = require('../lib/pusher');
+const { isTracingEnabled } = require('../lib/tracing');
 // NOTE: `enqueue`/`bulkEnqueue` are intentionally NOT destructured at module load.
 // `lib/queue` is part of a circular load chain (models/block → lib/queue → lib/queueCaps
 // → models/*), and a top-level destructure here can capture `undefined` if this file
@@ -283,7 +284,7 @@ module.exports = (sequelize, DataTypes) => {
                 const skipBillingQuota = options.skipBillingQuota ? { skipBillingQuota: true } : {};
                 await enqueue('removeStalledBlock', `removeStalledBlock-${this.id}`, { blockId: this.id, workspaceId: this.workspaceId, ...skipBillingQuota }, null, null, STALLED_BLOCK_REMOVAL_DELAY);
 
-                if (workspace.tracing && workspace.tracing != 'hardhat') {
+                if (isTracingEnabled(workspace.tracing) && workspace.tracing != 'hardhat') {
                     // Skip transaction trace job creation in afterCreate hook when running within safeCreatePartialBlock
                     // This prevents connection timeouts when trying to fetch transactions before they're inserted
                     if (!options.skipTransactionTraceJobs) {

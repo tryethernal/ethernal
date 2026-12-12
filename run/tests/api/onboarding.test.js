@@ -152,7 +152,7 @@ describe(`POST ${BASE_URL}/setup`, () => {
                 );
                 expect(db.createWorkspace).toHaveBeenCalledWith(
                     expect.any(String),
-                    expect.objectContaining({ name: expect.any(String) })
+                    expect.objectContaining({ name: expect.any(String), public: false, tracing: 'hardhat' })
                 );
                 expect(db.setCurrentWorkspace).toHaveBeenCalled();
                 // The User afterCreate hook is the only place enqueuing processUser, from the context given to createUser

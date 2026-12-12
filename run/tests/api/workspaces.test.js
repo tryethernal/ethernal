@@ -251,8 +251,38 @@ describe(`POST ${BASE_URL}`, () => {
                 expect(db.createWorkspace).toHaveBeenCalledWith('123', {
                     name: 'My Workspace',
                     rpcServer: 'http://localhost:8545',
+                    tracing: 'hardhat',
                     erc721LoadingEnabled: false
                 });
+                done();
+            });
+    });
+
+    it('Should not set a tracing value on a public workspace', (done) => {
+        jest.spyOn(db, 'getUser').mockResolvedValueOnce({ defaultDataRetentionLimit: 7 });
+        jest.spyOn(db, 'createWorkspace').mockResolvedValueOnce({ name: 'My Workspace' });
+        ProviderConnector.mockImplementationOnce(() => ({
+            fetchNetworkId: jest.fn().mockResolvedValue(1)
+        }));
+        request.post(`${BASE_URL}`)
+            .send({ data: { name: 'My Workspace', workspaceData: { public: true, rpcServer: 'http://localhost:8545' }}})
+            .expect(200)
+            .then(() => {
+                const created = db.createWorkspace.mock.calls[0][1];
+                expect(created.public).toBe(true);
+                expect(created).not.toHaveProperty('tracing');
+                done();
+            });
+    });
+
+    it('Should keep the tracing value the user chose for a private workspace', (done) => {
+        jest.spyOn(db, 'getUser').mockResolvedValueOnce({ defaultDataRetentionLimit: 7 });
+        jest.spyOn(db, 'createWorkspace').mockResolvedValueOnce({ name: 'My Workspace' });
+        request.post(`${BASE_URL}`)
+            .send({ data: { name: 'My Workspace', workspaceData: { rpcServer: 'http://localhost:8545', tracing: 'disabled' }}})
+            .expect(200)
+            .then(() => {
+                expect(db.createWorkspace).toHaveBeenCalledWith('123', expect.objectContaining({ tracing: 'disabled' }));
                 done();
             });
     });

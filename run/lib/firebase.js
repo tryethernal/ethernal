@@ -16,6 +16,7 @@ const logger = require('./logger');
 const { firebaseHash }  = require('./crypto');
 const { ORBIT_L2_TO_L1_LOG_TOPIC } = require('../constants/orbit');
 const { sanitize, withTimeout } = require('./utils');
+const { isTracingEnabled } = require('./tracing');
 const etherscanQueries = require('./etherscanQueries');
 const { SEND_OFFSET_HOURS: DRIP_SEND_OFFSET_HOURS } = require('../emails/drip-content');
 
@@ -3334,7 +3335,7 @@ const getAddressTransactionStats = async (workspaceId, address) => {
 
     let stats = await workspace.getAddressTransactionStats(address) || {};
     stats.tokenTransferCount = await workspace.countAddressTokenTransfers(address);
-    if (workspace.tracing) {
+    if (isTracingEnabled(workspace.tracing)) {
         const traceStepCount = await workspace.countAddressTransactionTraceSteps(address);
         stats.internalTransactionCount = traceStepCount;
     }
@@ -4618,7 +4619,11 @@ const storeTrace = async (userId, workspace, txHash, trace) => {
     if (!transaction)
         throw new Error(`Couldn't find transaction`);
 
-    return transaction.safeCreateTransactionTrace(trace);
+    const steps = await transaction.safeCreateTransactionTrace(trace);
+    // The trace arrives after the transaction itself (pushed by browser sync): send the transaction's update event
+    // again so a page already open on it shows the internal transactions without a reload
+    await transaction.triggerEvents();
+    return steps;
 };
 
 /**

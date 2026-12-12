@@ -7,6 +7,7 @@
 const db = require('../lib/firebase');
 const { Transaction, Workspace, Explorer, RpcHealthCheck, StripeSubscription } = require('../models');
 const { Tracer } = require('../lib/rpc');
+const { isTracingEnabled } = require('../lib/tracing');
 
 module.exports = async job => {
     const data = job.data;
@@ -63,7 +64,7 @@ module.exports = async job => {
     if (!explorer.stripeSubscription)
         return 'No active subscription';
 
-    if (!transaction.workspace.tracing)
+    if (!isTracingEnabled(transaction.workspace.tracing))
         return 'Tracing is not enabled';
 
     const tracer = new Tracer(transaction.workspace.rpcServer, db, transaction.workspace.tracing);

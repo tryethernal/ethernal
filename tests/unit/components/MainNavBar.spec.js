@@ -386,4 +386,28 @@ describe('MainNavBar.vue', () => {
 
         expect(wrapper.html()).toMatchSnapshot();
     });
+
+    it.each([
+        ['disabled', false],
+        [null, false],
+        ['hardhat', true],
+        ['other', true]
+    ])('Should show the Internal Transactions entry only when tracing is on (tracing: %p)', async (tracing, expected) => {
+        const wrapper = mount(VApp, {
+            global: {
+                stubs,
+                plugins: [vuetify, router, createTestingPinia({
+                    initialState: { currentWorkspace: { tracing } }
+                })]
+            },
+            slots: {
+                default: {
+                    render: () => h(MainNavBar, { mobile: true, drawer: true })
+                }
+            }
+        });
+        await flushPromises();
+
+        expect(wrapper.text().includes('Internal Transactions')).toBe(expected);
+    });
 });

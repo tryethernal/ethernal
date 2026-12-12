@@ -95,6 +95,20 @@ describe('processTransactionTrace', () => {
         expect(transactionMock.safeCreateTransactionTrace).toHaveBeenCalledWith([{"op": "CALL"}, {"op": "CALLSTATIC"}]);
     });
 
+    it('Should not process the trace when tracing is disabled', async () => {
+        const processTraceMock = jest.spyOn(Tracer.prototype, 'process');
+        jest.spyOn(Transaction, 'findByPk').mockResolvedValueOnce({
+            ...transactionMock,
+            workspace: { ...workspace, public: true, tracing: 'disabled' },
+        });
+        jest.spyOn(Explorer, 'findOne').mockResolvedValueOnce({ shouldSync: true, stripeSubscription: {} });
+
+        const res = await processTransactionTrace({ data: { transactionId: 1 }});
+
+        expect(res).toEqual('Tracing is not enabled');
+        expect(processTraceMock).not.toHaveBeenCalled();
+    });
+
     it('Should not process the trace for private workspaces', async () => {
         const processTraceMock = jest.spyOn(Tracer.prototype, 'process');
         jest.spyOn(Transaction, 'findByPk').mockResolvedValueOnce({ ...transactionMock, workspace: { ...workspace, public: false }});
