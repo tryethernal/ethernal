@@ -49,7 +49,16 @@ export const useCurrentWorkspaceStore = defineStore('currentWorkspace', {
             const privateCurrentWorkspaceStore = usePrivateCurrentWorkspaceStore();
 
             const rpcListenerWorker = new Worker(new URL('../workers/blockSyncer.worker.js', import.meta.url), { type: 'module' });
-            rpcListenerWorker.onmessage = () => this.updateBrowserSyncStatus(false);
+            rpcListenerWorker.onmessage = event => {
+                // A trace failure doesn't stop browser sync: transactions are still synced, so only report it
+                if (event.data && event.data.type == 'traceError')
+                    return Sentry.captureException(
+                        new Error(`Browser sync trace failed: ${event.data.message}`),
+                        { extra: { transactionHash: event.data.transactionHash }}
+                    );
+
+                this.updateBrowserSyncStatus(false);
+            };
             rpcListenerWorker.postMessage({
                 rpcServer: this.rpcServer,
                 apiToken: userStore.apiToken,

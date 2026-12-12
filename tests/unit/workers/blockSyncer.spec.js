@@ -18,6 +18,7 @@ vi.mock('@/lib/callTrace', () => ({ parseCallTrace: mocks.parseCallTrace }));
 describe('blockSyncer.worker', () => {
     let onMessage;
     let onBlock;
+    let postMessage;
 
     const block = { number: 1, transactions: [{ hash: '0xaa' }, { hash: '0xbb' }] };
 
@@ -39,6 +40,7 @@ describe('blockSyncer.worker', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         vi.spyOn(console, 'log').mockImplementation(() => {});
+        postMessage = vi.spyOn(globalThis, 'postMessage').mockImplementation(() => {});
         mocks.provider.on = vi.fn((name, handler) => { if (name == 'block') onBlock = handler; });
         mocks.provider.getBlockWithTransactions = vi.fn().mockResolvedValue(block);
         mocks.provider.getTransactionReceipt = vi.fn().mockResolvedValue({ status: 1 });
@@ -74,5 +76,44 @@ describe('blockSyncer.worker', () => {
         expect(mocks.api.syncTransaction).toHaveBeenCalledTimes(2);
         expect(mocks.provider.send).toHaveBeenCalledTimes(2);
         expect(mocks.api.syncTrace).not.toHaveBeenCalled();
+    });
+
+    it('Should tell the app when the node rejects the trace call, without stopping browser sync', async () => {
+        mocks.provider.send = vi.fn().mockRejectedValue(new Error('the method debug_traceTransaction does not exist'));
+
+        await syncBlock('hardhat');
+
+        expect(postMessage).toHaveBeenCalledWith({
+            type: 'traceError',
+            transactionHash: '0xaa',
+            message: 'the method debug_traceTransaction does not exist'
+        });
+        expect(mocks.api.syncTransaction).toHaveBeenCalledTimes(2);
+    });
+
+    it('Should tell the app when posting the trace fails', async () => {
+        mocks.api.syncTrace.mockRejectedValue(new Error('Request failed with status code 500'));
+
+        await syncBlock('hardhat');
+
+        expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({
+            type: 'traceError', transactionHash: '0xaa', message: 'Request failed with status code 500'
+        }));
+    });
+
+    it('Should report the same trace failure only once per run', async () => {
+        mocks.provider.send = vi.fn().mockRejectedValue(new Error('callTracer is not supported'));
+
+        await syncBlock('hardhat');
+        await onBlock(2);
+
+        expect(mocks.provider.send).toHaveBeenCalledTimes(4);
+        expect(postMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('Should not report anything when traces succeed', async () => {
+        await syncBlock('hardhat');
+
+        expect(postMessage).not.toHaveBeenCalled();
     });
 });

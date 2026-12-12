@@ -52,6 +52,8 @@ addEventListener('message', event => {
         return console.log(`[workers.blockSyncer] Couldn't setup rpc provider`);
 
     const api = new Api(apiToken, workspace);
+    // A node without callTracer fails the same way for every transaction: tell the app once per distinct message
+    const reportedTraceErrors = new Set();
 
     provider.on('block', async (blockNumber, error) => {
        if (error && error.reason) {
@@ -89,6 +91,11 @@ addEventListener('message', event => {
                             await api.syncTrace(transaction.hash, await parseCallTrace(rawTrace, provider));
                         } catch(_error) {
                             console.log(`Error while tracing transaction ${transaction.hash}.`, _error);
+                            // The app's message handler forwards it to its error reporting
+                            if (!reportedTraceErrors.has(_error.message)) {
+                                reportedTraceErrors.add(_error.message);
+                                postMessage({ type: 'traceError', transactionHash: transaction.hash, message: _error.message });
+                            }
                         }
                     }
 
