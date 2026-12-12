@@ -25,7 +25,7 @@ const {
 } = require('sequelize');
 const ethers = require('ethers');
 const Op = Sequelize.Op
-const { sanitize, stringifyBns, processRawRpcObject, eToNumber, toInt32OrNull } = require('../lib/utils');
+const { sanitize, stringifyBns, processRawRpcObject, eToNumber, toWeiString, toInt32OrNull } = require('../lib/utils');
 const { trigger } = require('../lib/pusher');
 const logger = require('../lib/logger');
 let { getTransactionMethodDetails, getTokenTransfer } = require('../lib/abi');
@@ -1120,8 +1120,11 @@ module.exports = (sequelize, DataTypes) => {
                 return filtered[filtered.length - 1].address;
             };
 
+            // Steps are pushed by the hosted backend, browser sync and the CLI, with a value that can be a decimal or hex
+            // string, a number or a serialised BigNumber: store it as an exact decimal string (the column is a string)
             const augmentedSteps = steps.map(step => ({
                 ...step,
+                value: toWeiString(step.value),
                 workspaceId: this.workspaceId,
                 timestamp: this.timestamp,
                 transactionId: this.id,
@@ -1130,9 +1133,8 @@ module.exports = (sequelize, DataTypes) => {
 
             const tokenTransfers = [];
             for (const step of augmentedSteps) {
-                // Use BigNumber for value comparison
                 if (step.value) {
-                    const valueBN = ethers.BigNumber.from(eToNumber(String(step.value)));
+                    const valueBN = ethers.BigNumber.from(step.value);
                     if (valueBN.gt(ethers.constants.Zero)) {
                         tokenTransfers.push(sanitize({
                             transactionId: this.id,
