@@ -3,7 +3,8 @@
  * BuildBear (white-label partner) went into hibernation on 2026-08-31; its explorers no longer
  * sync and the subscriptions only inflate "active customers". See docs/specs/2026-12-12-buildbear-retirement.md.
  *
- * Usage (from run/, with the DB_* env vars of the target database):
+ * Usage (from run/, with the DB_* env vars of the target database, and REDIS_URL for a --confirm run:
+ * stopping an explorer's sync queues a background job; the production backend image already has both):
  *   node scripts/retireBuildbearSubscriptions.js --out <dir>             # dry run: writes the export, changes nothing
  *   node scripts/retireBuildbearSubscriptions.js --out <dir> --confirm   # removes the subscriptions
  *
@@ -43,8 +44,23 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..');
  * @throws {Error} If the directory is inside the repository
  */
 const assertOutsideRepo = (dir, repoRoot) => {
-    const relative = path.relative(repoRoot, path.resolve(dir));
-    if (relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative)))
+    /**
+     * Resolves symlinks of the longest existing part of a path (the export directory may not exist yet).
+     * @param {string} target - Absolute path
+     * @returns {string} Real path
+     */
+    const realPath = target => {
+        let existing = target;
+        const rest = [];
+        while (!fs.existsSync(existing) && path.dirname(existing) !== existing) {
+            rest.unshift(path.basename(existing));
+            existing = path.dirname(existing);
+        }
+        return path.join(fs.realpathSync(existing), ...rest);
+    };
+    const relative = path.relative(realPath(path.resolve(repoRoot)), realPath(path.resolve(dir)));
+    const outside = relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative);
+    if (!outside)
         throw new Error(`Export directory ${dir} is inside the repository (${repoRoot}); the repo is public. Use a directory outside it.`);
 };
 
@@ -57,10 +73,11 @@ const assertOutsideRepo = (dir, repoRoot) => {
  * @param {boolean} [params.confirm=false] - Remove the subscriptions; otherwise dry run
  * @param {string} [params.repoRoot] - Repository root, overridable for tests
  * @param {Function} [params.log] - Output function
+ * @param {Function} [params.checkRedis] - Resolves when Redis answers, rejects otherwise (called once before any removal)
  * @returns {Promise<{found: number, exportPath: string|null, removed: number, skipped: Object[], failures: Object[]}>}
  * @throws {Error} If the plan can't be found uniquely, the export dir is invalid or the export can't be written
  */
-const retire = async ({ StripePlan, StripeSubscription, outDir, confirm = false, repoRoot = REPO_ROOT, log = console.log }) => {
+const retire = async ({ StripePlan, StripeSubscription, outDir, confirm = false, repoRoot = REPO_ROOT, log = console.log, checkRedis }) => {
     if (!outDir)
         throw new Error('Missing parameter: outDir');
     assertOutsideRepo(outDir, repoRoot);
@@ -119,6 +136,11 @@ const retire = async ({ StripePlan, StripeSubscription, outDir, confirm = false,
         return { found: rows.length, exportPath, removed: 0, skipped, failures: [] };
     }
 
+    // Stopping sync queues a job: check the queue's Redis answers before removing anything, so a missing
+    // REDIS_URL fails fast instead of hanging on the first removal.
+    if (checkRedis)
+        await checkRedis();
+
     let removed = 0;
     const failures = [];
     for (const subscription of toRemove) {
@@ -152,7 +174,21 @@ if (require.main === module) {
     const { StripePlan, StripeSubscription, sequelize } = require('../models');
     const { outDir, confirm } = parseArgs(process.argv.slice(2));
 
-    retire({ StripePlan, StripeSubscription, outDir, confirm })
+    /**
+     * Pings the Redis used by the job queues, with a timeout.
+     * @returns {Promise<void>}
+     */
+    const checkRedis = async () => {
+        const redis = require('../lib/redis');
+        const { withTimeout } = require('../lib/utils');
+        try {
+            await withTimeout(redis.ping(), 5000);
+        } catch (error) {
+            throw new Error(`Redis is not reachable (check REDIS_URL): ${error.message}`);
+        }
+    };
+
+    retire({ StripePlan, StripeSubscription, outDir, confirm, checkRedis })
         .then(result => {
             if (result.failures.length > 0)
                 process.exitCode = 1;

@@ -1,9 +1,22 @@
+/**
+ * @fileoverview Tests for the one-off BuildBear subscription retirement script.
+ */
+
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
 const { retire, parseArgs } = require('../../scripts/retireBuildbearSubscriptions');
 
+/**
+ * Builds a fake "Buildbear Live" subscription with its explorer and workspace.
+ * @param {number} id - Subscription id (explorer and workspace ids derive from it)
+ * @param {string} chain - Workspace chain
+ * @param {Object} [options]
+ * @param {boolean} [options.failStopSync=false] - Make stopping the explorer's sync fail
+ * @param {string|null} [options.stripeId=null] - Stripe subscription id
+ * @returns {Object} Fake subscription
+ */
 const makeSubscription = (id, chain, { failStopSync = false, stripeId = null } = {}) => ({
     id,
     explorerId: id * 10,
@@ -20,7 +33,16 @@ const makeSubscription = (id, chain, { failStopSync = false, stripeId = null } =
 
 describe('retireBuildbearSubscriptions', () => {
     let outDir, subscriptions, StripePlan, StripeSubscription, log;
+    /**
+     * Runs the script against the fakes.
+     * @param {Object} [extra={}] - Overrides of retire()'s parameters
+     * @returns {Promise<Object>} retire()'s result
+     */
     const run = (extra = {}) => retire({ StripePlan, StripeSubscription, outDir, log, repoRoot: path.resolve(__dirname, '..', '..', '..'), ...extra });
+    /**
+     * Lists the export files written to the output directory.
+     * @returns {string[]} File names
+     */
     const exportFiles = () => fs.existsSync(outDir) ? fs.readdirSync(outDir) : [];
 
     beforeEach(() => {
@@ -153,5 +175,30 @@ describe('retireBuildbearSubscriptions', () => {
     it('Parses CLI arguments', () => {
         expect(parseArgs(['--out', '/x'])).toEqual({ outDir: '/x', confirm: false });
         expect(parseArgs(['--confirm', '--out', '/x'])).toEqual({ outDir: '/x', confirm: true });
+    });
+    it('Refuses an export directory inside the repo whose name starts with two dots', async () => {
+        const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-repo-'));
+        try {
+            await expect(run({ repoRoot, outDir: path.join(repoRoot, '..exports') })).rejects.toThrow('inside the repository');
+        } finally {
+            fs.rmSync(repoRoot, { recursive: true, force: true });
+        }
+    });
+
+    it('Refuses an export directory that is a symlink into the repo', async () => {
+        const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-repo-'));
+        const link = path.join(outDir, 'link');
+        try {
+            fs.symlinkSync(repoRoot, link);
+            await expect(run({ repoRoot, outDir: path.join(link, 'exports') })).rejects.toThrow('inside the repository');
+        } finally {
+            fs.rmSync(repoRoot, { recursive: true, force: true });
+        }
+    });
+
+    it('Checks Redis before removing anything on a confirmed run', async () => {
+        const checkRedis = jest.fn().mockRejectedValue(new Error('Redis is not reachable'));
+        await expect(run({ confirm: true, checkRedis })).rejects.toThrow('Redis is not reachable');
+        subscriptions.forEach(s => expect(s.destroy).not.toHaveBeenCalled());
     });
 });
