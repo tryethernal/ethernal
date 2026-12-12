@@ -1,5 +1,13 @@
+/**
+ * @fileoverview Tests for the PM2 viem client factory (lib/client).
+ */
 const { getClient } = require('../../lib/client');
 
+/**
+ * Builds the workspace object getClient expects.
+ * @param {string} rpcServer - RPC URL
+ * @returns {Object} Workspace
+ */
 const workspace = (rpcServer) => ({ networkId: 1, name: 'test', rpcServer });
 
 describe('getClient', () => {

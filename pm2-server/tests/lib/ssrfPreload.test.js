@@ -46,7 +46,7 @@ beforeEach(() => { hits = 0; });
  * The script prints its result as JSON on its last stdout line.
  */
 const run = (script, env = {}) => new Promise((resolve, reject) => {
-    const childEnv = { ...process.env, SELF_HOSTED: undefined, NODE_ENV: 'test', ETHERNAL_HOST: 'http://backend.test:8888', ETHERNAL_REDIS_URL: 'redis://cache.test:6379', ...env };
+    const childEnv = { ...process.env, SELF_HOSTED: undefined, NODE_ENV: 'test', FLY_APP_NAME: 'ethernal-pm2', ETHERNAL_HOST: 'http://backend.test:8888', ETHERNAL_REDIS_URL: 'redis://cache.test:6379', ...env };
     for (const key of Object.keys(childEnv))
         if (childEnv[key] === undefined) delete childEnv[key];
 
@@ -227,6 +227,7 @@ describe('viem client (lib/client.js, what the sync listeners use)', () => {
 describe('where the guard is off', () => {
     it.each([
         ['self-hosted installs', { SELF_HOSTED: 'true' }],
+        ['installs outside the hosted platform (no FLY_APP_NAME)', { FLY_APP_NAME: '' }],
         ['development', { NODE_ENV: 'development' }]
     ])('Should do nothing on %s', async (_, env) => {
         const result = await run(`${helpers}

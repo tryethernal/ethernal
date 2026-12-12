@@ -72,10 +72,13 @@ const serviceHosts = (env) => {
 
 /**
  * Whether the guard applies to this process.
+ * The same image is published for self-hosted installs, whose PM2 service usually syncs from a node on their own
+ * network and gets no SELF_HOSTED flag from the installer. So the guard is opt-in by platform: it only runs on the
+ * hosted service (Fly sets FLY_APP_NAME on every machine), and never on self-hosted or development installs.
  * @param {Object} env - Process environment
- * @returns {boolean} False on self-hosted and development installs
+ * @returns {boolean} True only on the hosted service
  */
-const isEnabled = (env) => !env.SELF_HOSTED && env.NODE_ENV != 'development';
+const isEnabled = (env) => !!env.FLY_APP_NAME && !env.SELF_HOSTED && env.NODE_ENV != 'development';
 
 /**
  * Host a `net.Socket#connect` call is about to dial, if it is given as an IP literal.
