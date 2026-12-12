@@ -86,8 +86,6 @@ const findPatterns = async (rpcServer, contractAddress, abi) => {
 
 /** Timeout for scanner calls, in ms. */
 const SCANNER_TIMEOUT = 30000;
-/** BuildBear has been hibernating since 2026-08-31, so its scanner gets a short timeout and never fails the job. */
-const BUILDBEAR_SCANNER_TIMEOUT = 10000;
 
 // Etherscan API V2 serves every chain below behind a single Etherscan key, selected by `chainid`.
 // The per-explorer V1 hosts (arbiscan, bscscan, polygonscan, snowtrace) are retired.
@@ -100,44 +98,20 @@ const ETHERSCAN_V2_CHAIN_IDS = {
 };
 
 const fetchEtherscanData = async (address, workspace) => {
-    let apiKey, endpoint;
-    let headers = {};
-    let timeout = SCANNER_TIMEOUT;
-    const isBuildbear = workspace.chain === 'buildbear';
-
-    if (isBuildbear) {
-        apiKey = getScannerKey('BUILDBEAR');
-        headers['Authorization'] = `Bearer ${apiKey}`;
-        timeout = BUILDBEAR_SCANNER_TIMEOUT;
-        endpoint = `https://api.buildbear.io/v1/explorer/slimy-jugsgernaut-ea0852a40?module=contract&action=getsourcecode&address=${address}&apikey=${apiKey}`;
-    }
-    else {
-        apiKey = getScannerKey('ETHERSCAN');
-        const chainId = ETHERSCAN_V2_CHAIN_IDS[workspace.chain] || ETHERSCAN_V2_CHAIN_IDS.ethereum;
-        endpoint = `https://api.etherscan.io/v2/api?chainid=${chainId}&module=contract&action=getsourcecode&address=${address}&apikey=${apiKey}`;
-    }
+    const apiKey = getScannerKey('ETHERSCAN');
+    const chainId = ETHERSCAN_V2_CHAIN_IDS[workspace.chain] || ETHERSCAN_V2_CHAIN_IDS.ethereum;
+    const endpoint = `https://api.etherscan.io/v2/api?chainid=${chainId}&module=contract&action=getsourcecode&address=${address}&apikey=${apiKey}`;
 
     if (!apiKey)
         return null;
 
     try {
         const response = await withTimeout(
-            axios.get(endpoint, { headers, timeout }),
-            timeout
+            axios.get(endpoint, { timeout: SCANNER_TIMEOUT }),
+            SCANNER_TIMEOUT
         );
         return response ? response.data : null;
     } catch (error) {
-        if (isBuildbear) {
-            // BuildBear is gone: skip its metadata instead of failing (and retrying) the whole job.
-            logger.warn(`BuildBear scanner unavailable, skipping scanner metadata: ${error.message}`, {
-                location: 'jobs.contractProcessing.buildbearScanner',
-                address,
-                workspaceId: workspace.id,
-                status: error.response ? error.response.status : null
-            });
-            return null;
-        }
-
         if (error.response && error.response.status >= 400)
             return error.response;
 
@@ -146,6 +120,10 @@ const fetchEtherscanData = async (address, workspace) => {
 };
 
 const findScannerMetadata = async (workspace, contract) => {
+    // BuildBear is retired (hibernating since 2026-08-31) and has no scanner: no lookup at all, and no fallback to Etherscan.
+    if (workspace.chain === 'buildbear')
+        return {};
+
     const scannerData = await fetchEtherscanData(contract.address, workspace);
 
     if (scannerData && scannerData.status >= 400)

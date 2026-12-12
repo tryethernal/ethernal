@@ -86,7 +86,7 @@ describe('processContract', () => {
 
             expect(axios.get).toHaveBeenCalledWith(
                 `https://api.etherscan.io/v2/api?chainid=${chainId}&module=contract&action=getsourcecode&address=0x123&apikey=etherscan-key`,
-                { headers: {}, timeout: 30000 }
+                { timeout: 30000 }
             );
         });
 
@@ -419,59 +419,22 @@ describe('processContract', () => {
             });
     });
 
-    describe('BuildBear scanner (hibernating since 2026-08-31)', () => {
-        const buildbearWorkspace = {
-            id: 1,
-            name: 'My Workspace',
-            public: false,
-            chain: 'buildbear',
-            user: { id: 1, firebaseUserId: '123' }
-        };
-
-        beforeEach(() => {
-            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
-                address: '0x123',
-                bytecode: '0x1234',
-                workspace: buildbearWorkspace
-            });
-            jest.spyOn(db, 'getContractByHashedBytecode').mockResolvedValueOnce(null);
+    it('Should still fail the job when the scanner is unreachable', async () => {
+        jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+            address: '0x123',
+            bytecode: '0x1234',
+            workspace: {
+                id: 1,
+                name: 'My Workspace',
+                public: false,
+                chain: 'ethereum',
+                user: { id: 1, firebaseUserId: '123' }
+            }
         });
+        jest.spyOn(db, 'getContractByHashedBytecode').mockResolvedValueOnce(null);
+        jest.spyOn(axios, 'get').mockRejectedValueOnce(new Error('getaddrinfo ENOTFOUND api.etherscan.io'));
 
-        it('Should skip the scanner and still store the contract when BuildBear is unreachable', async () => {
-            const error = Object.assign(new Error('getaddrinfo ENOTFOUND api.buildbear.io'), { code: 'ENOTFOUND' });
-            jest.spyOn(axios, 'get').mockRejectedValueOnce(error);
-
-            await processContract({ data: { contractId: 2 } });
-
-            expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x123', expect.objectContaining({
-                bytecode: '0x1234'
-            }));
-            expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('BuildBear'), expect.objectContaining({
-                location: 'jobs.contractProcessing.buildbearScanner'
-            }));
-        });
-
-        it('Should give BuildBear a short timeout instead of the 30s used for other scanners', async () => {
-            jest.spyOn(axios, 'get').mockResolvedValueOnce({ data: { message: 'NOTOK', result: [] } });
-            const { withTimeout } = require('../../lib/utils');
-
-            await processContract({ data: { contractId: 2 } });
-
-            expect(axios.get).toHaveBeenCalledWith(expect.stringContaining('api.buildbear.io'), expect.objectContaining({ timeout: 10000 }));
-            expect(withTimeout).toHaveBeenCalledWith(expect.anything(), 10000);
-        });
-
-        it('Should still fail the job when a non-BuildBear scanner is unreachable', async () => {
-            Contract.findByPk.mockReset();
-            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
-                address: '0x123',
-                bytecode: '0x1234',
-                workspace: { ...buildbearWorkspace, chain: 'ethereum' }
-            });
-            jest.spyOn(axios, 'get').mockRejectedValueOnce(new Error('getaddrinfo ENOTFOUND api.etherscan.io'));
-
-            await expect(processContract({ data: { contractId: 2 } })).rejects.toThrow('ENOTFOUND');
-        });
+        await expect(processContract({ data: { contractId: 2 } })).rejects.toThrow('ENOTFOUND');
     });
 
     it('Should fetch & store contract info as proxy if the workspace is public', (done) => {
@@ -515,6 +478,43 @@ describe('processContract', () => {
                 hashedBytecode: '0x56570de287d73cd1cb6092bb8fdee6173974955fdef345ae579ee9f475ea7432'
             });
             done();
+        });
+    });
+
+    describe('scanner selection', () => {
+        const processForChain = async (chain) => {
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                address: '0x123',
+                workspace: {
+                    id: 1,
+                    name: 'My Workspace',
+                    chain,
+                    public: true,
+                    user: { id: 1, firebaseUserId: '123' }
+                },
+            });
+            jest.spyOn(db, 'getContractByHashedBytecode').mockResolvedValueOnce(null);
+            ContractConnector.mockImplementation(() => ({
+                isErc20: jest.fn().mockResolvedValue(false),
+                isErc721: jest.fn().mockResolvedValue(false),
+                isErc1155: jest.fn().mockResolvedValue(false),
+                getBytecode: jest.fn().mockResolvedValue('0x1234')
+            }));
+            await processContract({ data: { contractId: 2 }});
+        };
+
+        it('Should make no scanner call at all for a buildbear workspace (partner retired) and still store the contract', async () => {
+            await processForChain('buildbear');
+
+            expect(axios.get).not.toHaveBeenCalled();
+            expect(db.storeContractData).toHaveBeenCalled();
+        });
+
+        it('Should still query the Etherscan V2 API with the chain id for a supported chain', async () => {
+            await processForChain('bsc');
+
+            expect(axios.get).toHaveBeenCalledTimes(1);
+            expect(axios.get.mock.calls[0][0]).toContain('https://api.etherscan.io/v2/api?chainid=56&module=contract&action=getsourcecode&address=0x123');
         });
     });
 });

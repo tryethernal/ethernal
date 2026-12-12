@@ -5,9 +5,10 @@
 ## Quick facts
 
 - Open source, MIT licensed: https://github.com/tryethernal/ethernal
-- Public pricing: Starter (free, ad-supported), Team ($150/mo, custom domain), App Chain ($500/mo, full whitelabel), Enterprise (custom)
+- Public explorer pricing: Starter (free, ad-supported), Team ($150/mo, custom domain, custom native token, no ads, 100k transactions per month), App Chain ($500/mo, full whitelabel, status page, 5M transactions per month), Enterprise (custom)
+- Private explorer pricing (local development): Free (1 workspace, 10 synced contracts, 7-day data retention), Premium ($20/mo, unlimited workspaces, synced contracts and data retention)
 - Setup time: under 5 minutes: paste an RPC URL, get an explorer
-- Works with any EVM chain: Ethereum, all major L2s, OP Stack, Arbitrum Orbit, Polygon CDK, custom appchains, private networks, local devchains (Hardhat, Anvil, Ganache)
+- Works with any EVM chain: Ethereum, all major L2s, OP Stack, Arbitrum Orbit, custom appchains, private networks, local devchains (Hardhat, Anvil, Ganache)
 - Self-hostable or hosted by Ethernal
 - Common alternatives: Etherscan (closed source, per-chain), Blockscout (open source, self-host only), Routescan (closed source, vendor-locked)
 
