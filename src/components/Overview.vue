@@ -8,6 +8,7 @@
         </div>
 
         <v-container fluid class="stats-container">
+            <LocalNetworkAccessNotice />
             <v-row class="align-stretch">
                 <v-col cols="12" md="6">
                     <OverviewStats />
@@ -48,6 +49,7 @@ import BlockList from './BlockList.vue';
 import OverviewCharts from './OverviewCharts.vue';
 import SearchBar from './SearchBar.vue';
 import OverviewStats from './OverviewStats.vue';
+import LocalNetworkAccessNotice from './LocalNetworkAccessNotice.vue';
 
 // Stores
 const explorerStore = useExplorerStore();
