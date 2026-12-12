@@ -164,6 +164,84 @@ describe('Tracer', () => {
         });
     });
 
+    describe('callTracer values (geth tracer)', () => {
+        const A = '0x00000000000000000000000000000000000000a1';
+        const B = '0x00000000000000000000000000000000000000b2';
+        const C = '0x00000000000000000000000000000000000000c3';
+        /**
+         * Builds a callTracer frame.
+         * @param {Object} [overrides={}] - Fields that replace the defaults (a successful CALL to A with value 0x1)
+         * @returns {Object} callTracer frame
+         */
+        const call = (overrides = {}) => ({ type: 'CALL', to: A, value: '0x1', input: '0x', output: '0x', ...overrides });
+
+        /**
+         * Runs a geth Tracer on a stubbed callTracer result.
+         * @param {Object} root - Root frame fields (the transaction itself), merged into a CALL frame
+         * @returns {Promise<Array<Object>>} The parsed trace steps
+         */
+        const traceWith = async root => {
+            const tracer = new Tracer('http://localhost:8545', {}, 'geth');
+            tracer.traceProvider = { send: jest.fn().mockResolvedValue({ type: 'CALL', ...root }) };
+            tracer.provider = { getCode: jest.fn().mockResolvedValue('0x') };
+            await tracer.process({ hash: '0x123' });
+            return tracer.parsedTrace;
+        };
+
+        it('Should keep the value of a successful call', async () => {
+            const steps = await traceWith({ calls: [call({ value: '0xde0b6b3a7640000' })] });
+
+            expect(steps).toHaveLength(1);
+            expect(steps[0]).toMatchObject({ op: 'CALL', address: A, depth: 1 });
+            expect(steps[0].value).toBeDefined();
+            expect(Number(steps[0].value)).toEqual(1000000000000000000);
+        });
+
+        it('Should keep a reverted call in the trace but without a value', async () => {
+            const steps = await traceWith({ calls: [call({ error: 'execution reverted', output: '0x08c379a0' })] });
+
+            expect(steps).toHaveLength(1);
+            expect(steps[0]).toMatchObject({ op: 'CALL', address: A, depth: 1, returnData: '0x08c379a0' });
+            expect(steps[0].value).toBeUndefined();
+        });
+
+        it('Should drop the value of calls under a reverted call, but not of its siblings', async () => {
+            const steps = await traceWith({ calls: [
+                call({ to: A, error: 'execution reverted', calls: [call({ to: B, calls: [call({ to: C })] })] }),
+                call({ to: C })
+            ]});
+
+            expect(steps.map(s => [s.address, s.depth, s.value === undefined])).toEqual([
+                [A, 1, true], [B, 2, true], [C, 3, true], [C, 1, false]
+            ]);
+        });
+
+        it('Should drop every value when the transaction itself failed', async () => {
+            const steps = await traceWith({ error: 'execution reverted', calls: [call({ to: A, calls: [call({ to: B })] })] });
+
+            expect(steps).toHaveLength(2);
+            expect(steps.every(s => s.value === undefined)).toBe(true);
+        });
+
+        it('Should not give a value to DELEGATECALL and STATICCALL', async () => {
+            const steps = await traceWith({ calls: [
+                call({ type: 'DELEGATECALL', to: A, value: '0x5' }),
+                call({ type: 'STATICCALL', to: B, value: '0x5' }),
+                call({ type: 'CALL', to: C, value: '0x5' })
+            ]});
+
+            expect(steps.map(s => [s.op, s.value === undefined])).toEqual([
+                ['DELEGATECALL', true], ['STATICCALL', true], ['CALL', false]
+            ]);
+        });
+
+        it('Should not give a value to a delegate call whose caller was a successful call', async () => {
+            const steps = await traceWith({ calls: [call({ to: A, value: '0x5', calls: [call({ type: 'DELEGATECALL', to: B, value: '0x5' })] })] });
+
+            expect(steps.map(s => s.value === undefined)).toEqual([false, true]);
+        });
+    });
+
     describe('rpcCapabilityCache integration', () => {
         it('Should short-circuit and not call the RPC when the host is cached as disabled (other tracer)', async () => {
             rpcCapabilityCache.isTraceDisabled.mockResolvedValueOnce(true);

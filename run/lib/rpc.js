@@ -20,6 +20,9 @@ const { guardRpcUrl } = require('./ssrfGuard');
 /** Module-level bytecode cache shared across Tracer instances (immutable data) */
 const bytecodeCache = new LRUCache({ max: 5000, ttl: 3600000 });
 
+/** Calls that move no native token, whatever value the tracer reports for them */
+const VALUELESS_OPS = ['DELEGATECALL', 'STATICCALL'];
+
 const ERC721_ABI = require('./abis/erc721.json');
 const ERC20_ABI = require('./abis/erc20.json');
 const IUniswapV2Router02 = require('./abis/IUniswapV2Router02.json');
@@ -592,14 +595,28 @@ class Tracer {
         return this.processOther(transaction);
     }
 
-    async recursiveTraceParser(step, depth = 1) {
+    /**
+     * Flattens a callTracer frame and its sub-calls into this.parsedTrace.
+     * The trace is persisted with every positive step value recorded as a native-token transfer, so a frame that moved
+     * nothing must carry no value: a failed frame (with `error`) and every call under it (the EVM reverts their
+     * effects), and every call when the transaction itself failed. DELEGATECALL and STATICCALL move nothing either:
+     * a delegate call reports the value it inherits from its caller. Those steps stay in the trace, without a value.
+     *
+     * @param {Object} step - callTracer frame
+     * @param {number} [depth=1] - Depth of the frame (the root call, i.e. the transaction itself, is not recorded)
+     * @param {boolean} [reverted=false] - True if an ancestor frame (or the transaction) failed
+     * @returns {Promise<void>}
+     */
+    async recursiveTraceParser(step, depth = 1, reverted = false) {
         let bytecode = bytecodeCache.get(step.to);
         if (!bytecode) {
             bytecode = await withTimeout(this.provider.getCode(step.to));
             bytecodeCache.set(step.to, bytecode);
         }
+        const failed = reverted || !!step.error;
+        const movesValue = !VALUELESS_OPS.includes(String(step.type).toUpperCase());
         this.parsedTrace.push(sanitize({
-            value: step.value,
+            value: failed || !movesValue ? null : step.value,
             op: step.type,
             address: step.to,
             input: step.input,
@@ -609,7 +626,7 @@ class Tracer {
         }))
         if (step.calls) {
             for (const call of step.calls) {
-                await this.recursiveTraceParser(call, depth + 1);
+                await this.recursiveTraceParser(call, depth + 1, failed);
             }
         }
     }
@@ -626,7 +643,7 @@ class Tracer {
             if (!rawTrace.calls)
                 return;
             for (let call of rawTrace.calls)
-                await this.recursiveTraceParser(call);
+                await this.recursiveTraceParser(call, 1, !!rawTrace.error);
         } catch(error) {
             this.#handleError(error);
         }
