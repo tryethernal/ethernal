@@ -121,11 +121,13 @@ const install = (env) => {
         if (typeof hostname != 'string' || !hostname)
             return originalLookup.call(dns, hostname, options, callback);
 
+        // IP literals need no resolution: connecting to one is checked by the connect wrapper below, and net also
+        // looks them up when listening on an address, which must keep working
         const name = normalizeHost(hostname);
-        if (exempt.has(name))
+        if (exempt.has(name) || net.isIP(name))
             return originalLookup.call(dns, hostname, options, callback);
 
-        if (net.isIP(name) ? !isPublicIp(name) : isInternalName(name))
+        if (isInternalName(name))
             return process.nextTick(callback, new BlockedDestinationError(hostname));
 
         return originalLookup.call(dns, hostname, { ...options, all: true }, (error, addresses) => {

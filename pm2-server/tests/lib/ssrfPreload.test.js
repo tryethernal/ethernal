@@ -146,6 +146,16 @@ describe('dns and sockets', () => {
         expect(result).toEqual({ blockedPrivate: true, dialed: 1 });
     });
 
+    it('Should leave listening on an address alone (net looks the address up too)', async () => {
+        const result = await run(`${helpers}
+            attempt(() => new Promise((resolve, reject) => {
+                const listener = require('net').createServer().listen(0, '127.0.0.1', () => { listener.close(); resolve(true); });
+                listener.on('error', reject);
+            })).then(r => console.log(JSON.stringify(r)));`);
+
+        expect(result).toEqual({ ok: true, value: true });
+    });
+
     it('Should leave unix sockets alone (the PM2 daemon is reached that way)', async () => {
         const result = await run(`${helpers}
             const net = require('net');
