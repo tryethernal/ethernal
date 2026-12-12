@@ -129,6 +129,23 @@ module.exports = (sequelize, DataTypes) => {
     }
 
     /**
+     * Subset of the user that is safe to publish on the real-time channel.
+     * Credentials (api key and token, password hash and salt), billing and integration ids are never part of it.
+     * @returns {Object} Public fields of the user
+     */
+    toBroadcastJSON() {
+        return {
+            id: this.id,
+            email: this.email,
+            plan: this.plan,
+            isPremium: this.isPremium,
+            currentWorkspaceId: this.currentWorkspaceId,
+            canTrial: this.canTrial,
+            cryptoPaymentEnabled: this.cryptoPaymentEnabled
+        };
+    }
+
+    /**
      * Finds a user by Stripe customer ID.
      * @param {string} stripeCustomerId - Stripe customer identifier
      * @returns {Promise<User|null>} User with workspaces
@@ -611,7 +628,7 @@ module.exports = (sequelize, DataTypes) => {
             return enqueue('processUser', `processUser-${user.id}`, { id: user.id, ...options.signupContext });
         },
         afterUpdate(user, options) {
-            trigger(`private-cache-users;id=${user.id}`, 'updated', user);
+            trigger(`private-cache-users;id=${user.id}`, 'updated', user.toBroadcastJSON());
         }
     },
     sequelize,
