@@ -3,6 +3,15 @@
  * Compiles source code and compares bytecode against deployed contracts.
  * @module lib/processContractVerification
  */
+const ethers = require('ethers');
+const { getProvider } = require('./rpc');
+const { withTimeout } = require('./utils');
+
+/** Maximum time (ms) to wait for the RPC server when reading the code of a contract. */
+const GET_CODE_TIMEOUT = 10 * 1000;
+/** PUSH32 opcode: solc reserves each immutable as a PUSH32 whose 32 value bytes are zeros in compiled runtime code. */
+const PUSH32 = 0x7f;
+const IMMUTABLE_LENGTH = 32;
 
 /**
  * Strips metadata from bytecode, handling nested contract bytecodes.
@@ -174,7 +183,44 @@ const stripAllBytecodeMetadata = (bytecode, includedBytecodes) => {
 };
 
 /**
+ * Zeroes the immutable slots of runtime bytecode, so the code on chain (where the constructor wrote the immutable values)
+ * can be compared with the compiled code (where solc leaves zeros).
+ * Only slots that solc itself reports are touched, and each one must be exactly what solc generates for an immutable:
+ * 32 bytes, entirely inside the code, right after a PUSH32 opcode. Anything else means the code cannot be the compiled one.
+ * Offsets refer to the full runtime code, so this must run before the metadata is stripped.
+ * The work is a single pass over the slots (at most one fill each) on a byte buffer: no string rebuilding.
+ * @param {string} bytecode - Runtime bytecode as hex, without 0x prefix
+ * @param {Object<string, Array<{start: number, length: number}>>} [immutableReferences] - solc's evm.deployedBytecode.immutableReferences (offsets and lengths in bytes)
+ * @returns {string|null} Lowercased hex with the immutable slots zeroed, or null if the bytecode is not whole-byte hex or a reference is not a valid immutable slot of it
+ * @private
+ */
+const maskImmutableReferences = (bytecode, immutableReferences) => {
+    if (!/^([0-9a-fA-F]{2})*$/.test(bytecode))
+        return null;
+
+    const bytes = Buffer.from(bytecode, 'hex');
+    for (const references of Object.values(immutableReferences || {})) {
+        // Every occurrence of the same immutable must hold the same value, as the constructor writes one value to all of them
+        let firstValue = null;
+        for (const { start, length } of references) {
+            if (length !== IMMUTABLE_LENGTH || start + length > bytes.length || bytes[start - 1] !== PUSH32)
+                return null;
+            const value = Buffer.from(bytes.subarray(start, start + length));
+            if (firstValue === null)
+                firstValue = value;
+            else if (!firstValue.equals(value))
+                return null;
+        }
+        for (const { start, length } of references)
+            bytes.fill(0, start, start + length);
+    }
+    return bytes.toString('hex');
+};
+
+/**
  * Verifies a smart contract by compiling source code and comparing bytecode.
+ * When no deployment transaction is indexed for the address (e.g. the contract was created by another contract,
+ * such as a token factory), the compiled runtime bytecode is compared with the code read from the explorer's RPC server instead.
  * @param {Object} db - Database interface (firebase.js)
  * @param {Object} payload - Verification payload
  * @param {Object} payload.code - Source code object with sources and optional libraries
@@ -238,7 +284,7 @@ module.exports = async function(db, payload) {
         sources: code.sources,
         settings: {
             outputSelection: {
-                '*': { '*': ['abi', 'evm.bytecode.object'] }
+                '*': { '*': ['abi', 'evm.bytecode.object', 'evm.deployedBytecode.object', 'evm.deployedBytecode.immutableReferences'] }
             },
             optimizer: {
                 enabled: optimizer,
@@ -310,9 +356,68 @@ module.exports = async function(db, payload) {
 
     let compiledRuntimeBytecodeWithoutMetadata = stripAllBytecodeMetadata(bytecode, includedBytecodes);
 
+    const MISMATCH_ERROR = "Compiled bytecode doesn't match runtime bytecode. Make sure you uploaded the correct source code, linked all the libraries and provided the constructor arguments.";
+
+    /**
+     * Stores the verification data and the contract name / ABI once the bytecode matched.
+     * @param {string} verifiedConstructorArguments - Constructor arguments that were checked against the chain ('' if none could be checked)
+     * @returns {Promise<{verificationSucceded: boolean}>} Verification result
+     * @private
+     */
+    const storeVerifiedContract = async (verifiedConstructorArguments) => {
+        const verificationData = {
+            compilerVersion, constructorArguments: verifiedConstructorArguments, runs, contractName,
+            evmVersion: evmVersion || VALID_EVM_VERSIONS[VALID_EVM_VERSIONS.length - 1],
+            sources: code.sources,
+            libraries: code.libraries
+        };
+        await db.storeContractVerificationData(publicExplorerParams.workspaceId, contractAddress, verificationData);
+        await db.storeContractData(user.firebaseUserId, workspace.name, contractAddress, { name: contractName, abi: abi });
+        return { verificationSucceded: true };
+    };
+
     const deploymentTx = await db.getContractDeploymentTxByAddress(publicExplorerParams.userId, publicExplorerParams.workspaceId, contractAddress);
-    if (!deploymentTx)
-        throw new Error("This contract cannot be verified at the moment because the deployment transaction hasn't been indexed.");
+    if (!deploymentTx) {
+        // No transaction has this address as receipt.contractAddress: the contract was most likely created by another
+        // contract (a factory). Only mark it verified if the compiled runtime code equals the code that is on chain.
+        if (typeof contractAddress != 'string' || !ethers.utils.isAddress(contractAddress))
+            throw new Error('Invalid contract address.');
+
+        // getProvider refuses private / internal RPC URLs (SSRF guard)
+        const onChainCode = await withTimeout(getProvider(workspace.rpcServer).getCode(contractAddress, 'latest'), GET_CODE_TIMEOUT);
+        if (typeof onChainCode != 'string' || !/^0x([0-9a-fA-F]{2})*$/.test(onChainCode))
+            throw new Error('Invalid code returned by the RPC server.');
+        if (onChainCode === '0x')
+            throw new Error("This contract cannot be verified at the moment because the deployment transaction hasn't been indexed.");
+
+        const deployedBytecodeOutput = parsedCompiledCode.contracts[contractFile][contractName].evm.deployedBytecode || {};
+        let compiledRuntimeBytecode = deployedBytecodeOutput.object || '';
+        if (!compiledRuntimeBytecode.length)
+            throw new Error(MISMATCH_ERROR);
+
+        if (typeof code.libraries == 'object' && Object.keys(code.libraries).length > 0)
+            compiledRuntimeBytecode = linker.linkBytecode(compiledRuntimeBytecode, code.libraries);
+        compiledRuntimeBytecode = compiledRuntimeBytecode.replace(/^0x/, '');
+
+        // Both sides are masked at the slots solc reports for the immutables, before the metadata is stripped (offsets include it)
+        const immutableReferences = deployedBytecodeOutput.immutableReferences;
+        const maskedCompiled = maskImmutableReferences(compiledRuntimeBytecode, immutableReferences);
+        const maskedOnChain = maskImmutableReferences(onChainCode.slice(2), immutableReferences);
+        if (maskedCompiled === null || maskedOnChain === null)
+            throw new Error(MISMATCH_ERROR);
+
+        // Runtime code embeds the creation bytecode of the contracts it creates (`new Product()`), which is what
+        // includedBytecodes holds, so the same list is used here. Metadata is only stripped when the strict validator accepts it.
+        const compiledWithoutMetadata = stripAllBytecodeMetadata(maskedCompiled, includedBytecodes);
+        const onChainWithoutMetadata = stripAllBytecodeMetadata(maskedOnChain, includedBytecodes);
+
+        if (compiledWithoutMetadata !== onChainWithoutMetadata)
+            throw new Error(MISMATCH_ERROR);
+
+        // Constructor arguments are not part of the runtime code, so they cannot be checked here: any provided arguments
+        // are not recorded (an empty string is stored), so nothing unverified is stored as verified.
+        return storeVerifiedContract('');
+    }
 
     const deploymentData = deploymentTx.data.toLowerCase().replace(/^0x/, '');
     if (constructorArguments && !deploymentData.endsWith(constructorArguments.toLowerCase()))
@@ -327,18 +432,8 @@ module.exports = async function(db, payload) {
     if (!compiledRuntimeBytecodeWithoutMetadata.startsWith('0x'))
         compiledRuntimeBytecodeWithoutMetadata = '0x' + compiledRuntimeBytecodeWithoutMetadata;
 
-    if (compiledRuntimeBytecodeWithoutMetadata === deployedRuntimeBytecodeWithoutMetadata) {
-        const verificationData = {
-            compilerVersion, constructorArguments, runs, contractName,
-            evmVersion: evmVersion || VALID_EVM_VERSIONS[VALID_EVM_VERSIONS.length - 1],
-            sources: code.sources,
-            libraries: code.libraries
-        };
-        await db.storeContractVerificationData(publicExplorerParams.workspaceId, contractAddress, verificationData);
-        await db.storeContractData(user.firebaseUserId, workspace.name, contractAddress, { name: contractName, abi: abi });
-        return { verificationSucceded: true };
-    }
-    else {
-        throw new Error("Compiled bytecode doesn't match runtime bytecode. Make sure you uploaded the correct source code, linked all the libraries and provided the constructor arguments.");
-    }
+    if (compiledRuntimeBytecodeWithoutMetadata === deployedRuntimeBytecodeWithoutMetadata)
+        return storeVerifiedContract(constructorArguments);
+    else
+        throw new Error(MISMATCH_ERROR);
 }
