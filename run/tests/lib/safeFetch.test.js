@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Tests for the guarded metadata fetch helper (lib/safeFetch).
+ */
+
 const dns = require('dns');
 const http = require('http');
 

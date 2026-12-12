@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Tests for the shared outbound address policy (lib/ssrfPolicy).
+ */
+
 const { checkUrl } = require('../../lib/ssrfPolicy');
 
 describe('checkUrl', () => {
