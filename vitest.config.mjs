@@ -2,6 +2,10 @@ import path from 'path';
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 
+// Snapshots contain formatted dates, and CI runs in Europe/Paris. Pin the zone before vitest
+// spawns its workers (they inherit process.env) so the suite gives the same result on any machine.
+process.env.TZ = 'Europe/Paris';
+
 export default defineConfig({
     plugins: [vue()],
     test: {
