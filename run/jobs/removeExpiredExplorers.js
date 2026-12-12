@@ -13,8 +13,7 @@ const { enqueue } = require('../lib/queue');
 const Analytics = require('../lib/analytics');
 const db = require('../lib/firebase');
 const logger = require('../lib/logger');
-
-const GRACE_PERIOD_HOURS = 48;
+const { GRACE_PERIOD_HOURS } = require('../lib/demoLifecycle');
 
 /**
  * Whether the explorer has outlived its plan's lifetime.

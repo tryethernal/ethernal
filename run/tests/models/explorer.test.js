@@ -22,9 +22,10 @@ const { Sequelize, DataTypes } = require('sequelize');
 const sequelize = new Sequelize('postgres://user:password@localhost:5432/database', { logging: false });
 const Explorer = require('../../models/explorer')(sequelize, DataTypes);
 
-const transaction = { id: 'tx' };
+const transaction = { id: 'tx', LOCK: { UPDATE: 'UPDATE' } };
 const newUser = { update: jest.fn() };
 sequelize.models.User = { findByPk: jest.fn() };
+sequelize.models.Explorer = { findByPk: jest.fn() };
 sequelize.transaction = jest.fn(async callback => callback(transaction));
 
 const freePlan = { id: 7, price: 0, capabilities: {} };
@@ -47,7 +48,9 @@ const buildExplorer = (overrides = {}) => {
 beforeEach(() => {
     process.env.DEMO_USER_ID = String(DEMO_USER_ID);
     jest.clearAllMocks();
+    sequelize.transaction = jest.fn(async callback => callback(transaction));
     sequelize.models.User.findByPk.mockResolvedValue(newUser);
+    sequelize.models.Explorer.findByPk.mockResolvedValue({ id: 3, isDemo: true, userId: DEMO_USER_ID });
 });
 
 describe('Explorer#migrateDemoToFreePlan', () => {
@@ -56,6 +59,7 @@ describe('Explorer#migrateDemoToFreePlan', () => {
 
         await explorer.migrateDemoToFreePlan(42, freePlan);
 
+        expect(sequelize.models.Explorer.findByPk).toHaveBeenCalledWith(3, { transaction, lock: 'UPDATE' });
         expect(newUser.update).toHaveBeenCalledWith({ currentWorkspaceId: workspace.id }, { transaction });
         expect(workspace.update).toHaveBeenCalledWith({
             userId: 42,
@@ -99,6 +103,59 @@ describe('Explorer#migrateDemoToFreePlan', () => {
 
         expect(workspace.update).not.toHaveBeenCalled();
         expect(explorer.update).not.toHaveBeenCalled();
+    });
+
+    it('Should refuse an explorer that was claimed since it was loaded, and change nothing', async () => {
+        const { explorer, workspace, subscription } = buildExplorer();
+        sequelize.models.Explorer.findByPk.mockResolvedValue({ id: 3, isDemo: false, userId: 99 });
+
+        await expect(explorer.migrateDemoToFreePlan(42, freePlan)).rejects.toMatchObject({ code: 'DEMO_ALREADY_CLAIMED' });
+
+        expect(newUser.update).not.toHaveBeenCalled();
+        expect(workspace.update).not.toHaveBeenCalled();
+        expect(subscription.update).not.toHaveBeenCalled();
+        expect(explorer.update).not.toHaveBeenCalled();
+    });
+
+    it('Should let only one of two visitors claim the same demo explorer when they race', async () => {
+        // One shared database row. A transaction holds the row lock from the locking read to its end,
+        // like Postgres SELECT ... FOR UPDATE, and each query takes a tick so the two claims interleave.
+        const row = { isDemo: true, userId: DEMO_USER_ID };
+        const tick = () => new Promise(resolve => setImmediate(resolve));
+        let lockTail = Promise.resolve();
+        sequelize.transaction = jest.fn(async callback => {
+            const tx = { id: 'tx', LOCK: { UPDATE: 'UPDATE' }, release: null };
+            try {
+                return await callback(tx);
+            } finally {
+                if (tx.release) tx.release();
+            }
+        });
+        sequelize.models.Explorer.findByPk.mockImplementation(async (id, options) => {
+            if (options.lock) {
+                const previous = lockTail;
+                lockTail = new Promise(resolve => options.transaction.release = resolve);
+                await previous;
+            }
+            await tick();
+            return { id, ...row };
+        });
+
+        const claim = async userId => {
+            const { explorer } = buildExplorer();
+            explorer.update = jest.fn(async values => { await tick(); Object.assign(row, values); return explorer; });
+            return explorer.migrateDemoToFreePlan(userId, freePlan);
+        };
+
+        const results = await Promise.allSettled([claim(42), claim(43)]);
+
+        const winners = results.filter(result => result.status === 'fulfilled');
+        const losers = results.filter(result => result.status === 'rejected');
+        expect(winners).toHaveLength(1);
+        expect(losers).toHaveLength(1);
+        expect(losers[0].reason.code).toEqual('DEMO_ALREADY_CLAIMED');
+        expect(row.userId).toEqual(results[0].status === 'fulfilled' ? 42 : 43);
+        expect(row.isDemo).toBe(false);
     });
 
     it('Should throw if a parameter is missing', async () => {
