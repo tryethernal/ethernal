@@ -11,7 +11,7 @@
             <a href="#" :class="{ 'no-decoration': !displayUtf8Data }" @click.prevent="switchDataFormatting('hex')">Hex</a> | <a href="#" :class="{ 'no-decoration': displayUtf8Data }" @click.prevent="switchDataFormatting('utf8')">UTF-8</a>
         </div>
         <b>Signature:</b> {{ sigHash }}<br>
-        <b>Data:</b> 
+        <b>Data:</b>
         <div style="word-break: break-all; white-space: normal;" class="data-container">
             <div class="truncated-content">
                 {{ isExpanded ? convertedData : truncatedData }}
@@ -70,8 +70,8 @@ const sigHash = computed(() => props.data && props.data !== '0x' ? props.data.sl
 const convertedData = computed(() => displayUtf8Data.value ? web3.utils.hexToAscii(props.data) : props.data);
 const truncatedData = computed(() => {
     if (!convertedData.value) return '';
-    return convertedData.value.length > MAX_DISPLAY_CHARS ? 
-        convertedData.value.substring(0, MAX_DISPLAY_CHARS) + '...' : 
+    return convertedData.value.length > MAX_DISPLAY_CHARS ?
+        convertedData.value.substring(0, MAX_DISPLAY_CHARS) + '...' :
         convertedData.value;
 });
 const showToggle = computed(() => convertedData.value && convertedData.value.length > MAX_DISPLAY_CHARS);

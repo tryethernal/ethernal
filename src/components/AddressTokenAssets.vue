@@ -10,17 +10,17 @@
         <Hash-Link :type="'address'" :contract="item.tokenContract" :hash="item.token" :fullHash="true" :withName="true" :withTokenName="true" :notCopiable="true" />
         <span class="ml-2 text-caption text-medium-emphasis" v-if="item.tokenContract.tokenSymbol">({{ item.tokenContract.tokenSymbol }})</span>
       </template>
-      
+
       <template v-slot:item.contract="{ item }">
         <Hash-Link :type="'address'" :hash="item.token" :fullHash="true" />
       </template>
-      
+
       <template v-slot:item.amount="{ item }">
         <span v-tooltip="item.currentBalance">
           {{ fromWei(item.currentBalance, item.tokenContract.tokenDecimals, item.tokenContract.tokenSymbol) }}
         </span>
       </template>
-      
+
       <template v-slot:no-data>
         <div class="text-center py-6">
           <p class="text-medium-emphasis">No token found</p>
@@ -74,4 +74,4 @@ const fetchTokens = () => {
 onMounted(() => {
     fetchTokens();
 });
-</script> 
+</script>

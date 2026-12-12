@@ -75,4 +75,4 @@ const fetchTokens = async (options = { page: 1, itemsPerPage: 10 }) => {
     loading.value = false;
   }
 };
-</script> 
+</script>

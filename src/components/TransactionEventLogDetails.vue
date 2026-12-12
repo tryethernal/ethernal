@@ -3,7 +3,7 @@
         <template v-if="parsedLog">
             <span v-if="parsedLog.args.length > 0">
                 <template v-if="!self">
-                    <Hash-Link 
+                    <Hash-Link
                         type="address"
                         :unlink="unlink"
                         :notCopiable="true"
@@ -18,7 +18,7 @@
             </span>
 
             <!-- Show first item always -->
-            <div 
+            <div
                 v-if="parsedLog.eventFragment.inputs.length > 0"
                 class="ml-4"
                 style="word-break: break-all;"
@@ -27,7 +27,7 @@
                     v-for="(input, index) in parsedLog.eventFragment.inputs.slice(0, maxShortLines)"
                     :key="index"
                 >
-                    <Formatted-Sol-Var 
+                    <Formatted-Sol-Var
                         :input="input"
                         :value="parsedLog.args[index]"
                     />
@@ -36,12 +36,12 @@
 
             <!-- Show remaining items if not short or if expanded -->
             <template v-if="(!short || isExpanded) && parsedLog.eventFragment.inputs.length > maxShortLines">
-                <div 
-                    v-for="(input, index) in parsedLog.eventFragment.inputs.slice(maxShortLines)" 
+                <div
+                    v-for="(input, index) in parsedLog.eventFragment.inputs.slice(maxShortLines)"
                     :key="index"
                     class="ml-4 pt-0"
                 >
-                    <Formatted-Sol-Var 
+                    <Formatted-Sol-Var
                         :input="input"
                         :value="parsedLog.args[index + maxShortLines]"
                     />
@@ -49,7 +49,7 @@
             </template>
 
             <!-- Show expand/collapse button if in short mode and there are more items -->
-            <div 
+            <div
                 v-if="short && parsedLog.eventFragment.inputs.length > maxShortLines"
                 class="ml-4 mt-n2"
             >

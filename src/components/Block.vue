@@ -23,15 +23,15 @@
 
             <!-- Tab Content -->
             <template v-if="selectedTab === 'overview'">
-                <Block-Overview 
-                    :block="block" 
+                <Block-Overview
+                    :block="block"
                     @change-tab="selectedTab = $event"
                 />
             </template>
 
             <template v-if="selectedTab === 'transactions'">
-                <Block-Transaction-List 
-                    :blockNumber="number" 
+                <Block-Transaction-List
+                    :blockNumber="number"
                     @list-updated="listUpdated(number)"
                 />
             </template>
@@ -138,10 +138,10 @@ const contrastingColor = computed(() => {
 onMounted(() => {
     // Check for hash in URL on initial load
     handleHashChange();
-    
+
     // Listen for hash changes
     window.addEventListener('hashchange', handleHashChange);
-    
+
     pusherChannelHandler.value = $pusher.onNewBlock(data => {
         if (data.number == props.number)
             loadBlock(props.number);
@@ -151,7 +151,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
     // Remove hash change listener
     window.removeEventListener('hashchange', handleHashChange);
-    
+
     if (pusherChannelHandler.value) {
         pusherChannelHandler.value.unbind(null, null);
     }

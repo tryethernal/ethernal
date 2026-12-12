@@ -86,9 +86,9 @@ const displayedTransfers = computed(() => transfers.value);
 // Methods
 function onPagination({ page, itemsPerPage }) {
     if (!page) return;
-    
+
     currentPage.value = page;
-    
+
     getTransfers({
         page,
         itemsPerPage: itemsPerPage || maxEmbeddedItems.value,
@@ -99,12 +99,12 @@ function onPagination({ page, itemsPerPage }) {
 
 function onUpdateOptions(options) {
     if (!options) return;
-    
+
     // Update sort if provided
     if (options.sortBy?.length) {
         sortBy.value = options.sortBy;
     }
-    
+
     getTransfers({
         page: currentPage.value,
         itemsPerPage: options.itemsPerPage || maxEmbeddedItems.value,
@@ -115,17 +115,17 @@ function onUpdateOptions(options) {
 
 async function getTransfers({ page = 1, itemsPerPage = maxEmbeddedItems.value, orderBy = 'src', order = 'desc' } = {}) {
     if (!props.hash) return;
-    
+
     const cacheKey = getCacheKey(props.hash, page, itemsPerPage, orderBy, order);
-    
+
     // Check cache first
     if (transfersCache.value.has(cacheKey)) {
         transfers.value = transfersCache.value.get(cacheKey);
         return;
     }
-    
+
     loading.value = true;
-    
+
     try {
         const transfersResponse = await $server.getTransactionTokenTransfers(
             props.hash,
@@ -136,7 +136,7 @@ async function getTransfers({ page = 1, itemsPerPage = maxEmbeddedItems.value, o
                 order
             }
         );
-        
+
         // Store in cache and update current value
         transfersCache.value.set(cacheKey, transfersResponse.data.items);
         transfers.value = transfersResponse.data.items;
@@ -152,7 +152,7 @@ watch(() => props.hash, (newHash, oldHash) => {
     if (newHash && newHash !== oldHash) {
         currentPage.value = 1;
         transfers.value = [];
-        
+
         getTransfers({
             page: 1,
             itemsPerPage: maxEmbeddedItems.value,
@@ -179,7 +179,7 @@ onMounted(() => {
 function refreshTransfers() {
     console.log('Refreshing transfers');
     currentPage.value = 1;
-    
+
     // Clear cache for current hash when refreshing
     const currentHashPrefix = `${props.hash}-`;
     for (const key of transfersCache.value.keys()) {
@@ -187,7 +187,7 @@ function refreshTransfers() {
             transfersCache.value.delete(key);
         }
     }
-    
+
     getTransfers({
         page: 1,
         itemsPerPage: maxEmbeddedItems.value,
@@ -195,4 +195,4 @@ function refreshTransfers() {
         order: sortBy.value[0]?.order || 'desc'
     });
 }
-</script> 
+</script>

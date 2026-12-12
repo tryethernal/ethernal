@@ -126,4 +126,4 @@ onMounted(() => {
   opacity: 0.5;
   vertical-align: middle;
 }
-</style> 
+</style>

@@ -99,10 +99,10 @@ const blocks = ref([]);
 const blockCount = ref(0);
 const headers = ref([]);
 const loading = ref(true);
-const currentOptions = reactive({ 
-    page: 1, 
-    itemsPerPage: 10, 
-    sortBy: [{ key: 'number', order: 'desc' }] 
+const currentOptions = reactive({
+    page: 1,
+    itemsPerPage: 10,
+    sortBy: [{ key: 'number', order: 'desc' }]
 });
 let pusherChannelHandler = null;
 
@@ -121,13 +121,13 @@ const rowClasses = (item) => {
 
 const calculateGasPercentage = (item) => {
     if (!item || !item.gasLimit || !item.gasUsed) return 0;
-    
+
     // Handle cases where gasLimit or gasUsed might be strings (from API)
     const gasUsed = typeof item.gasUsed === 'string' ? parseFloat(item.gasUsed) : item.gasUsed;
     const gasLimit = typeof item.gasLimit === 'string' ? parseFloat(item.gasLimit) : item.gasLimit;
-    
+
     if (isNaN(gasUsed) || isNaN(gasLimit) || gasLimit === 0) return 0;
-    
+
     const percentage = (gasUsed / gasLimit) * 100;
     return parseFloat(percentage.toFixed(2));
 };
@@ -174,7 +174,7 @@ onMounted(() => {
         { title: 'Mined On', key: 'timestamp' },
         { title: 'Transaction Count', key: 'transactionNumber', sortable: false },
     );
-    
+
     if (!props.dense) {
         headers.value.push(
             { title: 'Gas Used', key: 'gasUsed', sortable: false },

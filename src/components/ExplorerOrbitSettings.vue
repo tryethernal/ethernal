@@ -78,11 +78,11 @@
                             />
                         </v-col>
                     </v-row>
-                    
+
                     <v-divider class="mb-4 mt-1" />
-                    
+
                     <h5 class="text-h6 mb-4">L1 Contracts</h5>
-                    
+
                     <v-row>
                         <v-col cols="12" md="6">
                             <v-text-field
@@ -94,7 +94,7 @@
                                 :disabled="loading"
                             />
                         </v-col>
-                        
+
                         <v-col cols="12" md="6">
                             <v-text-field
                                 v-model="config.bridgeContract"
@@ -105,7 +105,7 @@
                                 :disabled="loading"
                             />
                         </v-col>
-                        
+
                         <v-col cols="12" md="6">
                             <v-text-field
                                 v-model="config.inboxContract"
@@ -116,7 +116,7 @@
                                 :disabled="loading"
                             />
                         </v-col>
-                        
+
                         <v-col cols="12" md="6">
                             <v-text-field
                                 v-model="config.sequencerInboxContract"
@@ -127,7 +127,7 @@
                                 :disabled="loading"
                             />
                         </v-col>
-                        
+
                         <v-col cols="12" md="6">
                             <v-text-field
                                 v-model="config.outboxContract"
@@ -192,7 +192,7 @@
                                 :disabled="loading"
                             />
                         </v-col>
-                        
+
                         <v-col cols="12" md="6">
                             <v-text-field
                                 v-model="config.validatorWalletCreatorContract"
@@ -263,7 +263,7 @@
                     <v-divider class="mb-4 mt-1" />
 
                     <h5 class="text-h6 mb-4">Advanced Settings</h5>
-                    
+
                     <v-row>
                         <v-col cols="12" md="6">
                             <v-text-field
@@ -497,7 +497,7 @@ function updateConfig() {
     loading.value = true;
     errorMessage.value = '';
     successMessage.value = '';
-    
+
     $server.updateOrbitConfig(props.explorerId, config.value)
         .then(({ data: { config } }) => {
             config.value = config || {};

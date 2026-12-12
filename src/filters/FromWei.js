@@ -10,7 +10,7 @@ export default function (amount = 0, to, symbol = 'ether', unformatted = false, 
     if (amount === null || amount === undefined) {
         return unformatted ? '0' : symbol !== false ? `0 ${symbol}` : '0';
     }
-    
+
     if (unformatted || !to) return amount;
 
     let amountInt;
@@ -29,8 +29,8 @@ export default function (amount = 0, to, symbol = 'ether', unformatted = false, 
 
     let stringedAmount;
     try {
-        stringedAmount = typeof amountInt === 'object' && amountInt !== null && typeof amountInt.toLocaleString === 'function' ? 
-            amountInt.toLocaleString('fullwide', { useGrouping: false }) : 
+        stringedAmount = typeof amountInt === 'object' && amountInt !== null && typeof amountInt.toLocaleString === 'function' ?
+            amountInt.toLocaleString('fullwide', { useGrouping: false }) :
             String(amountInt || 0);
     } catch (error) {
         console.error('Error converting amount to string:', error);

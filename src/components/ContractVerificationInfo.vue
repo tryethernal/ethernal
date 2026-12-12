@@ -116,7 +116,7 @@ const decodedConstructorArguments = computed(() => {
         else
             return i.type;
     }), zeroXifiedConstructorArguments.value);
-    
+
     const decoded = [];
     for (let i = 0; i < decodedInputs.length; i++) {
         decoded.push({

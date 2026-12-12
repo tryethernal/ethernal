@@ -1,10 +1,10 @@
 <template>
     <v-card>
         <v-card-text>
-            <Transactions-List 
-                @listUpdated="$emit('list-updated')" 
-                :blockNumber="blockNumber" 
-                :withCount="true" 
+            <Transactions-List
+                @listUpdated="$emit('list-updated')"
+                :blockNumber="blockNumber"
+                :withCount="true"
             />
         </v-card-text>
     </v-card>

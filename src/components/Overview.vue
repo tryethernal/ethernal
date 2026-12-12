@@ -60,7 +60,7 @@ const explorerStore = useExplorerStore();
     position: relative;
     width: 100%;
     min-height: 70vh;
-    background: linear-gradient(to bottom, 
+    background: linear-gradient(to bottom,
         rgba(var(--v-theme-primary), 0.95) 0%,
         rgba(var(--v-theme-primary), 0.7) 25%,
         rgb(var(--v-theme-background)) 50%
@@ -74,23 +74,23 @@ const explorerStore = useExplorerStore();
     left: 0;
     right: 0;
     height: 70vh;
-    background: 
+    background:
         radial-gradient(circle at 100% 0%, currentColor 0%, transparent 35%),
         radial-gradient(circle at 0% 100%, currentColor 0%, transparent 35%),
         radial-gradient(2em 2em at 20% 20%, rgba(var(--v-theme-primary), 0.3) 0%, transparent 100%),
         radial-gradient(2em 2em at 80% 80%, rgba(var(--v-theme-primary), 0.3) 0%, transparent 100%),
         radial-gradient(2em 2em at 40% 60%, rgba(var(--v-theme-primary), 0.3) 0%, transparent 100%),
         radial-gradient(2em 2em at 60% 30%, rgba(var(--v-theme-primary), 0.3) 0%, transparent 100%),
-        repeating-linear-gradient(45deg, 
-            currentColor 0%, 
+        repeating-linear-gradient(45deg,
+            currentColor 0%,
             currentColor 10px,
-            transparent 10px, 
+            transparent 10px,
             transparent 20px
         ),
-        repeating-linear-gradient(-45deg, 
-            currentColor 0%, 
+        repeating-linear-gradient(-45deg,
+            currentColor 0%,
             currentColor 10px,
-            transparent 10px, 
+            transparent 10px,
             transparent 20px
         );
     opacity: 0.1;

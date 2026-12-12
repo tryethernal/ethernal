@@ -6,7 +6,7 @@
             class="mb-4"
         />
         <v-divider class="my-4"></v-divider>
-        
+
         <!-- Skeleton for AddressHeader -->
         <v-row class="mb-6">
             <v-col cols="12" sm="6" md="3">
@@ -54,7 +54,7 @@
 
         <BaseChipGroup v-model="activeTab" mandatory>
             <v-chip label size="small" value="transactions">
-                Transactions 
+                Transactions
                 <template v-if="!loadingStats">({{ totalTransactions }})</template>
             </v-chip>
             <v-chip label v-if="isTracingEnabled(currentWorkspaceStore.tracing)" size="small" value="internaltx">
@@ -62,7 +62,7 @@
                 <template v-if="!loadingStats">({{ addressTransactionStats.internalTransactionCount }})</template>
             </v-chip>
             <v-chip label size="small" value="tokentxns">
-                Token Transfers 
+                Token Transfers
                 <template v-if="!loadingStats">({{ totalTokenTransfers }})</template>
             </v-chip>
             <v-chip label size="small" value="code" v-if="contract">
@@ -98,7 +98,7 @@
                 <v-card-text>
                     <Address-Token-Transfers
                         :address="address"
-                        :key="address" 
+                        :key="address"
                         :erc20-count="patternCount.erc20"
                         :erc721-count="patternCount.erc721"
                         :erc1155-count="patternCount.erc1155"
@@ -200,7 +200,7 @@ const patternCount = computed(() => {
 const updateTabFromHash = () => {
     const hash = window.location.hash.substring(1);
     const validTabs = ['transactions', 'internaltx', 'tokentxns', 'interactions', 'events', 'analytics'];
-    
+
     if (hash.startsWith('asset')) {
         activeTab.value = 'assets';
     } else if (hash === 'code' || hash === 'readContract' || hash === 'writeContract') {
@@ -231,10 +231,10 @@ const loadContractData = (address) => {
 onMounted(() => {
     // Initialize default tab if none is set
     updateTabFromHash();
-    
+
     // Add event listener for hash changes
     window.addEventListener('hashchange', updateTabFromHash);
-    
+
     server.getNativeTokenBalance(props.address)
         .then(({ data: { balance: balanceValue }}) => balance.value = balanceValue || 0)
         .finally(() => loadingBalance.value = false);

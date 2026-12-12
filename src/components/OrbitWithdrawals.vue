@@ -97,7 +97,7 @@ const $fromWei = inject('$fromWei');
 const currentWorkspace = useCurrentWorkspaceStore();
 const explorer = useExplorerStore();
 
-const currentOptions = reactive({ 
+const currentOptions = reactive({
     page: 1,
     itemsPerPage: 10,
     sortBy: [{ key: 'messageNumber', order: 'desc' }]

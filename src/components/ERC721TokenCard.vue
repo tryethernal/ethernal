@@ -1,7 +1,7 @@
 <template>
     <v-hover v-slot="{ isHovering, props }">
-        <v-card 
-            class="nft-card d-flex flex-column align-center pa-2" 
+        <v-card
+            class="nft-card d-flex flex-column align-center pa-2"
             :class="{ 'card-hover': isHovering }"
             v-bind="props"
             @click="navigateToToken"
@@ -89,11 +89,11 @@
                         <div class="text-container">
                             <span class="text-caption text-medium-emphasis mr-1 label">Owner:</span>
                             <div class="value-container" @click.stop>
-                                <Hash-Link 
-                                    v-if="owner" 
-                                    :type="'address'" 
-                                    :hash="owner" 
-                                    :withName="true" 
+                                <Hash-Link
+                                    v-if="owner"
+                                    :type="'address'"
+                                    :hash="owner"
+                                    :withName="true"
                                     :notCopiable="true"
                                     :xsHash="true"
                                 />

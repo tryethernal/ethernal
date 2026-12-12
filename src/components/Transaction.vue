@@ -21,18 +21,18 @@
             </v-chip-group>
 
             <!-- Tab Content -->
-            <Transaction-Overview 
-                v-show="selectedTab === 'overview'" 
+            <Transaction-Overview
+                v-show="selectedTab === 'overview'"
                 :transaction="transaction"
                 @error="handleComponentError"
             />
-            
+
             <Transaction-Internal-Txns
                 v-if="hasInternalTxns && selectedTab === 'internal'"
                 :transaction="transaction"
                 @error="handleComponentError"
             />
-            
+
             <Transaction-Logs
                 v-if="hasLogs && selectedTab === 'logs'"
                 :hash="transaction.hash"
@@ -156,7 +156,7 @@ const loadTransaction = async (hash) => {
     loading.value = true;
     try {
         const { data } = await $server.getTransaction(hash);
-        
+
         // Create a safe transaction object with proper defaults
         const safeTransaction = {
             ...data,
@@ -168,7 +168,7 @@ const loadTransaction = async (hash) => {
             block: data.block || {},
             contract: data.contract || {}
         };
-        
+
         transaction.value = safeTransaction;
     } catch (error) {
         console.error('Error loading transaction:', error);
@@ -207,7 +207,7 @@ watch(() => props.hash, (hash) => {
     if (hash !== transaction.value.hash) {
         resetTransaction();
     }
-    
+
     loadTransaction(hash);
 }, { immediate: true });
 
@@ -215,7 +215,7 @@ watch(() => props.hash, (hash) => {
 watch(() => selectedTab.value, (newTab) => {
     const currentPath = router.currentRoute.value.fullPath.split('#')[0];
     let hash = '';
-    
+
     if (newTab === 'logs') {
         hash = '#eventlogs';
     } else if (newTab === 'internal') {
@@ -223,7 +223,7 @@ watch(() => selectedTab.value, (newTab) => {
     } else if (newTab === 'statechange') {
         hash = '#statechange';
     }
-    
+
     router.replace(currentPath + hash);
 });
 

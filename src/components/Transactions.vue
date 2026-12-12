@@ -63,11 +63,11 @@ const fetchTxCount24h = () => {
 // Function to fetch network transaction fees for the last 24h
 const fetchNetworkTxFees24h = () => {
     networkTxFees24hLoading.value = true;
-    
+
     // Calculate 24h ago timestamp
     const now = DateTime.now().toISO();
     const oneDayAgo = DateTime.now().minus({ days: 1 }).toISO();
-    
+
     // Use getTransactionVolume which provides fee data
     return $server.getLast24hTransactionFee()
         .then(({ data: { transactionFee24h} }) => networkTxFees24h.value = transactionFee24h ? $fromWei(transactionFee24h, 'ether', currentWorkspaceStore.chain.token, false, 4) : '-')
@@ -78,11 +78,11 @@ const fetchNetworkTxFees24h = () => {
 // Function to fetch average transaction fee for the last 24h
 const fetchAvgTxFee24h = () => {
     avgTxFee24hLoading.value = true;
-    
+
     // Calculate 24h ago timestamp
     const now = DateTime.now().toISO();
     const oneDayAgo = DateTime.now().minus({ days: 1 }).toISO();
-    
+
     // Use the getAverageTransactionFee method available in server.js
     return $server.getLast24hAverageTransactionFee()
         .then(({ data: { avgTransactionFee24h} }) => avgTxFee24h.value = avgTransactionFee24h ? $fromWei(avgTransactionFee24h, 'ether', currentWorkspaceStore.chain.token, false, 4) : '-')

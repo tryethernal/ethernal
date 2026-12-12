@@ -25,12 +25,12 @@
     <template v-else>
       <v-row>
         <v-col v-for="(nft, idx) in displayedNFTs" :key="idx" cols="6" sm="4" md="2">
-          <ERC721TokenCard 
-            :contract="nft.tokenContract || nft.contract" 
-            :contractAddress="nft.token || nft.contractAddress" 
+          <ERC721TokenCard
+            :contract="nft.tokenContract || nft.contract"
+            :contractAddress="nft.token || nft.contractAddress"
             :tokenIndex="Number(nft.tokenId || nft.tokenTransfer?.tokenId)"
             :mode="mode"
-            :key="`${nft.token || nft.contractAddress}-${nft.tokenId || nft.tokenTransfer?.tokenId}`" 
+            :key="`${nft.token || nft.contractAddress}-${nft.tokenId || nft.tokenTransfer?.tokenId}`"
           />
         </v-col>
       </v-row>

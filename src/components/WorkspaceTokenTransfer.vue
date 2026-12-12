@@ -68,4 +68,4 @@ const fetchTransfers = (options) => {
             loading.value = false;
         });
 };
-</script> 
+</script>

@@ -31,7 +31,7 @@
             </template>
             <template v-else>
                 <v-card class="mb-6">
-                    <v-card-text>   
+                    <v-card-text>
                         No bytecode for this contract. Redeploy to upload it.
                     </v-card-text>
                 </v-card>
@@ -93,7 +93,7 @@ onMounted(() => {
 
 const onContractVerified = (newVerificationData) => {
     if (!newVerificationData) return;
-    
+
     verificationData.value = newVerificationData;
     justVerified.value = true;
 };

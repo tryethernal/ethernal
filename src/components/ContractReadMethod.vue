@@ -75,7 +75,7 @@ const inputSignature = (input) => {
 
 const processResult = (result) => {
     const processed = [];
-    
+
     // If we have multiple outputs, each output corresponds to an element in the result array
     if (props.method.outputs.length > 1) {
         const resultArray = Array.isArray(result) ? result : [result];
@@ -87,7 +87,7 @@ const processResult = (result) => {
         // If we have only one output, check if it's an array type
         const outputType = props.method.outputs[0];
         const isArrayType = outputType.type && (outputType.type.endsWith('[]') || outputType.type === 'tuple[]');
-        
+
         if (isArrayType) {
             // If the output type is an array, ensure result is treated as an array
             const resultArray = Array.isArray(result) ? result : [result];
@@ -114,7 +114,7 @@ const processOutputRecursive = (value, outputType) => {
             value: el
         }));
     }
-    
+
     // Handle regular arrays (e.g., uint256[], address[])
     if (outputType.type && outputType.type.endsWith('[]')) {
         if (!Array.isArray(value)) {
@@ -125,7 +125,7 @@ const processOutputRecursive = (value, outputType) => {
             value: el
         }));
     }
-    
+
     // Handle tuples
     if (outputType.type === 'tuple') {
         if (!outputType.components) {
@@ -134,20 +134,20 @@ const processOutputRecursive = (value, outputType) => {
                 value: value
             }];
         }
-        
+
         // For tuples, we need to process each component
         const processedComponents = [];
         for (let i = 0; i < outputType.components.length; i++) {
             const component = outputType.components[i];
             const componentValue = value && value[i] !== undefined ? value[i] : null;
-            
+
             // Recursively process nested structures
             const processed = processOutputRecursive(componentValue, component);
             processedComponents.push(...processed);
         }
         return processedComponents;
     }
-    
+
     // Handle nested arrays within tuples (e.g., tuple with array components)
     if (outputType.arrayChildren) {
         if (Array.isArray(value)) {
@@ -162,7 +162,7 @@ const processOutputRecursive = (value, outputType) => {
             }];
         }
     }
-    
+
     // Handle base types (uint256, address, string, etc.)
     return [{
         input: outputType,

@@ -29,7 +29,7 @@
                         floating
                     />
                 </v-col>
-                
+
                 <v-col cols="12" md="6">
                     <v-skeleton-loader v-if="tokenTransfersLoading" type="article"></v-skeleton-loader>
                     <MultiLineChart
@@ -137,4 +137,4 @@ const updateCharts = (range) => {
     fetchTransactionFees(range.from, range.to);
     fetchTokenTransfers(range.from, range.to);
 };
-</script> 
+</script>

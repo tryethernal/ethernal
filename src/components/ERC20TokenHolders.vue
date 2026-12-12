@@ -106,7 +106,7 @@ const getHolders = async ({ page, itemsPerPage, sortBy } = {}) => {
             orderBy: sortBy[0].key,
             order: sortBy[0].order
         });
-        
+
         holders.value = data.items;
         holderCount.value = data.total;
     } catch (error) {

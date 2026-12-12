@@ -92,7 +92,7 @@ const getMethodSignature = (input) => {
 const jsonInterface = computed(() => {
     try {
         if (!props.step) return null;
-        
+
         // If we have a contract with ABI, use it
         if (props.step.contract) {
             const contract = props.step.contract.proxyContract ? props.step.contract.proxyContract : props.step.contract;
@@ -116,7 +116,7 @@ const jsonInterface = computed(() => {
                 return new ethers.utils.Interface(ERC721_ABI);
             }
         }
-        
+
         return null;
     } catch (error) {
         console.error('Error creating interface:', error);
@@ -144,7 +144,7 @@ const decodeOutput = (index) => {
 // Watch
 watch(() => [props.step.contract, props.step.input], ([newContract, newInput]) => {
     if (!newInput) return;
-    
+
     if (jsonInterface.value) {
         try {
             // Store the parsed transaction in transactionDescription

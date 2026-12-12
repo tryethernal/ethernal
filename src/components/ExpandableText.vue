@@ -10,16 +10,16 @@
       </div>
       <div class="copy-btn-container">
         <v-btn
-          size="small" 
+          size="small"
           color="primary"
-          variant="text" 
-          @click="copyToClipboard" 
+          variant="text"
+          @click="copyToClipboard"
           v-tooltip="'Copy to clipboard'"
         >
           <v-icon>{{ hasCopied ? 'mdi-check' : 'mdi-content-copy' }}</v-icon>
         </v-btn>
       </div>
-    
+
     <!-- Toggle button -->
     <div v-if="needsTruncation" class="text-center mt-2">
       <a href="#" class="no-decoration text-uppercase d-flex align-center justify-center" @click.prevent="toggleExpand">
@@ -75,7 +75,7 @@ const needsTruncation = computed(() => {
 
 const toggleExpand = () => {
   isExpanded.value = !isExpanded.value;
-  
+
   // Emit appropriate event
   if (isExpanded.value) {
     emit('expand');

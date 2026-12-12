@@ -44,4 +44,4 @@ const fetchWorkspaceTraceSteps = async ({ page, itemsPerPage }) => {
         loading.value = false;
     }
 };
-</script> 
+</script>

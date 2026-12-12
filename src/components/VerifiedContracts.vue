@@ -125,7 +125,7 @@ const getConstructorTooltip = (item) => {
         else
             return i.type;
     }), `0x${item.verification.constructorArguments}`);
-    
+
     const decoded = [];
     for (let i = 0; i < decodedInputs.length; i++) {
         decoded.push({

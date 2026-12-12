@@ -194,7 +194,7 @@ const orderedItems = computed(() => {
 
     // Tokens section (ERC-20) now comes first
     if (items.erc20.length) {
-        result.push({ header: 'Tokens (ERC-20)', section: 'tokens' }, 
+        result.push({ header: 'Tokens (ERC-20)', section: 'tokens' },
             ...items.erc20.map(item => ({
                 ...item,
                 key: `tokens-${item.data.address}`

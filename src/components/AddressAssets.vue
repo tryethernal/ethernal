@@ -74,4 +74,4 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('hashchange', updateFromHash);
 });
-</script> 
+</script>
