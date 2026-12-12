@@ -38,6 +38,9 @@ const message = computed(() => messages[permission.value]);
 let stopWatching = null;
 let watchId = 0;
 
+/**
+ * Removes the permission listener, clears the notice, and invalidates pending permission reads.
+ */
 function stop() {
     watchId++;
     if (stopWatching) stopWatching();
