@@ -1,7 +1,9 @@
 require('../mocks/lib/firebase');
 require('../mocks/models');
 require('../mocks/lib/queue');
+require('../mocks/lib/rpc');
 const db = require('../../lib/firebase');
+const { getProvider } = require('../../lib/rpc');
 
 jest.mock('solc', () => ({
     loadRemoteVersion: jest.fn((compiler, cb) => {
@@ -27,6 +29,7 @@ const solc = require('solc');
 jest.mock('solc/linker', () => ({
     linkBytecode: jest.fn().mockReturnValue('12341234123412341234123412341234abcd000100011110001')
 }));
+const linker = require('solc/linker');
 
 const processContractVerification = require('../../lib/processContractVerification');
 
@@ -539,5 +542,241 @@ describe('processContractVerification', () => {
             await processContractVerification(db, message(undefined));
             expect(db.storeContractVerificationData).toHaveBeenCalledTimes(3);
         });
+    });
+
+    describe('contracts without an indexed deployment transaction (e.g. created by a factory)', () => {
+        const RPC_SERVER = 'https://rpc.example.com';
+        const ADDRESS = '0x' + 'ab'.repeat(20);
+        // PUSH32 <value>: how solc reserves an immutable slot (the 32 value bytes are zeros in compiled code).
+        const push32 = (valueByte) => '7f' + valueByte.repeat(32);
+        let getCode;
+
+        /**
+         * Builds a verification message for a contract created by another contract.
+         * @param {Object} [extra={}] - Fields that override or extend the defaults.
+         * @returns {Object} The message passed to processContractVerification.
+         */
+        const baseMessage = (extra = {}) => ({
+            compilerVersion: '1',
+            code: { sources: { source: 'source' } },
+            publicExplorerParams: { userId: 1, workspaceId: 1 },
+            contractAddress: ADDRESS,
+            contractName: 'MyContract',
+            ...extra
+        });
+
+        /**
+         * Makes the next compilation return MyContract with the given bytecode.
+         * @param {string} creationObject - Creation bytecode, without 0x.
+         * @param {string} deployedObject - Runtime bytecode, without 0x.
+         * @param {Object} [immutableReferences={}] - solc's immutableReferences of the runtime bytecode.
+         * @returns {void}
+         */
+        const mockCompiledContract = (creationObject, deployedObject, immutableReferences = {}) => {
+            jest.spyOn(solc, 'loadRemoteVersion').mockImplementationOnce((compiler, cb) => {
+                cb(null, {
+                    compile: jest.fn().mockReturnValue(JSON.stringify({
+                        contracts: { source: { MyContract: { abi: [], evm: {
+                            bytecode: { object: creationObject },
+                            deployedBytecode: { object: deployedObject, immutableReferences }
+                        }}}}
+                    }))
+                });
+            });
+        };
+
+        /**
+         * Makes the explorer's RPC return the given code for the contract address.
+         * @param {string|Promise} onChainCode - Code at the address (with 0x), or the pending promise to return.
+         * @returns {void}
+         */
+        const mockOnChainCode = (onChainCode) => {
+            getCode = jest.fn().mockReturnValue(Promise.resolve(onChainCode));
+            getProvider.mockReturnValueOnce({ getCode });
+        };
+
+        beforeEach(() => {
+            jest.spyOn(db, 'getWorkspaceById').mockResolvedValueOnce({ id: 1, userId: 1, name: 'test', rpcServer: RPC_SERVER });
+            jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce(null);
+        });
+
+        it('Should verify against the on-chain runtime code, ignoring metadata, and store no constructor arguments', async () => {
+            mockCompiledContract('6080604052' + 'aa'.repeat(4) + '6080604052' + metadata('11'), '6080604052' + metadata('11'));
+            mockOnChainCode('0x6080604052' + metadata('22'));
+
+            await expect(processContractVerification(db, baseMessage({ constructorArguments: '00abcd' }))).resolves.toEqual({ verificationSucceded: true });
+            expect(getProvider).toHaveBeenCalledWith(RPC_SERVER);
+            expect(getCode).toHaveBeenCalledWith(ADDRESS, 'latest');
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, ADDRESS, {
+                compilerVersion: '1',
+                constructorArguments: '',
+                contractName: 'MyContract',
+                evmVersion: 'cancun',
+                sources: { source: 'source' },
+                libraries: undefined,
+                runs: undefined
+            });
+            expect(db.storeContractData).toHaveBeenCalledWith('123', 'test', ADDRESS, { name: 'MyContract', abi: [] });
+        });
+
+        it('Should ignore the value of immutables when comparing with the on-chain code', async () => {
+            const compiledRuntime = '6080604052' + push32('00') + '5050' + metadata('11');
+            const onChainRuntime = '0x6080604052' + push32('ab') + '5050' + metadata('22');
+            mockCompiledContract('6080604052', compiledRuntime, { '12': [{ start: 6, length: 32 }] });
+            mockOnChainCode(onChainRuntime);
+
+            await expect(processContractVerification(db, baseMessage())).resolves.toEqual({ verificationSucceded: true });
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, ADDRESS, expect.objectContaining({ constructorArguments: '' }));
+        });
+
+        it('Should not ignore differences outside the immutable slots', async () => {
+            const compiledRuntime = '6080604052' + push32('00') + '5050' + metadata('11');
+            const onChainRuntime = '0x6080604052' + push32('ab') + '5151' + metadata('22');
+            mockCompiledContract('6080604052', compiledRuntime, { '12': [{ start: 6, length: 32 }] });
+            mockOnChainCode(onChainRuntime);
+
+            await expect(processContractVerification(db, baseMessage())).rejects.toThrow("Compiled bytecode doesn't match runtime bytecode");
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+
+        it('Should ignore the value of an immutable referenced several times', async () => {
+            const compiledRuntime = '6080604052' + push32('00') + '50' + push32('00') + metadata('11');
+            const onChainRuntime = '0x6080604052' + push32('cd') + '50' + push32('cd') + metadata('22');
+            mockCompiledContract('6080604052', compiledRuntime, { '7': [{ start: 6, length: 32 }, { start: 6 + 33 + 1, length: 32 }] });
+            mockOnChainCode(onChainRuntime);
+
+            await expect(processContractVerification(db, baseMessage())).resolves.toEqual({ verificationSucceded: true });
+        });
+
+        it('Should reject different values for occurrences of the same immutable', async () => {
+            const compiledRuntime = '6080604052' + push32('00') + '50' + push32('00') + metadata('11');
+            const onChainRuntime = '0x6080604052' + push32('cd') + '50' + push32('ef') + metadata('22');
+            mockCompiledContract('6080604052', compiledRuntime, { '7': [{ start: 6, length: 32 }, { start: 6 + 33 + 1, length: 32 }] });
+            mockOnChainCode(onChainRuntime);
+
+            await expect(processContractVerification(db, baseMessage())).rejects.toThrow("Compiled bytecode doesn't match runtime bytecode");
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+
+        const validRuntime = '6080604052' + push32('00') + '5050';
+        it.each([
+            ['is not 32 bytes long', validRuntime, { '1': [{ start: 6, length: 31 }] }],
+            ['does not follow a PUSH32', validRuntime, { '1': [{ start: 5, length: 32 }] }],
+            ['goes past the end of the code', validRuntime, { '1': [{ start: 1000, length: 32 }] }],
+            ['is cut by the end of the code', '6080604052' + '7f' + '00'.repeat(20), { '1': [{ start: 6, length: 32 }] }],
+            ['has a negative offset', validRuntime, { '1': [{ start: -1, length: 32 }] }],
+            ['has a fractional offset', validRuntime, { '1': [{ start: 6.5, length: 32 }] }]
+        ])('Should reject an immutable reference that %s', async (_label, runtime, immutableReferences) => {
+            // The on-chain code is identical to the compiled one: only the invalid reference can make this fail
+            mockCompiledContract('6080604052', runtime, immutableReferences);
+            mockOnChainCode('0x' + runtime);
+
+            await expect(processContractVerification(db, baseMessage())).rejects.toThrow("Compiled bytecode doesn't match runtime bytecode");
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+
+        it('Should link libraries into the runtime bytecode', async () => {
+            // First call links the creation bytecode, second one the runtime bytecode
+            linker.linkBytecode.mockReturnValueOnce('6080604052').mockReturnValueOnce('1234123412341234abcd0001');
+            mockCompiledContract('6080604052', '1234__$placeholder$__1234');
+            mockOnChainCode('0x1234123412341234abcd0001');
+
+            await expect(processContractVerification(db, baseMessage({ code: { sources: { source: 'source' }, libraries: { MyLibrary: '0xabcd' } } }))).resolves.toEqual({ verificationSucceded: true });
+            expect(linker.linkBytecode).toHaveBeenCalledWith('1234__$placeholder$__1234', { MyLibrary: '0xabcd' });
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, ADDRESS, expect.objectContaining({ libraries: { MyLibrary: '0xabcd' } }));
+        });
+
+        it('Should throw the mismatch error if the runtime code does not match', async () => {
+            mockCompiledContract('6080604052', '6080604052' + metadata('11'));
+            mockOnChainCode('0x6080604053' + metadata('11'));
+
+            await expect(processContractVerification(db, baseMessage())).rejects.toThrow("Compiled bytecode doesn't match runtime bytecode. Make sure you uploaded the correct source code, linked all the libraries and provided the constructor arguments.");
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+            expect(db.storeContractData).not.toHaveBeenCalled();
+        });
+
+        it('Should not strip a tail that only looks like metadata from the on-chain code', async () => {
+            // Ends with 0x0033 like real metadata, but is not a CBOR map: the strict validator must leave it, so the codes differ.
+            mockCompiledContract('6080604052', '6080604052' + metadata('11'));
+            mockOnChainCode('0x6080604052' + 'dd'.repeat(51) + '0033');
+
+            await expect(processContractVerification(db, baseMessage())).rejects.toThrow("Compiled bytecode doesn't match runtime bytecode");
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+
+        it('Should throw the mismatch error if the compiled contract has no runtime bytecode', async () => {
+            mockCompiledContract('', '');
+            mockOnChainCode('0x6080604052');
+
+            await expect(processContractVerification(db, baseMessage())).rejects.toThrow("Compiled bytecode doesn't match runtime bytecode");
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+
+        it('Should keep the not indexed error if there is no code at the address', async () => {
+            mockCompiledContract('6080604052', '6080604052' + metadata('11'));
+            mockOnChainCode('0x');
+
+            await expect(processContractVerification(db, baseMessage())).rejects.toThrow("This contract cannot be verified at the moment because the deployment transaction hasn't been indexed.");
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+
+        it('Should reject a malformed on-chain code response', async () => {
+            mockCompiledContract('6080604052', '6080604052');
+            mockOnChainCode('0x60806040zz');
+
+            await expect(processContractVerification(db, baseMessage())).rejects.toThrow('Invalid code returned by the RPC server');
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+
+        it('Should not query the RPC server with something that is not an address', async () => {
+            mockCompiledContract('6080604052', '6080604052');
+
+            await expect(processContractVerification(db, baseMessage({ contractAddress: 'vitalik.eth' }))).rejects.toThrow('Invalid contract address');
+            expect(getProvider).not.toHaveBeenCalled();
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+
+        it('Should not verify when the RPC URL is refused by the SSRF guard', async () => {
+            mockCompiledContract('6080604052', '6080604052');
+            getProvider.mockImplementationOnce(() => { throw new Error('RPC URL blocked: internal hostname'); });
+
+            await expect(processContractVerification(db, baseMessage())).rejects.toThrow('RPC URL blocked');
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+
+        it('Should give up when the RPC server does not answer in time', async () => {
+            jest.useFakeTimers();
+            try {
+                mockCompiledContract('6080604052', '6080604052');
+                getCode = jest.fn().mockReturnValue(new Promise(() => {}));
+                getProvider.mockReturnValueOnce({ getCode });
+
+                const verification = processContractVerification(db, baseMessage());
+                const outcome = verification.then(() => null, (error) => error);
+                // Let the verification reach the RPC call (and arm its timer) before moving the clock.
+                for (let i = 0; i < 100 && !getCode.mock.calls.length; i++)
+                    await Promise.resolve();
+                expect(getCode).toHaveBeenCalled();
+                await jest.advanceTimersByTimeAsync(10000);
+                expect((await outcome).message).toBe('Timed out after 10000 ms.');
+                expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+    });
+
+    it('Should not read on-chain code when the deployment transaction is indexed', async () => {
+        jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x12341234123412341234123412341234000100011110001' });
+
+        await processContractVerification(db, {
+            compilerVersion: '1',
+            code: { sources: { source: 'source' } },
+            publicExplorerParams: { userId: 1, workspaceId: 1 },
+            contractAddress: '0x123',
+            contractName: 'MyContract'
+        });
+        expect(getProvider).not.toHaveBeenCalled();
+        expect(db.storeContractVerificationData).toHaveBeenCalled();
     });
 });
