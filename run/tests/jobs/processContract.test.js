@@ -359,4 +359,45 @@ describe('processContract', () => {
             done();
         });
     });
+
+    describe('scanner host selection', () => {
+        const processForChain = async (chain) => {
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                address: '0x123',
+                workspace: {
+                    id: 1,
+                    name: 'My Workspace',
+                    chain,
+                    public: true,
+                    user: { id: 1, firebaseUserId: '123' }
+                },
+            });
+            jest.spyOn(db, 'getContractByHashedBytecode').mockResolvedValueOnce(null);
+            ContractConnector.mockImplementation(() => ({
+                isErc20: jest.fn().mockResolvedValue(false),
+                isErc721: jest.fn().mockResolvedValue(false),
+                isErc1155: jest.fn().mockResolvedValue(false),
+                getBytecode: jest.fn().mockResolvedValue('0x1234')
+            }));
+            await processContract({ data: { contractId: 2 }});
+        };
+
+        it('Should not call any BuildBear host for a buildbear workspace (partner retired)', async () => {
+            await processForChain('buildbear');
+
+            const urls = axios.get.mock.calls.map(call => call[0]);
+            expect(urls.filter(url => /buildbear/i.test(url))).toEqual([]);
+            axios.get.mock.calls.forEach(call => {
+                expect(JSON.stringify(call[1] || {})).not.toMatch(/Authorization/);
+            });
+            expect(db.storeContractData).toHaveBeenCalled();
+        });
+
+        it('Should still use the chain specific scanner for a supported chain', async () => {
+            await processForChain('bsc');
+
+            expect(axios.get).toHaveBeenCalledTimes(1);
+            expect(axios.get.mock.calls[0][0]).toContain('https://api.bscscan.com/api?module=contract&action=getsourcecode&address=0x123');
+        });
+    });
 });

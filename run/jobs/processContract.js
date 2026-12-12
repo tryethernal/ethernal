@@ -87,7 +87,6 @@ const findPatterns = async (rpcServer, contractAddress, abi) => {
 const fetchEtherscanData = async (address, workspace) => {
     let scannerHost = 'api.etherscan.io/api';
     let apiKey = getScannerKey('ETHERSCAN');
-    let headers = {};
 
     switch (workspace.chain) {
         case 'arbitrum':
@@ -106,11 +105,6 @@ const fetchEtherscanData = async (address, workspace) => {
             scannerHost = 'api.snowtrace.io/api';
             apiKey = getScannerKey('SNOWTRACE');
             break;
-        case 'buildbear':
-            scannerHost = `api.buildbear.io/v1/explorer/slimy-jugsgernaut-ea0852a40`;
-            apiKey = getScannerKey('BUILDBEAR');
-            headers['Authorization'] = `Bearer ${apiKey}`;
-            break;
         default:
         break;
     }
@@ -121,7 +115,7 @@ const fetchEtherscanData = async (address, workspace) => {
     const endpoint = `https://${scannerHost}?module=contract&action=getsourcecode&address=${address}&apikey=${apiKey}`;
     try {
         const response = await withTimeout(
-            axios.get(endpoint, { headers }),
+            axios.get(endpoint),
             30000 // 30 second timeout for external API calls
         );
         return response ? response.data : null;

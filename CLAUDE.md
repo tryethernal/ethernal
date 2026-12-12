@@ -258,7 +258,7 @@ SELECT name, slug, price, capabilities FROM stripe_plans WHERE public = true ORD
 | Free | $0 | (default) | 1 workspace, unlimited blocks, tx decoding/tracing, contract interaction, Hardhat/Anvil sync, analytics |
 | Pro | $20/mo | (in-app) | Everything in Free + unlimited workspaces |
 
-**Partner/White-label plans** (not public): Quicknode, Buildbear, Magma, UZH — each with custom capabilities. Check DB for details.
+**Partner/White-label plans** (not public): Quicknode, Buildbear (retired: BuildBear hibernated 2026-08-31, its scanner support was removed), Magma, UZH — each with custom capabilities. Check DB for details.
 
 **Subscription statuses:** `trial` (no card, auto-cancels at end), `trial_with_card` (will convert to paid), `active` (paying or free-tier). Partner plans (Buildbear, Demo, Quicknode, etc.) are `active` with no `stripeId`. Only subscriptions with a `stripeId` represent real Stripe billing. **Self-serve plans** are only: `free` (Starter), `explorer-150` (Team), `explorer-500` (App Chain). All other plans are partner/custom — filter by these slugs when analyzing organic signups and trials.
 
