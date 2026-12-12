@@ -735,7 +735,9 @@ async function onPlanSelected({ planSlug, isTrial }) {
         try {
             await $server.startTrial(createdExplorer.value.id, planSlug);
         } catch (error) {
-            planError.value = error.response?.data || error.message || 'Could not start your trial. Please try again.';
+            const message = error.response?.data;
+            const isUserMessage = (error.response?.status || 0) < 500 && typeof message === 'string' && message.length < 300 && !message.includes('<');
+            planError.value = isUserMessage ? message : 'Could not start your trial. Please try again.';
             track('onboarding:trial_start_error', { plan_slug: planSlug, error: planError.value });
             return;
         }

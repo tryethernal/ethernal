@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Tests for OnboardingWizard: the plan step shows trial-start failures and lets the user retry.
+ */
 import OnboardingWizard from '@/components/OnboardingWizard.vue';
 import OnboardingExplorerLive from '@/components/OnboardingExplorerLive.vue';
 
@@ -20,6 +23,10 @@ afterAll(() => {
     vi.unstubAllGlobals();
 });
 
+/**
+ * Mounts the wizard and moves it to the plan step with a created explorer.
+ * @returns {Promise<object>} The mounted wrapper
+ */
 const mountWizardOnPlanStep = async () => {
     const wrapper = mount(OnboardingWizard, {
         global: {
@@ -72,12 +79,24 @@ describe('OnboardingWizard.vue plan selection', () => {
         plans.vm.$emit('plan-selected', { planSlug: 'explorer-150', isTrial: true });
         await flushPromises();
         expect(wrapper.vm.showSuccessModal).toBe(false);
-        expect(plans.text()).toContain('Network Error');
+        expect(plans.text()).toContain('Could not start your trial. Please try again.');
 
         plans.vm.$emit('plan-selected', { planSlug: 'explorer-150', isTrial: true });
         await flushPromises();
         expect(server.startTrial).toHaveBeenCalledTimes(2);
         expect(wrapper.vm.showSuccessModal).toBe(true);
+    });
+
+    it('Should not show an HTML error page from the server', async () => {
+        server.startTrial.mockRejectedValueOnce({ response: { status: 500, data: '<!DOCTYPE html><html><body>Internal Server Error</body></html>' }});
+        const wrapper = await mountWizardOnPlanStep();
+
+        wrapper.findComponent(OnboardingExplorerLive).vm.$emit('plan-selected', { planSlug: 'explorer-150', isTrial: true });
+        await flushPromises();
+
+        const text = wrapper.findComponent(OnboardingExplorerLive).text();
+        expect(text).toContain('Could not start your trial. Please try again.');
+        expect(text).not.toContain('DOCTYPE');
     });
 
     it('Should not start a trial for the free plan', async () => {
