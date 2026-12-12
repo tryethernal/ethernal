@@ -201,4 +201,21 @@ describe('retireBuildbearSubscriptions', () => {
         await expect(run({ confirm: true, checkRedis })).rejects.toThrow('Redis is not reachable');
         subscriptions.forEach(s => expect(s.destroy).not.toHaveBeenCalled());
     });
+    it('Accepts any export directory when not run from a git checkout (backend image)', async () => {
+        await expect(run({ repoRoot: null })).resolves.toEqual(expect.objectContaining({ found: 3 }));
+        expect(exportFiles()).toHaveLength(1);
+    });
+
+    it('Finds the git checkout above a directory, or null when there is none', () => {
+        const { findRepoRoot } = require('../../scripts/retireBuildbearSubscriptions');
+        const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-repo-'));
+        try {
+            fs.mkdirSync(path.join(repoRoot, '.git'));
+            fs.mkdirSync(path.join(repoRoot, 'run', 'scripts'), { recursive: true });
+            expect(findRepoRoot(path.join(repoRoot, 'run', 'scripts'))).toBe(repoRoot);
+            expect(findRepoRoot(outDir)).toBeNull();
+        } finally {
+            fs.rmSync(repoRoot, { recursive: true, force: true });
+        }
+    });
 });

@@ -16,7 +16,8 @@
  * - The export is written BEFORE any removal (a write failure aborts the run). It is a new
  *   timestamped file per run and never overwrites an earlier one. Nothing is written when there is
  *   nothing to remove, so a re-run (idempotent) cannot clobber the record.
- * - `--out` must be outside the git repo (the repo is public; the export holds customer ids).
+ * - When run from a git checkout, `--out` must be outside it (the repo is public; the export holds customer ids).
+ *   In the backend image there is no checkout, so any directory is accepted.
  * - A removal deletes the subscription row and stops the explorer's sync, like cancelling a
  *   subscription without Stripe billing does. Unlike the product path it emits NO
  *   `explorer:subscription_delete` analytics event, so these don't count as customer churn.
@@ -35,7 +36,24 @@ const path = require('path');
 
 const PLAN_NAME = 'Buildbear Live';
 const BUILDBEAR_CHAIN = 'buildbear';
-const REPO_ROOT = path.resolve(__dirname, '..', '..');
+/**
+ * Finds the git checkout the script runs from, or null when there is none (e.g. inside the backend image,
+ * where the script sits at /app/scripts and nothing around it is the public repo).
+ * @param {string} start - Directory to start from
+ * @returns {string|null} Repository root, or null
+ */
+const findRepoRoot = start => {
+    let dir = path.resolve(start);
+    while (true) {
+        if (fs.existsSync(path.join(dir, '.git')))
+            return dir;
+        const parent = path.dirname(dir);
+        if (parent === dir)
+            return null;
+        dir = parent;
+    }
+};
+const REPO_ROOT = findRepoRoot(__dirname);
 
 /**
  * Throws if `dir` is inside `repoRoot`.
@@ -80,7 +98,8 @@ const assertOutsideRepo = (dir, repoRoot) => {
 const retire = async ({ StripePlan, StripeSubscription, outDir, confirm = false, repoRoot = REPO_ROOT, log = console.log, checkRedis }) => {
     if (!outDir)
         throw new Error('Missing parameter: outDir');
-    assertOutsideRepo(outDir, repoRoot);
+    if (repoRoot)
+        assertOutsideRepo(outDir, repoRoot);
 
     const plans = await StripePlan.findAll({ where: { name: PLAN_NAME } });
     if (plans.length !== 1)
@@ -200,4 +219,4 @@ if (require.main === module) {
         .finally(() => sequelize.close().then(() => process.exit()));
 }
 
-module.exports = { retire, parseArgs, PLAN_NAME, BUILDBEAR_CHAIN };
+module.exports = { retire, parseArgs, PLAN_NAME, BUILDBEAR_CHAIN, findRepoRoot };
