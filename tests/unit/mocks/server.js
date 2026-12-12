@@ -42,7 +42,6 @@ export default {
     getTokenHolderHistory: vi.fn(),
     signIn: vi.fn(),
     signUp: vi.fn(),
-    checkEmail: vi.fn(),
     sendResetPasswordEmail: vi.fn(),
     resetPassword: vi.fn(),
     getExplorerStatus: vi.fn(),
