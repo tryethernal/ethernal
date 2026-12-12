@@ -181,11 +181,20 @@ const trialEndLabel = computed(() => {
     return new Date(trialEndsAt.value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 });
 
+/**
+ * Lists the main limits of a plan, the ones it adds over the plan listed before it.
+ * @param {Object} plan - Trial plan from `plans`
+ * @returns {string[]} One line per limit
+ */
 const limits = (plan) => {
     const index = plans.value.indexOf(plan);
     return getPlanLimits(plan, index > 0 ? plans.value[index - 1] : null);
 };
 
+/**
+ * Loads the Team and App Chain plans the owner can pick from. Shows an error with a retry when they cannot be loaded.
+ * @returns {void}
+ */
 const loadPlans = () => {
     plansLoading.value = true;
     plansError.value = false;

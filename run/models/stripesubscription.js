@@ -21,6 +21,27 @@ const Analytics = require('../lib/analytics');
 const { enqueue } = require('../lib/queue');
 const analytics = new Analytics();
 
+/**
+ * Brings back an explorer that was online but not syncing, now that it has a subscription: queues the catch-up
+ * of the blocks missed in between (once per stop: the job id carries the stop date), then clears the marker.
+ * The marker is cleared last, so if the queue is down it stays and the next notice for the subscription retries.
+ * @param {Object} explorer - Explorer (with `syncStoppedAt`) that has a subscription
+ * @param {Object} stripePlan - Plan the explorer now has (reads `slug`)
+ * @returns {Promise<void>}
+ */
+const resumeSyncIfStopped = async (explorer, stripePlan) => {
+  if (!explorer.syncStoppedAt)
+    return;
+
+  await enqueue('resumeExplorerSync', `resumeExplorerSync-${explorer.id}-${explorer.syncStoppedAt.getTime()}`, {
+    explorerId: explorer.id,
+    stoppedAt: explorer.syncStoppedAt.toISOString(),
+    stoppedReason: explorer.syncStoppedReason,
+    planSlug: stripePlan.slug
+  }, 1, undefined, undefined, true);
+  await explorer.clearSyncStopped();
+};
+
 module.exports = (sequelize, DataTypes) => {
   class StripeSubscription extends Model {
     /**
@@ -122,7 +143,13 @@ module.exports = (sequelize, DataTypes) => {
             plan_slug: stripePlan.slug,
             status: stripeSubscription.status
           });
-          return analytics.shutdown();
+          await analytics.shutdown();
+          // An explorer that has a subscription but still carries the marker lost its catch-up when it was created
+          // (queue down): a repeated notice from Stripe for the subscription retries it
+          if (explorer.syncStoppedAt) {
+            await explorer.startSync();
+            await resumeSyncIfStopped(explorer, stripePlan);
+          }
         };
         return options.transaction ? options.transaction.afterCommit(afterUpdate) : afterUpdate();
       },
@@ -140,16 +167,7 @@ module.exports = (sequelize, DataTypes) => {
           });
           analytics.shutdown();
           await explorer.startSync();
-          // The explorer was online but not syncing: the new plan clears the marker and the blocks missed
-          // in between are synced once. One job per stop, so a repeated hook never queues it twice.
-          const syncStopped = await explorer.clearSyncStopped();
-          if (syncStopped)
-            await enqueue('resumeExplorerSync', `resumeExplorerSync-${explorer.id}-${syncStopped.stoppedAt.getTime()}`, {
-              explorerId: explorer.id,
-              stoppedAt: syncStopped.stoppedAt.toISOString(),
-              stoppedReason: syncStopped.reason,
-              planSlug: stripePlan.slug
-            }, 1, undefined, undefined, true);
+          await resumeSyncIfStopped(explorer, stripePlan);
           if (explorer.workspace.integrityCheckStartBlockNumber)
             return enqueue('blockSync', `blockSync-${explorer.workspace.id}-${explorer.workspace.integrityCheckStartBlockNumber}`, {
               workspaceId: explorer.workspace.id,

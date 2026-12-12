@@ -869,7 +869,7 @@ describe('blockSync transaction quota', () => {
 
             await blockSync({ opts: { priority: 1 }, data: { ...jobData, source: 'resume', cachedWorkspace }});
 
-            expect(mockSafeCreatePartialBlock).toHaveBeenCalledWith(expect.anything(), { quotaSubscriptionId: null });
+            expect(mockSafeCreatePartialBlock).toHaveBeenCalledWith(expect.anything(), { quotaSubscriptionId: null, skipBillingQuota: true });
         });
 
         it('Should not count at storage time when self-hosted', async () => {

@@ -54,12 +54,19 @@ const normaliseHost = (req) => {
 
 /**
  * Builds the resolver result from an explorer, or null if the explorer is not publicly served.
- * An explorer is accepted only if it has a subscription and a public workspace.
+ * An explorer is accepted only if it has a subscription and a public workspace. An explorer that stopped
+ * syncing (unpaid trial ended or paid plan cancelled, see lib/syncStopped) has no subscription but stays
+ * online with its data at its Ethernal address: it is accepted too, when `allowNotSyncing` is set (slug
+ * lookups only, its custom domain does not serve it).
  * @param {Object|null} explorer - Explorer as returned by getPublicExplorerParamsBySlug/ByDomain
+ * @param {Object} [options]
+ * @param {boolean} [options.allowNotSyncing=false] - Accept an explorer without subscription that carries the not-syncing marker
  * @returns {Object|null} Resolver result without `via`, or null
  */
-const toResolved = (explorer) => {
-    if (!explorer || !explorer.stripeSubscription || !explorer.workspace || explorer.workspace.public !== true)
+const toResolved = (explorer, { allowNotSyncing = false } = {}) => {
+    if (!explorer || !explorer.workspace || explorer.workspace.public !== true)
+        return null;
+    if (!explorer.stripeSubscription && !(allowNotSyncing && explorer.syncStoppedAt))
         return null;
     if (!explorer.admin || !explorer.admin.firebaseUserId)
         return null;
@@ -109,14 +116,15 @@ const writeCache = async (key, value) => {
  * Runs a cached lookup keyed by its own input.
  * @param {string} key - Cache key
  * @param {Function} loader - Async function returning the explorer (or null)
+ * @param {Object} [resolveOptions] - Passed on to toResolved
  * @returns {Promise<Object|null>} Resolver result without `via`, or null
  */
-const cachedLookup = async (key, loader) => {
+const cachedLookup = async (key, loader, resolveOptions) => {
     const cached = await readCache(key);
     if (cached.hit)
         return cached.value;
 
-    const resolved = toResolved(await loader());
+    const resolved = toResolved(await loader(), resolveOptions);
     // Do not wait on a second Redis timeout when the read just failed
     if (!cached.failed)
         await writeCache(key, resolved);
@@ -128,7 +136,7 @@ const cachedLookup = async (key, loader) => {
  * @param {string} slug - Explorer slug
  * @returns {Promise<Object|null>} Resolver result without `via`, or null
  */
-const lookupBySlug = (slug) => cachedLookup(`publicExplorer:slug:${slug}`, () => db.getPublicExplorerParamsBySlug(slug));
+const lookupBySlug = (slug) => cachedLookup(`publicExplorer:slug:${slug}`, () => db.getPublicExplorerParamsBySlug(slug), { allowNotSyncing: true });
 
 /**
  * Looks up a public explorer by custom domain (cached under `publicExplorer:domain:<host>`).

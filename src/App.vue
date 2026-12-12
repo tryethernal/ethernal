@@ -52,7 +52,7 @@ import BrowserSyncExplainerModal from './components/BrowserSyncExplainerModal';
 import MigrateExplorerModal from './components/MigrateExplorerModal';
 import DemoExplorerMigrationModal from './components/DemoExplorerMigrationModal';
 import MainNavBar from './components/MainNavBar';
-import SyncStoppedNotice from './components/SyncStoppedNotice.vue';
+import SyncStoppedNotice from '@/components/SyncStoppedNotice.vue';
 import RpcConnector from './components/RpcConnector.vue';
 import PrivateExplorerFooter from './components/PrivateExplorerFooter.vue';
 import PublicExplorerFooter from './components/PublicExplorerFooter.vue';

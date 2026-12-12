@@ -10,6 +10,7 @@ require('../mocks/lib/analytics');
 require('../mocks/lib/logger');
 
 const logger = require('../../lib/logger');
+const { Op } = require('sequelize');
 const { Explorer } = require('../mocks/models');
 const { enqueue } = require('../../lib/queue');
 const Analytics = require('../../lib/analytics');
@@ -38,7 +39,12 @@ const explorerWith = ({ lastStoredBlock, latestBlock }) => ({
     }
 });
 
+/**
+ * @param {Object} [data] - Fields replacing the defaults
+ * @returns {Object} The BullMQ job for explorer 5
+ */
 const job = (data = {}) => ({ data: { explorerId: 5, stoppedAt: STOPPED_AT, stoppedReason: 'trial_ended', planSlug: 'explorer-150', ...data } });
+/** @returns {Object} The last Analytics instance the job created */
 const lastAnalytics = () => Analytics.mock.results[Analytics.mock.results.length - 1].value;
 
 beforeEach(() => {
@@ -120,6 +126,16 @@ describe('resumeExplorerSync', () => {
             expect(enqueue).toHaveBeenCalledWith('batchBlockSync', 'batchBlockSync-8-101-600', expect.objectContaining({ from: 101, to: 600 }));
             expect(logger.info).not.toHaveBeenCalled();
         });
+    });
+
+    it('Should start from the last block stored before syncing stopped, not from blocks stored since', async () => {
+        const explorer = explorerWith({ lastStoredBlock: 100, latestBlock: 250 });
+        Explorer.findByPk.mockResolvedValueOnce(explorer);
+
+        await resumeExplorerSync(job());
+
+        const { where } = explorer.workspace.getBlocks.mock.calls[0][0];
+        expect(where.createdAt[Op.lte]).toEqual(new Date(STOPPED_AT));
     });
 
     it('Should queue nothing when no block was missed', async () => {

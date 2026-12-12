@@ -2,12 +2,13 @@
  * @fileoverview Catch-up job for an explorer whose syncing was resumed.
  * An explorer that stopped syncing (unpaid trial ended, or paid plan cancelled) stays online with the blocks
  * it already has. When a plan is chosen again, this job syncs the blocks missed in between, once:
- * from the block after the last one stored up to the chain's current block, going back at most
+ * from the block after the last one stored before it stopped up to the chain's current block, going back at most
  * `RESUME_CATCHUP_MAX_BLOCKS` blocks (default 50000) from the current block. The blocks are queued with the
  * `resume` source, which blockSync does not count against the plan's monthly transaction allowance.
  * @module jobs/resumeExplorerSync
  */
 
+const { Op } = require('sequelize');
 const { Explorer, Workspace, User } = require('../models');
 const { enqueue } = require('../lib/queue');
 const { withTimeout } = require('../lib/utils');
@@ -44,7 +45,10 @@ module.exports = async job => {
 
     const workspace = explorer.workspace;
 
+    // The last block stored before syncing stopped. Blocks stored since (live sync resumes as soon as the plan is
+    // chosen, and earlier attempts of this job) are not looked at, so the missed range is the same on every retry.
     const [lastStoredBlock] = await workspace.getBlocks({
+        where: { createdAt: { [Op.lte]: new Date(stoppedAt) } },
         attributes: ['number'],
         order: [['number', 'DESC']],
         limit: 1

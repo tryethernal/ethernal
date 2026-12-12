@@ -17,6 +17,7 @@ const { isSelfHosted } = require('../lib/flags');
  * @param {number} job.data.blockId - Block to check
  * @param {number} [job.data.workspaceId] - Workspace of the block (faster lookup on hypertables)
  * @param {number} [job.data.attempt=0] - Number of times this check has already been deferred
+ * @param {boolean} [job.data.skipBillingQuota] - The block is not counted against the plan's allowance (catch-up after a resumed sync)
  * @returns {Promise<string|boolean>}
  * @throws {Error} If blockId is missing
  */
@@ -50,14 +51,14 @@ module.exports = async (job) => {
         await enqueue(
             'removeStalledBlock',
             `removeStalledBlock-${data.blockId}-${attempt}`,
-            { blockId: data.blockId, workspaceId: block.workspaceId, attempt },
+            { blockId: data.blockId, workspaceId: block.workspaceId, attempt, ...(data.skipBillingQuota && { skipBillingQuota: true }) },
             null,
             null,
             STALLED_BLOCK_REMOVAL_DELAY
         );
         return `Deferred stalled block check ${block.id} - Workspace ${block.workspaceId} - attempt ${attempt}`;
     }
-    else if (!isSelfHosted()) {
+    else if (!isSelfHosted() && !data.skipBillingQuota) {
         await enqueue('increaseStripeBillingQuota', `increaseStripeBillingQuota-${data.blockId}-${block.workspaceId}`, { blockId: data.blockId, workspaceId: block.workspaceId });
     }
 

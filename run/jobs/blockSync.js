@@ -520,8 +520,10 @@ module.exports = async job => {
         let syncedBlock;
         try {
             syncedBlock = await workspace.safeCreatePartialBlock(processedBlock, {
-                // The catch-up after a resumed sync is not counted against the monthly transaction allowance
-                quotaSubscriptionId: data.source == 'resume' ? null : quota.getQuotaSubscriptionId(workspace, quotaExplorer)
+                // The catch-up after a resumed sync is not counted against the monthly transaction allowance,
+                // neither at storage time nor, later, by increaseStripeBillingQuota
+                quotaSubscriptionId: data.source == 'resume' ? null : quota.getQuotaSubscriptionId(workspace, quotaExplorer),
+                ...(data.source == 'resume' && { skipBillingQuota: true })
             });
         } catch(error) {
             // A block carrying data the schema cannot represent will fail

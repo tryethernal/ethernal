@@ -221,6 +221,11 @@ function cancelPlan() {
         .finally(() => selectedPlanSlug.value = null);
 }
 
+/**
+ * Formats the end date of the billing cycle.
+ * @param {string|number|Date} date - End of the cycle
+ * @returns {string|null} Date such as `Dec 1, 2026`, or null when there is no valid date
+ */
 function formatEndDate(date) {
     const parsed = new Date(date);
     if (!date || isNaN(parsed.getTime()) || parsed.getTime() <= 0)

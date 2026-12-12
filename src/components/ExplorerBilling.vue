@@ -44,7 +44,7 @@
  */
 <script setup>
 import { ref, computed, inject } from 'vue';
-import { formatPrice } from '../lib/trialPlans';
+import { formatPrice } from '@/lib/trialPlans';
 import UpdateExplorerPlanModal from './UpdateExplorerPlanModal.vue';
 import ExplorerQuotaManagementModal from './ExplorerQuotaManagementModal.vue';
 

@@ -76,7 +76,7 @@ import { ref, computed, watch, onBeforeUnmount, inject } from 'vue';
 import { useRoute } from 'vue-router';
 import { useEnvStore } from '../stores/env';
 import { shortRpcUrl } from '../lib/utils';
-import { formatPrice } from '../lib/trialPlans';
+import { formatPrice } from '@/lib/trialPlans';
 import ExplorerSettings from './ExplorerSettings.vue';
 import ExplorerSync from './ExplorerSync.vue';
 import ExplorerBilling from './ExplorerBilling.vue';

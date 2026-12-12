@@ -135,4 +135,61 @@ describe('StripeSubscription afterCreate (a plan is chosen again)', () => {
 
         expect(enqueue).not.toHaveBeenCalled();
     });
+
+    it('Should keep the marker, and fail loudly, when the catch-up cannot be queued', async () => {
+        enqueue.mockRejectedValueOnce(new Error('Redis down'));
+        const explorer = Explorer.build({ id: 5, userId: 1, syncStoppedAt: stoppedAt, syncStoppedReason: 'trial_ended' }, { isNewRecord: false });
+        explorer.workspace = { id: 8, qnEndpointId: null, integrityCheckStartBlockNumber: null };
+        jest.spyOn(explorer, 'startSync').mockResolvedValue(explorer);
+        jest.spyOn(explorer, 'update').mockResolvedValue(explorer);
+        const subscription = StripeSubscription.build({ id: 3, explorerId: 5, stripePlanId: 2, status: 'active' }, { isNewRecord: false });
+        subscription.getExplorer = jest.fn().mockResolvedValue(explorer);
+        subscription.getStripePlan = jest.fn().mockResolvedValue({ slug: 'explorer-150' });
+
+        await expect(StripeSubscription.runHooks('afterCreate', subscription, {})).rejects.toThrow('Redis down');
+
+        expect(explorer.update).not.toHaveBeenCalled();
+    });
+});
+
+describe('StripeSubscription afterUpdate (a repeated notice for a subscription whose catch-up was never queued)', () => {
+    const stoppedAt = new Date('2026-12-01T10:00:00.000Z');
+
+    /**
+     * Runs the afterUpdate hook for a subscription of an explorer in the given state.
+     * @param {Object} [markerFields] - Marker the explorer carries
+     * @returns {Promise<Object>} The explorer the hook worked on
+     */
+    const updateSubscriptionFor = async (markerFields = {}) => {
+        const explorer = Explorer.build({ id: 5, userId: 1, ...markerFields }, { isNewRecord: false });
+        jest.spyOn(explorer, 'startSync').mockResolvedValue(explorer);
+        jest.spyOn(explorer, 'update').mockResolvedValue(explorer);
+
+        const subscription = StripeSubscription.build({ id: 3, explorerId: 5, stripePlanId: 2, status: 'active' }, { isNewRecord: false });
+        subscription.getExplorer = jest.fn().mockResolvedValue(explorer);
+        subscription.getStripePlan = jest.fn().mockResolvedValue({ slug: 'explorer-150' });
+
+        await StripeSubscription.runHooks('afterUpdate', subscription, {});
+        return explorer;
+    };
+
+    it('Should queue the catch-up and clear the marker when the explorer still carries it', async () => {
+        const explorer = await updateSubscriptionFor({ syncStoppedAt: stoppedAt, syncStoppedReason: 'plan_ended' });
+
+        expect(explorer.startSync).toHaveBeenCalled();
+        expect(enqueue).toHaveBeenCalledWith(
+            'resumeExplorerSync',
+            `resumeExplorerSync-5-${stoppedAt.getTime()}`,
+            { explorerId: 5, stoppedAt: stoppedAt.toISOString(), stoppedReason: 'plan_ended', planSlug: 'explorer-150' },
+            1, undefined, undefined, true
+        );
+        expect(explorer.update).toHaveBeenCalledWith({ syncStoppedAt: null, syncStoppedReason: null });
+    });
+
+    it('Should do nothing more for an explorer that is not marked', async () => {
+        const explorer = await updateSubscriptionFor();
+
+        expect(explorer.startSync).not.toHaveBeenCalled();
+        expect(enqueue).not.toHaveBeenCalled();
+    });
 });

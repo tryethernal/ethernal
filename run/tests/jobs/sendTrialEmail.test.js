@@ -15,6 +15,10 @@ const sendTrialEmail = require('../../jobs/sendTrialEmail');
 
 const CYCLE_END = new Date('2026-12-18T10:00:00.000Z');
 
+/**
+ * @param {Object} [overrides] - Fields replacing the defaults
+ * @returns {Object} Explorer as the job loads it, with its owner and subscription
+ */
 const explorerWith = (overrides = {}) => ({
     id: 4242,
     domain: 'kestrel.ethernal.com',
@@ -25,6 +29,7 @@ const explorerWith = (overrides = {}) => ({
     ...overrides
 });
 
+/** @returns {Object} The Mailjet message that was sent */
 const sentMessage = () => Mailjet.apiConnect().post.mock.results[0].value.request.mock.calls[0][0].Messages[0];
 
 beforeEach(() => {

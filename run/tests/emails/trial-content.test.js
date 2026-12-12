@@ -7,9 +7,18 @@ const { getTrialEmailContent } = require('../../emails/trial-content');
 const { getEmailContent } = require('../../emails/drip-content');
 
 const base = { appDomain: 'tryethernal.com', explorerId: 4242, explorerUrl: 'https://kestrel.tryethernal.com', planName: 'Team' };
+/** @returns {Object} Content of the "trial ending" email */
 const trialEnding = () => getTrialEmailContent('trial_ending', { ...base, planPrice: 150, endsAt: new Date('2026-12-18T10:00:00.000Z') });
+/**
+ * @param {string} reason - `trial_ended` or `plan_ended`
+ * @returns {Object} Content of the "sync stopped" email
+ */
 const syncStopped = (reason) => getTrialEmailContent('sync_stopped', { ...base, stoppedAt: new Date('2026-12-18T10:00:00.000Z'), reason });
 
+/**
+ * @param {string} html - Email HTML
+ * @returns {string} The visible text, whitespace collapsed
+ */
 const textOf = html => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&middot;/g, '·').replace(/\s+/g, ' ').replace(/\s+([.,])/g, '$1');
 
 describe('trial_ending', () => {
