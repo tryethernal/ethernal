@@ -168,8 +168,18 @@ describe('Tracer', () => {
         const A = '0x00000000000000000000000000000000000000a1';
         const B = '0x00000000000000000000000000000000000000b2';
         const C = '0x00000000000000000000000000000000000000c3';
+        /**
+         * Builds a callTracer frame.
+         * @param {Object} [overrides={}] - Fields that replace the defaults (a successful CALL to A with value 0x1)
+         * @returns {Object} callTracer frame
+         */
         const call = (overrides = {}) => ({ type: 'CALL', to: A, value: '0x1', input: '0x', output: '0x', ...overrides });
 
+        /**
+         * Runs a geth Tracer on a stubbed callTracer result.
+         * @param {Object} root - Root frame fields (the transaction itself), merged into a CALL frame
+         * @returns {Promise<Array<Object>>} The parsed trace steps
+         */
         const traceWith = async root => {
             const tracer = new Tracer('http://localhost:8545', {}, 'geth');
             tracer.traceProvider = { send: jest.fn().mockResolvedValue({ type: 'CALL', ...root }) };
