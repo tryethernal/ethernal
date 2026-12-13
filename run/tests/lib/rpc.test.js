@@ -17,7 +17,7 @@ const ethers = require('ethers');
 const { processTrace, parseTrace } = require('../../lib/trace');
 const { bulkEnqueue } = require('../../lib/queue');
 const rpcCapabilityCache = require('../../lib/rpcCapabilityCache');
-const { ContractConnector, Tracer, ERC721Connector } = require('../../lib/rpc');
+const { ContractConnector, Tracer, ERC721Connector, ProviderConnector } = require('../../lib/rpc');
 
 afterEach(() => jest.clearAllMocks());
 
@@ -350,5 +350,60 @@ describe('Tracer', () => {
             expect(rpcCapabilityCache.markTraceUnsupported).not.toHaveBeenCalled();
             expect(rpcCapabilityCache.recordTraceSuccess).not.toHaveBeenCalled();
         });
+    });
+});
+
+describe('ProviderConnector raw reads keep wei amounts exact', () => {
+    // 2e18 + 1 wei: above 2^53 (~0.009 ETH), so a JS number cannot hold it
+    const exactHex = '0x1bc16d674ec80001';
+    const exactDecimal = '2000000000000000001';
+
+    /**
+     * Builds a connector whose providers answer every call with `result`.
+     * @param {*} result - What eth_getBlockByNumber / eth_getTransactionReceipt return
+     * @returns {ProviderConnector} Connector with stubbed providers
+     */
+    const connectorReturning = result => {
+        const connector = new ProviderConnector('http://localhost:8545');
+        connector.blockProvider = { send: jest.fn().mockResolvedValue(result) };
+        connector.provider = { send: jest.fn().mockResolvedValue(result) };
+        return connector;
+    };
+
+    it('Should keep the block base fee exact', async () => {
+        const block = await connectorReturning({ number: '0x10', baseFeePerGas: exactHex, transactions: [] }).fetchRawBlockWithTransactions(16);
+
+        expect(block).toMatchObject({ number: 16, baseFeePerGas: exactDecimal });
+    });
+
+    it('Should hand the block\'s transactions over untouched, so storage can read their wei amounts exactly', async () => {
+        const tx = { hash: '0xabc', value: exactHex, gasPrice: exactHex };
+        const block = await connectorReturning({ number: '0x10', transactions: [tx] }).fetchRawBlockWithTransactions(16);
+
+        expect(block.transactions).toEqual([tx]);
+    });
+
+    it('Should keep a receipt\'s effective gas price exact and its gas used a number', async () => {
+        const receipt = await connectorReturning({ effectiveGasPrice: exactHex, gasUsed: '0x5208', status: '0x1' }).fetchTransactionReceipt('0xabc');
+
+        expect(receipt).toEqual({ effectiveGasPrice: exactDecimal, gasUsed: 21000, status: 1 });
+    });
+
+    it('Should keep a batch receipt\'s effective gas price exact', async () => {
+        const connector = new ProviderConnector('http://localhost:8545');
+        const originalFetch = global.fetch;
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true,
+            json: async () => [{ id: 0, result: { effectiveGasPrice: exactHex, gasUsed: '0x5208' } }]
+        });
+
+        let receipts;
+        try {
+            receipts = await connector.fetchTransactionReceiptsBatch(['0xabc']);
+        } finally {
+            global.fetch = originalFetch;
+        }
+
+        expect(receipts).toEqual([{ effectiveGasPrice: exactDecimal, gasUsed: 21000 }]);
     });
 });

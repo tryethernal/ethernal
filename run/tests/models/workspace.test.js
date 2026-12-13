@@ -114,3 +114,53 @@ describe('Workspace#safeCreatePartialBlock transaction quota', () => {
             .rejects.toThrow('deadlock detected');
     });
 });
+
+describe('Workspace#safeCreatePartialBlock wei amounts', () => {
+    // 2e18 + 1 wei: above 2^53 (~0.009 ETH), so a JS number cannot hold it
+    const exactHex = '0x1bc16d674ec80001';
+    const exactDecimal = '2000000000000000001';
+    const originalRawAttributes = sequelize.models.Transaction.rawAttributes;
+
+    beforeAll(() => {
+        sequelize.models.Transaction.rawAttributes = Object.fromEntries(
+            ['hash', 'from', 'to', 'value', 'gasPrice', 'maxFeePerGas', 'maxPriorityFeePerGas', 'nonce', 'type'].map(k => [k, {}])
+        );
+    });
+
+    afterAll(() => {
+        sequelize.models.Transaction.rawAttributes = originalRawAttributes;
+    });
+
+    /**
+     * Stores a one-transaction raw block and returns what was handed to the insert.
+     * @param {Object} transaction - Fields of the raw transaction, as the RPC returns them
+     * @returns {Promise<Object>} The transaction row passed to bulkCreate
+     */
+    const storedRow = async transaction => {
+        await workspace.safeCreatePartialBlock({
+            number: 1,
+            hash: '0xblock',
+            timestamp: 1700000000,
+            transactions: [{ hash: '0x1', from: '0xa', to: '0xb', ...transaction }]
+        });
+        return sequelize.models.Transaction.bulkCreate.mock.calls[0][0][0];
+    };
+
+    it('Should store a transaction value above 2^53 exactly', async () => {
+        const row = await storedRow({ value: exactHex });
+
+        expect(row.value).toBe(exactDecimal);
+    });
+
+    it('Should store gas prices above 2^53 exactly', async () => {
+        const row = await storedRow({ value: '0x0', gasPrice: exactHex, maxFeePerGas: exactHex, maxPriorityFeePerGas: exactHex });
+
+        expect(row).toMatchObject({ gasPrice: exactDecimal, maxFeePerGas: exactDecimal, maxPriorityFeePerGas: exactDecimal });
+    });
+
+    it('Should still store small values, and keep nonce and type as numbers', async () => {
+        const row = await storedRow({ value: '0xde0b6b3a7640000', gasPrice: '0x3b9aca00', nonce: '0x7', type: '0x2' });
+
+        expect(row).toMatchObject({ value: '1000000000000000000', gasPrice: '1000000000', nonce: 7, type: 2 });
+    });
+});
