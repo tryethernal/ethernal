@@ -93,6 +93,34 @@ const eToNumber = (num) => {
 };
 
 /**
+ * Converts a wei amount, in any format a trace can arrive in, to an exact decimal string.
+ * Never goes through a JS number for hex or decimal strings and BigNumbers, which lose precision above 2^53.
+ *
+ * Accepted: hex string ('0x14d1...'), decimal string, e-notation string, number, ethers BigNumber, and a
+ * BigNumber serialised as JSON ({ type: 'BigNumber', hex } or { _hex, _isBigNumber }).
+ *
+ * @param {string|number|Object|null|undefined} value - Amount in wei
+ * @returns {string|null} Decimal string, or null when there is no amount (null, undefined, '', '0x')
+ * @throws {Error} If the value is not a valid integer amount
+ * @example
+ * toWeiString('0x14d1120d7b160001'); // returns '1500000000000000001'
+ * toWeiString({ type: 'BigNumber', hex: '0x01' }); // returns '1'
+ */
+const toWeiString = (value) => {
+    if (value === null || value === undefined || value === '' || value === '0x')
+        return null;
+    if (typeof value === 'string' && /^0x/i.test(value))
+        return ethers.BigNumber.from(value).toString();
+    if (typeof value === 'string' || typeof value === 'number')
+        return ethers.BigNumber.from(eToNumber(String(value))).toString();
+    if (ethers.BigNumber.isBigNumber(value) || isStringifiedBN(value))
+        return ethers.BigNumber.from(value).toString();
+    if (typeof value === 'object' && value._isBigNumber && value._hex)
+        return ethers.BigNumber.from(value._hex).toString();
+    throw new Error(`Invalid wei amount: ${JSON.stringify(value)}`);
+};
+
+/**
  * Gets the current Node.js environment.
  *
  * @returns {string|undefined} Value of NODE_ENV environment variable
@@ -588,5 +616,6 @@ module.exports = {
     sleep,
     avg,
     eToNumber,
+    toWeiString,
     sanitizePagination
 };
