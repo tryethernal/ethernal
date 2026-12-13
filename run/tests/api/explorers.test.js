@@ -373,7 +373,7 @@ describe(`POST ${BASE_URL}/:id/startTrial`, () => {
         mockSubscriptionCreate.mockResolvedValueOnce(null);
 
         request.post(`${BASE_URL}/1/startTrial`)
-            .send({ data: { stripePlanSlug: 'slug' }})
+            .send({ data: { stripePlanSlug: 'explorer-150' }})
             .expect(400)
             .then(({ text }) => {
                 expect(text).toEqual('Error while starting trial. Please try again.');
@@ -389,7 +389,7 @@ describe(`POST ${BASE_URL}/:id/startTrial`, () => {
         mockCustomersRetrieve.mockResolvedValueOnce({ id: 'customer' })
 
         request.post(`${BASE_URL}/1/startTrial`)
-            .send({ data: { stripePlanSlug: 'slug' }})
+            .send({ data: { stripePlanSlug: 'explorer-150' }})
             .expect(200)
             .then(() => {
                 expect(db.createExplorerSubscription).toHaveBeenCalledWith(1, 1, 1, { id: 'subscription', customer: { id: 'customer' }});
@@ -406,7 +406,7 @@ describe(`POST ${BASE_URL}/:id/startTrial`, () => {
         mockCustomersRetrieve.mockResolvedValueOnce({ id: 'customer' })
 
         request.post(`${BASE_URL}/1/startTrial`)
-            .send({ data: { stripePlanSlug: 'slug' }})
+            .send({ data: { stripePlanSlug: 'explorer-150' }})
             .expect(200)
             .then(() => {
                 expect(db.updateExplorerSubscription).toHaveBeenCalledWith(1, 1, 2, { id: 'subscription', customer: { id: 'customer' }});
@@ -810,7 +810,7 @@ describe(`PUT ${BASE_URL}/:id/subscription`, () => {
         jest.spyOn(db, 'getStripePlan').mockResolvedValue({ public: true, stripePriceId: 'priceId', price: 1 });
 
         request.put(`${BASE_URL}/1/subscription`)
-            .send({ data: { explorerId: 1, newStripePlanSlug: 'slug' }})
+            .send({ data: { explorerId: 1, newStripePlanSlug: 'explorer-150' }})
             .expect(200)
             .then(() => {
                 expect(mockSubscriptionRetrieve).not.toHaveBeenCalled();
@@ -836,7 +836,7 @@ describe(`PUT ${BASE_URL}/:id/subscription`, () => {
         jest.spyOn(db, 'getStripePlan').mockResolvedValue({ public: false })
 
         request.put(`${BASE_URL}/1/subscription`)
-            .send({ data: { newStripePlanSlug: 'slug' }})
+            .send({ data: { newStripePlanSlug: 'explorer-150' }})
             .expect(400)
             .then(({ text }) => {
                 expect(text).toEqual(`Can't find plan.`);
@@ -863,7 +863,7 @@ describe(`PUT ${BASE_URL}/:id/subscription`, () => {
         mockSubscriptionRetrieve.mockResolvedValueOnce({ id: 'subscriptionId', items: { data: [{ id: 'itemId' }]}});
 
         request.put(`${BASE_URL}/1/subscription`)
-            .send({ data: { explorerId: 1, newStripePlanSlug: 'slug' }})
+            .send({ data: { explorerId: 1, newStripePlanSlug: 'explorer-150' }})
             .expect(200)
             .then(() => {
                 expect(mockSubscriptionRetrieve).toHaveBeenCalledWith('subscriptionId', { expand: ['customer']});
@@ -880,7 +880,7 @@ describe(`PUT ${BASE_URL}/:id/subscription`, () => {
         mockSubscriptionRetrieve.mockResolvedValueOnce({ id: 'subscriptionId', items: { data: [{ id: 'itemId' }]}});
 
         request.put(`${BASE_URL}/1/subscription`)
-            .send({ data: { explorerId: 1, newStripePlanSlug: 'slug' }})
+            .send({ data: { explorerId: 1, newStripePlanSlug: 'explorer-150' }})
             .expect(200)
             .then(() => {
                 expect(mockSubscriptionRetrieve).toHaveBeenCalledWith('subscriptionId', { expand: ['customer']});
@@ -898,12 +898,12 @@ describe(`PUT ${BASE_URL}/:id/subscription`, () => {
     });
 
     it('Should revert subscription cancelation and return a 200', (done) => {
-        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, stripeSubscription: { isPendingCancelation: true, stripePlan: { slug: 'slug' }, stripeId: 'subscriptionId' }});
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, stripeSubscription: { isPendingCancelation: true, stripePlan: { slug: 'explorer-150' }, stripeId: 'subscriptionId' }});
         jest.spyOn(db, 'getStripePlan').mockResolvedValue({ public: true, stripePriceId: 'priceId' });
         mockSubscriptionRetrieve.mockResolvedValueOnce({ id: 'subscriptionId', items: { data: [{ id: 'itemId' }]}});
 
         request.put(`${BASE_URL}/1/subscription`)
-            .send({ data: { explorerId: 1, newStripePlanSlug: 'slug' }})
+            .send({ data: { explorerId: 1, newStripePlanSlug: 'explorer-150' }})
             .expect(200)
             .then(() => {
                 expect(mockSubscriptionRetrieve).toHaveBeenCalledWith('subscriptionId', { expand: ['customer']});
@@ -927,7 +927,7 @@ describe(`POST ${BASE_URL}/:id/subscription`, () => {
         jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 1, public: true, stripePriceId: 'priceId', capabilities: { skipBilling: true }});
 
         request.post(`${BASE_URL}/1/subscription`)
-            .send({ data: { planSlug: 'slug' }})
+            .send({ data: { planSlug: 'free' }})
             .expect(200)
             .then(() => {
                 expect(db.createExplorerSubscription).toHaveBeenCalledWith(1, 1, 1);
@@ -940,7 +940,7 @@ describe(`POST ${BASE_URL}/:id/subscription`, () => {
         jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 1, price: 0, public: true, stripePriceId: 'priceId', capabilities: {}});
 
         request.post(`${BASE_URL}/1/subscription`)
-            .send({ data: { planSlug: 'slug' }})
+            .send({ data: { planSlug: 'free' }})
             .expect(200)
             .then(() => {
                 expect(db.createExplorerSubscription).toHaveBeenCalledWith(1, 1, 1);
@@ -990,7 +990,7 @@ describe(`POST ${BASE_URL}/:id/subscription`, () => {
         jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 1, price: 1, public: true, stripePriceId: 'priceId', capabilities: {}});
 
         request.post(`${BASE_URL}/1/subscription`)
-            .send({ data: { planSlug: 'slug' }})
+            .send({ data: { planSlug: 'explorer-150' }})
             .expect(400)
             .then(({ text }) => {
                 expect(text).toEqual(`This plan cannot be used via the API at the moment. Start the subscription using the dashboard, or reach out to contact@tryethernal.com.`);
@@ -1091,7 +1091,7 @@ describe(`POST ${BASE_URL}/1/cryptoSubscription`, () => {
         jest.spyOn(db, 'getStripePlan').mockResolvedValue({ public: false })
 
         request.post(`${BASE_URL}/1/cryptoSubscription`)
-            .send({ data: { stripePlanSlug: 'slug' }})
+            .send({ data: { stripePlanSlug: 'explorer-150' }})
             .expect(400)
             .then(({ text }) => {
                 expect(text).toEqual(`Can't find plan.`);
@@ -1111,7 +1111,7 @@ describe(`POST ${BASE_URL}/1/cryptoSubscription`, () => {
         jest.spyOn(db, 'getStripePlan').mockResolvedValue({ public: true, stripePriceId: 'priceId' });
 
         request.post(`${BASE_URL}/1/cryptoSubscription`)
-            .send({ data: { stripePlanSlug: 'slug' }})
+            .send({ data: { stripePlanSlug: 'explorer-150' }})
             .expect(200)
             .then(() => {
                 expect(mockSubscriptionCreate).toBeCalledWith({
@@ -1361,7 +1361,7 @@ describe(`POST ${BASE_URL}`, () => {
         });
 
         request.post(BASE_URL)
-            .send({ data: { rpcServer: 'test.rpc', name: 'explorer', plan: 'slug' }})
+            .send({ data: { rpcServer: 'test.rpc', name: 'explorer', plan: 'explorer-150' }})
             .expect(200)
             .then(({ body }) => {
                 expect(mockSubscriptionItemUpdate).toHaveBeenCalledWith('1234',
@@ -1397,7 +1397,7 @@ describe(`POST ${BASE_URL}`, () => {
         });
 
         request.post(BASE_URL)
-            .send({ data: { rpcServer: 'test.rpc', name: 'explorer', plan: 'slug' }})
+            .send({ data: { rpcServer: 'test.rpc', name: 'explorer', plan: 'explorer-150' }})
             .expect(200)
             .then(({ body }) => {
                 expect(db.createExplorerFromOptions).toHaveBeenCalledWith(1, {
@@ -1423,7 +1423,7 @@ describe(`POST ${BASE_URL}`, () => {
         jest.spyOn(db, 'createExplorerFromOptions').mockResolvedValueOnce({ id: 1 });
 
         request.post(BASE_URL)
-            .send({ data: { tracing: 'geth', rpcServer: 'test.rpc', name: 'explorer', plan: 'slug', fromBlock: 1 }})
+            .send({ data: { tracing: 'geth', rpcServer: 'test.rpc', name: 'explorer', plan: 'explorer-150', fromBlock: 1 }})
             .expect(200)
             .then(({ body }) => {
                 expect(db.createExplorerFromOptions).toHaveBeenCalledWith(1, {
@@ -1445,7 +1445,7 @@ describe(`POST ${BASE_URL}`, () => {
         jest.spyOn(db, 'createExplorerFromOptions').mockResolvedValueOnce({ id: 1 });
 
         request.post(BASE_URL)
-            .send({ data: { rpcServer: 'test.rpc', name: 'explorer', plan: 'slug', fromBlock: 1 }})
+            .send({ data: { rpcServer: 'test.rpc', name: 'explorer', plan: 'explorer-150', fromBlock: 1 }})
             .expect(200)
             .then(({ body }) => {
                 expect(db.createExplorerFromOptions).toHaveBeenCalledWith(1, {
@@ -1468,7 +1468,7 @@ describe(`POST ${BASE_URL}`, () => {
         }));
 
         request.post(BASE_URL)
-            .send({ data: { rpcServer: 'test.rpc', name: 'explorer', plan: 'slug' }})
+            .send({ data: { rpcServer: 'test.rpc', name: 'explorer', plan: 'explorer-150' }})
             .expect(200)
             .then(({ body }) => {
                 expect(body).toEqual({ id: 1 });
@@ -1482,7 +1482,7 @@ describe(`POST ${BASE_URL}`, () => {
         jest.spyOn(db, 'createExplorerFromOptions').mockResolvedValueOnce({ id: 1 });
 
         request.post(BASE_URL)
-            .send({ data: { rpcServer: 'test.rpc', name: 'explorer', plan: 'slug' }})
+            .send({ data: { rpcServer: 'test.rpc', name: 'explorer', plan: 'explorer-150' }})
             .expect(200)
             .then(({ body }) => {
                 expect(body).toEqual({ id: 1 });
@@ -1600,7 +1600,7 @@ describe(`POST ${BASE_URL}`, () => {
         mockCustomersRetrieve.mockResolvedValueOnce({ default_source: null })
 
         request.post(`${BASE_URL}?startSubscription=true`)
-            .send({ data: { rpcServer: 'test', name: 'test', plan: 'slug' }})
+            .send({ data: { rpcServer: 'test', name: 'test', plan: 'explorer-150' }})
             .expect(400)
             .then(({ text }) => {
                 expect(text).toEqual(`There doesn't seem to be a payment method associated to your account. If you never subscribed to an explorer plan, please start your first one using the dashboard. You can also reach out to support on Discord or at contact@tryethernal.com.`);
@@ -1615,7 +1615,7 @@ describe(`POST ${BASE_URL}`, () => {
         mockCustomersRetrieve.mockResolvedValueOnce({ default_source: 'card' })
 
         request.post(`${BASE_URL}?startSubscription=true`)
-            .send({ data: { rpcServer: 'test', name: 'test', plan: 'slug' }})
+            .send({ data: { rpcServer: 'test', name: 'test', plan: 'explorer-150' }})
             .expect(200)
             .then(({ body }) => {
                 expect(mockSubscriptionCreate).toHaveBeenCalledWith({
@@ -1635,7 +1635,7 @@ describe(`POST ${BASE_URL}`, () => {
         mockCustomersRetrieve.mockResolvedValueOnce({ default_source: 'card' })
 
         request.post(`${BASE_URL}?startSubscription=true`)
-        .send({ data: { rpcServer: 'test', name: 'test', plan: 'slug' }})
+        .send({ data: { rpcServer: 'test', name: 'test', plan: 'explorer-150' }})
             .expect(200)
             .then(({ body }) => {
                 expect(mockSubscriptionCreate).toHaveBeenCalledWith({
@@ -2355,5 +2355,155 @@ describe(`PUT ${BASE_URL}/:id/orbitConfig`, () => {
                 });
                 done();
             });
+    });
+});
+
+// An owner can only pick Starter, Team or App Chain. Partner and custom plans are assigned by us.
+describe('Self-serve plan allowlist', () => {
+    const REFUSAL = `This plan isn't available for self-serve. Reach out to contact@tryethernal.com to get it set up.`;
+    const partnerPlan = (slug, extra = {}) => ({ id: 9, slug, price: 0, public: true, stripePriceId: 'priceId', capabilities: { skipBilling: true }, ...extra });
+
+    describe(`POST ${BASE_URL}/:id/subscription`, () => {
+        it('Should refuse a partner plan with a 403 and create no subscription', async () => {
+            jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1 });
+            jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(partnerPlan('demo-permanent'));
+
+            const { status, text } = await request.post(`${BASE_URL}/1/subscription`).send({ data: { planSlug: 'demo-permanent' }});
+
+            expect(status).toEqual(403);
+            expect(text).toEqual(REFUSAL);
+            expect(db.createExplorerSubscription).not.toHaveBeenCalled();
+        });
+    });
+
+    describe(`POST ${BASE_URL}/:id/startTrial`, () => {
+        beforeEach(() => {
+            jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1, canTrial: true });
+            jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1 });
+        });
+
+        it.each(['magma-600', 'quicknode-production', 'explorer-50', 'transaction-quota', 'free'])('Should refuse %s with a 403, call no Stripe and keep the trial', async (slug) => {
+            jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(partnerPlan(slug));
+
+            const { status, text } = await request.post(`${BASE_URL}/1/startTrial`).send({ data: { stripePlanSlug: slug }});
+
+            expect(status).toEqual(403);
+            expect(text).toEqual(REFUSAL);
+            expect(mockSubscriptionCreate).not.toHaveBeenCalled();
+            expect(db.createExplorerSubscription).not.toHaveBeenCalled();
+            expect(db.updateExplorerSubscription).not.toHaveBeenCalled();
+            expect(db.disableUserTrial).not.toHaveBeenCalled();
+        });
+
+        it('Should start a trial on explorer-500', async () => {
+            jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 4, slug: 'explorer-500', stripePriceId: 'id' });
+            mockCustomersRetrieve.mockReset(); // an earlier test leaves an unused queued value
+            mockSubscriptionCreate.mockResolvedValueOnce({ id: 'subscription' });
+            mockCustomersRetrieve.mockResolvedValueOnce({ id: 'customer' });
+
+            await request.post(`${BASE_URL}/1/startTrial`).send({ data: { stripePlanSlug: 'explorer-500' }}).expect(200);
+
+            expect(db.createExplorerSubscription).toHaveBeenCalledWith(1, 1, 4, { id: 'subscription', customer: { id: 'customer' }});
+            expect(db.disableUserTrial).toHaveBeenCalledWith(1);
+        });
+    });
+
+    describe(`PUT ${BASE_URL}/:id/subscription`, () => {
+        it.each(['uzh', 'enterprise'])('Should refuse %s even though it is public, and call no Stripe', async (slug) => {
+            jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, stripeSubscription: { stripePlan: { slug: 'explorer-150' }, stripeId: 'subscriptionId' }});
+            jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(partnerPlan(slug, { price: 100 }));
+
+            const { status, text } = await request.put(`${BASE_URL}/1/subscription`).send({ data: { newStripePlanSlug: slug }});
+
+            expect(status).toEqual(403);
+            expect(text).toEqual(REFUSAL);
+            expect(mockSubscriptionRetrieve).not.toHaveBeenCalled();
+            expect(mockSubscriptionUpdate).not.toHaveBeenCalled();
+            expect(mockSubscriptionCancel).not.toHaveBeenCalled();
+            expect(db.updateExplorerSubscription).not.toHaveBeenCalled();
+            expect(db.deleteExplorerSubscription).not.toHaveBeenCalled();
+        });
+
+        it('Should still say "Can\'t find plan." for a slug that does not exist', async () => {
+            jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, stripeSubscription: { stripePlan: { slug: 'explorer-150' }, stripeId: 'subscriptionId' }});
+            jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(null);
+
+            const { status, text } = await request.put(`${BASE_URL}/1/subscription`).send({ data: { newStripePlanSlug: 'nope' }});
+
+            expect(status).toEqual(400);
+            expect(text).toEqual(`Can't find plan.`);
+        });
+    });
+
+    describe(`POST ${BASE_URL}/:id/cryptoSubscription`, () => {
+        beforeEach(() => {
+            authMiddleware.mockImplementation((req, res, next) => {
+                req.body.data = Object.assign({}, req.body.data || {}, {
+                    uid: '123',
+                    user: { id: 1, cryptoPaymentEnabled: true, stripeCustomerId: 'customerId' }
+                });
+                next();
+            });
+            jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1 });
+        });
+
+        it.each(['uzh', 'enterprise'])('Should refuse %s even though it is public, and call no Stripe', async (slug) => {
+            jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(partnerPlan(slug, { price: 100 }));
+
+            const { status, text } = await request.post(`${BASE_URL}/1/cryptoSubscription`).send({ data: { stripePlanSlug: slug }});
+
+            expect(status).toEqual(403);
+            expect(text).toEqual(REFUSAL);
+            expect(mockSubscriptionCreate).not.toHaveBeenCalled();
+        });
+    });
+
+    describe(`POST ${BASE_URL}`, () => {
+        it('Should refuse a partner plan with a 403 and create no explorer nor Stripe subscription', async () => {
+            jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1, stripeCustomerId: 'customerId' });
+            jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(partnerPlan('buildbear-live'));
+
+            const { status, text } = await request.post(`${BASE_URL}?startSubscription=true`).send({ data: { rpcServer: 'test.rpc', name: 'explorer', plan: 'buildbear-live' }});
+
+            expect(status).toEqual(403);
+            expect(text).toEqual(REFUSAL);
+            expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
+            expect(mockSubscriptionCreate).not.toHaveBeenCalled();
+            expect(mockSubscriptionItemUpdate).not.toHaveBeenCalled();
+        });
+
+        it('Should create an explorer on the free plan', async () => {
+            jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1 });
+            jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 47, slug: 'free', public: true, capabilities: {} });
+            jest.spyOn(db, 'createExplorerFromOptions').mockResolvedValueOnce({ id: 1 });
+
+            await request.post(BASE_URL).send({ data: { rpcServer: 'test.rpc', name: 'explorer', plan: 'free' }}).expect(200);
+
+            expect(db.createExplorerFromOptions).toHaveBeenCalled();
+        });
+
+        it('Should keep the plan as named when Stripe is disabled (self-hosted)', async () => {
+            jest.spyOn(flags, 'isStripeEnabled').mockReturnValueOnce(false);
+            jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1 });
+            jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(partnerPlan('selfhosted-custom'));
+            jest.spyOn(db, 'createExplorerFromOptions').mockResolvedValueOnce({ id: 1 });
+
+            await request.post(BASE_URL).send({ data: { rpcServer: 'test.rpc', name: 'explorer', plan: 'selfhosted-custom' }}).expect(200);
+
+            expect(db.createExplorerFromOptions).toHaveBeenCalledWith(1, expect.objectContaining({
+                subscription: expect.objectContaining({ stripePlanId: 9 })
+            }));
+        });
+
+        it('Should still give the default plan to an account flagged for demo plans that names none', async () => {
+            jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1, canUseDemoPlan: true });
+            jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(partnerPlan('demo'));
+            jest.spyOn(db, 'createExplorerFromOptions').mockResolvedValueOnce({ id: 1 });
+
+            await request.post(BASE_URL).send({ data: { rpcServer: 'test.rpc', name: 'explorer' }}).expect(200);
+
+            expect(db.getStripePlan).toHaveBeenCalledWith('selfhosted');
+            expect(db.createExplorerFromOptions).toHaveBeenCalled();
+        });
     });
 });

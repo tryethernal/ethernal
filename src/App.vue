@@ -209,7 +209,9 @@ function setupPublicExplorer(explorer) {
     if (currentPath == '/auth')
         return window.location.assign('/overview');
 
-        explorerStore.updateExplorer(explorer);
+    explorerStore.updateExplorer(explorer);
+    // Before initWorkspace: the Pusher client reads it to choose its credentials
+    explorerStore.markPublicPage();
     if (explorer.themes) {
         const lightTheme = explorer.themes.light || {};
         const font = explorer.themes.font;

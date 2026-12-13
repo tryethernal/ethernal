@@ -25,10 +25,20 @@ export const useExplorerStore = defineStore('explorer', {
         totalSupply: null,
         adsEnabled: null,
         displayTopAccounts: null,
-        syncStoppedAt: null
+        syncStoppedAt: null,
+        isPublicPage: false
     }),
 
     actions: {
+        /**
+         * Marks the page being viewed as a public explorer page. Called only by the public explorer setup, where the
+         * explorer is resolved from the page host through the search endpoint. Never inferred from the explorer data:
+         * owner screens also load explorers (and their public workspaces) into this store.
+         */
+        markPublicPage() {
+            this.isPublicPage = true;
+        },
+
         updateExplorer(explorer) {
             if (!explorer)
                 this.$reset();

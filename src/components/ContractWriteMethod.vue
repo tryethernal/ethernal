@@ -69,7 +69,7 @@
  * @prop {boolean} active - Whether the method is active/callable
  */
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, inject } from 'vue';
 import Web3 from 'web3';
 import { parseEther } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -86,6 +86,7 @@ const props = defineProps({
     active: Boolean
 });
 
+const $server = inject('$server');
 const currentWorkspaceStore = useCurrentWorkspaceStore();
 const walletStore = useWalletStore();
 
@@ -132,6 +133,8 @@ const simulateTransaction = async (options) => {
 }
 
 const sendWithMetamask = async () => {
+    // A private workspace's network id may be missing or wrong: use the node's before building the client
+    await currentWorkspaceStore.refreshNetworkId($server);
     const browserClient = currentWorkspaceStore.getViemBrowserClient;
 
     try {
@@ -163,6 +166,9 @@ const sendWithAccount = async () => {
         return result.value.message = 'You must set a gas limit';
 
     try {
+        // A private workspace's network id may be missing or wrong: use the node's before building the client
+        await currentWorkspaceStore.refreshNetworkId($server);
+
         const options = sanitize({
             address: props.contract.address,
             abi: props.contract.abi,

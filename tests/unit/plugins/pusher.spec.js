@@ -75,7 +75,9 @@ describe('pusher plugin channel authorization', () => {
         beforeEach(() => {
             localStorage.setItem('apiToken', 'saved-token');
             useUserStore().$patch({ firebaseUserId: 'user-uid' });
-            useExplorerStore().$patch({ id: 3, workspace: { id: 42, public: true } });
+            const explorerStore = useExplorerStore();
+            explorerStore.updateExplorer({ id: 3, workspace: { id: 42, public: true } });
+            explorerStore.markPublicPage();
         });
 
         it('Should authorize anonymously, with the workspace id and no Bearer token', () => {
@@ -93,10 +95,11 @@ describe('pusher plugin channel authorization', () => {
         });
     });
 
-    it('Should keep the logged-in form when the explorer loaded is not a public one (owner pages)', () => {
+    it('Should keep the logged-in form on owner pages, even if the explorer store holds an explorer of a public workspace', () => {
         localStorage.setItem('apiToken', 'secret-token');
         useUserStore().$patch({ firebaseUserId: 'user-uid' });
-        useExplorerStore().$patch({ id: 3 });
+        // The faucet settings screen copies the response of getExplorerById, which includes the workspace
+        useExplorerStore().updateExplorer({ id: 3, workspace: { id: 42, public: true } });
 
         const channelAuthorization = initPlugin();
 

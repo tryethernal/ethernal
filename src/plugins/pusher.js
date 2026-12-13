@@ -10,9 +10,9 @@ import { storeToRefs } from 'pinia';
 import { useEnvStore } from '../stores/env';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import { useUserStore } from '../stores/user';
-import { useExplorerStore } from '../stores/explorer';
+import { useExplorerStore } from '@/stores/explorer';
 import { sanitize } from '../lib/utils';
-import { isPublicExplorerPage } from '../lib/publicExplorer';
+import { isPublicExplorerPage } from '@/lib/publicExplorer';
 Pusher.logToConsole = import.meta.env.NODE_ENV == 'development' && true;
 
 export default {

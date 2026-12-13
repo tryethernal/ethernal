@@ -60,6 +60,25 @@ describe('PublicExplorerFooter.vue', () => {
         expect(wrapper.html()).not.toContain('/docs/api');
     });
 
+    it('Should not offer to add a network to the wallet while the workspace has no network id', async () => {
+        const wrapper = mount(PrivateExplorerFooter, {
+            global: {
+                plugins: [
+                    createTestingPinia({
+                        initialState: {
+                            env: mockEnvStore,
+                            currentWorkspace: { ...mockCurrentWorkspaceStore, networkId: null }
+                        }
+                    })
+                ]
+            }
+        });
+        await flushPromises();
+
+        expect(wrapper.find('button').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Add to wallet');
+    });
+
     it('Should try to add network to metamask when clicking the button', async () => {
         const mockRequest = vi.fn();
         global.window.ethereum = {

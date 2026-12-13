@@ -39,6 +39,9 @@ export const useWalletStore = defineStore('wallet', () => {
         if (!connectedAddress.value) return;
 
         const currentWorkspaceStore = useCurrentWorkspaceStore();
+        // No network id yet: there is no chain to read the balance on
+        if (!currentWorkspaceStore.networkId) return;
+
         getBalance(currentWorkspaceStore.wagmiConfig, {
             address: connectedAddress.value,
             chainId: currentWorkspaceStore.networkId
@@ -67,8 +70,14 @@ export const useWalletStore = defineStore('wallet', () => {
 
     const parsedChainId = computed(() => connectedChainId.value ? parseInt(connectedChainId.value) : null);
 
+    /**
+     * Whether the wallet is on the workspace's network. A workspace whose network id isn't known yet (a private
+     * workspace whose node hasn't been reached) has no network to be "wrong" about, so the wallet is never flagged
+     * and never offered a network switch.
+     */
     const isChainIdCorrect = computed(() => {
         const currentWorkspaceStore = useCurrentWorkspaceStore();
+        if (!currentWorkspaceStore.networkId) return true;
         return parsedChainId.value === parseInt(currentWorkspaceStore.networkId);
     });
 

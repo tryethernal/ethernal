@@ -22,6 +22,7 @@ const db = require('../lib/firebase');
 const { managedError, unmanagedError } = require('../lib/errors');
 const { DEFAULT_PRIVATE_TRACING } = require('../lib/tracing');
 const { isChainAllowed } = require('../lib/chains');
+const { parseClientNetworkId } = require('../lib/networkId');
 
 const setupRateLimit = rateLimit({
     windowMs: 60 * 1000,
@@ -160,7 +161,8 @@ router.post('/setup', setupRateLimit, async (req, res, next) => {
                 public: false,
                 tracing: DEFAULT_PRIVATE_TRACING,
                 rpcServer: data.rpcServer || 'http://localhost:8545',
-                networkId: networkId || data.networkId || '1'
+                // Left empty when the browser couldn't read it: the browser fills it in when it reaches the node
+                networkId: parseClientNetworkId(data.networkId)
             };
             workspace = await db.createWorkspace(uid, workspaceData);
         }

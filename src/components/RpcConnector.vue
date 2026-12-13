@@ -152,6 +152,8 @@ onMounted(async () => {
     }
 
     if (!currentWorkspaceStore.public) {
+        // Corrects a missing or wrong network id as soon as the node can be reached
+        currentWorkspaceStore.refreshNetworkId($server);
         processContracts();
         processTransactions();
         processFailedTransactions();

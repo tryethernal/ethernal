@@ -9,14 +9,13 @@
 
 /**
  * Tells whether the page being viewed is a public explorer.
- * The explorer store is filled with the explorer found for the page host (`/api/explorers/search`, public
- * workspaces only). On the owner's app pages it holds the workspace's explorer without its workspace, so it
- * never reads as public there.
+ * This is the flag set by the public explorer setup (explorer found for the page host through
+ * `/api/explorers/search`, public workspaces only), not something read from the explorer data: owner screens
+ * (faucet settings...) also fill the explorer store with an explorer and its public workspace.
  * @param {Object} explorerStore - The explorer Pinia store
- * @returns {boolean} True if a public explorer is loaded
+ * @returns {boolean} True if the public explorer setup has run for this page
  */
-export const isPublicExplorerPage = (explorerStore) =>
-    !!explorerStore && !!explorerStore.id && !!explorerStore.workspace && explorerStore.workspace.public === true;
+export const isPublicExplorerPage = (explorerStore) => !!explorerStore && explorerStore.isPublicPage === true;
 
 /**
  * Turns a workspace-scoped request into its anonymous form, in place: removes the Bearer token, the user id

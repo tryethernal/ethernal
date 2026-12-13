@@ -7,6 +7,7 @@ import { VApp } from 'vuetify/components';
 import { h } from 'vue';
 import TransactionTraceEmbedded from '@/components/TransactionTraceEmbedded.vue';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
+import { useExplorerStore } from '@/stores/explorer';
 
 describe('TransactionTraceEmbedded.vue', () => {
     // The search endpoint no longer returns the admin user id nor the workspace name
@@ -29,6 +30,8 @@ describe('TransactionTraceEmbedded.vue', () => {
         expect(server.searchExplorer).toHaveBeenCalledWith(window.location.host);
         expect(server.getTransaction).toHaveBeenCalledWith('0xabc');
         expect(useCurrentWorkspaceStore().id).toEqual(12);
+        // The explorer is resolved by host: the page is a public explorer page
+        expect(useExplorerStore().isPublicPage).toBe(true);
         expect(wrapper.text()).toContain('Trace not available.');
     });
 });

@@ -226,7 +226,7 @@
 
                 <!-- Wallet Section -->
                 <v-list-item>
-                    <WalletConnector v-if="currentWorkspaceStore.id" :key="2" />
+                    <WalletConnector v-if="currentWorkspaceStore.id && currentWorkspaceStore.networkId" :key="2" />
                 </v-list-item>
             </v-list>
         </v-navigation-drawer>
@@ -538,7 +538,7 @@
 
                     <v-divider vertical class="my-4 mr-4"></v-divider>
 
-                    <WalletConnector v-if="currentWorkspaceStore.id" :key="2" />
+                    <WalletConnector v-if="currentWorkspaceStore.id && currentWorkspaceStore.networkId" :key="2" />
                 </div>
             </v-container>
         </v-app-bar>

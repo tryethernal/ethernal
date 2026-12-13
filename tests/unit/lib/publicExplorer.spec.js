@@ -2,23 +2,30 @@
  * @fileoverview Tests for the credentials chosen on a public explorer page: which pages count as public
  * explorer pages, and how a workspace request is made anonymous.
  */
+import { createPinia, setActivePinia } from 'pinia';
+import { useExplorerStore } from '@/stores/explorer';
 import { isPublicExplorerPage, anonymizeWorkspaceRequest } from '@/lib/publicExplorer';
 
 describe('isPublicExplorerPage', () => {
-    it('Should be true when an explorer with a public workspace is loaded', () => {
-        expect(isPublicExplorerPage({ id: 1, workspace: { public: true } })).toBe(true);
+    beforeEach(() => setActivePinia(createPinia()));
+
+    it('Should be true once the public explorer setup has marked the page', () => {
+        const explorerStore = useExplorerStore();
+        explorerStore.updateExplorer({ id: 1, workspace: { public: true } });
+        explorerStore.markPublicPage();
+
+        expect(isPublicExplorerPage(explorerStore)).toBe(true);
     });
 
-    it('Should be false when no explorer is loaded', () => {
-        expect(isPublicExplorerPage({ id: null, workspace: {} })).toBe(false);
+    it('Should be false when nothing has marked the page, even if the store holds an explorer of a public workspace (owner pages)', () => {
+        const explorerStore = useExplorerStore();
+        explorerStore.updateExplorer({ id: 1, workspace: { public: true } });
+
+        expect(isPublicExplorerPage(explorerStore)).toBe(false);
     });
 
-    it('Should be false for an explorer without workspace information (owner pages)', () => {
-        expect(isPublicExplorerPage({ id: 1, workspace: {} })).toBe(false);
-    });
-
-    it('Should be false for a private workspace', () => {
-        expect(isPublicExplorerPage({ id: 1, workspace: { public: false } })).toBe(false);
+    it('Should be false when no explorer store is given', () => {
+        expect(isPublicExplorerPage(null)).toBe(false);
     });
 });
 
