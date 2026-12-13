@@ -460,6 +460,8 @@ const _preserveUnstorableInts = (row, source = {}, fields = UNSTORABLE_INT_FIELD
  * - Removes null/undefined values
  * - Lowercases Ethereum addresses
  * - Converts hex strings to integers for known numeric fields
+ * - Converts hex strings for wei amounts (value, gas prices, fees) to exact decimal strings,
+ *   because a JS number silently rounds anything above 2^53 wei (~0.009 ETH)
  * - Converts BigNumber objects to strings
  *
  * @param {Object|null|undefined} obj - Object to sanitize
@@ -468,11 +470,24 @@ const _preserveUnstorableInts = (row, source = {}, fields = UNSTORABLE_INT_FIELD
  * @example
  * _sanitize({ blockNumber: '0x10', hash: '0xABC...', extra: null });
  * // returns { blockNumber: 16, hash: '0xabc...' }
+ * _sanitize({ value: '0x1bc16d674ec80001' });
+ * // returns { value: '2000000000000000001' }
  */
 const _sanitize = (obj, numberization = true) => {
     if (obj == null) {
         return null;
     }
+
+    // Wei amounts: kept as exact decimal strings (see toWeiString), never parsed into a JS number.
+    const weiAmounts = [
+        'baseFeePerGas',
+        'effectiveGasPrice',
+        'gasPrice',
+        'value',
+        'maxFeePerGas',
+        'maxPriorityFeePerGas',
+        'blobGasPrice'
+    ];
 
     const numberize = [
         'number',
@@ -513,6 +528,8 @@ const _sanitize = (obj, numberization = true) => {
             .map(([_, v]) => {
                 if (typeof v == 'string' && v.length == 42 && v.startsWith('0x'))
                     return [_, v.toLowerCase()];
+                else if (typeof v == 'string' && numberization && weiAmounts.indexOf(_) > -1 && /^0x[0-9a-f]+$/i.test(v))
+                    return [_, toWeiString(v)];
                 else if (typeof v == 'string' && numberization && numberize.indexOf(_) > -1 && v.startsWith('0x'))
                     return [_, parseInt(v, 16)];
                 else if (typeof v == 'object' && numberization && numberize.indexOf(_) > -1 && ethers.BigNumber.isBigNumber(v))

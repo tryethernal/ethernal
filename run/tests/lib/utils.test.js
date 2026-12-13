@@ -204,6 +204,39 @@ describe('sanitize', () => {
         });
     });
 
+    describe('wei amounts', () => {
+        // 2e18 + 1 wei: above 2^53 (~0.009 ETH), so a JS number cannot hold it
+        const exactHex = '0x1bc16d674ec80001';
+        const exactDecimal = '2000000000000000001';
+
+        it.each(['value', 'gasPrice', 'effectiveGasPrice', 'baseFeePerGas', 'maxFeePerGas', 'maxPriorityFeePerGas', 'blobGasPrice'])(
+            'Should keep %s exact above 2^53, as a decimal string', field => {
+                expect(sanitize({ [field]: exactHex })).toEqual({ [field]: exactDecimal });
+            }
+        );
+
+        it('Should keep a small wei amount as a decimal string too, and zero as "0"', () => {
+            expect(sanitize({ value: '0x10', gasPrice: '0x0' })).toEqual({ value: '16', gasPrice: '0' });
+        });
+
+        it('Should leave a decimal string wei amount untouched', () => {
+            expect(sanitize({ value: exactDecimal })).toEqual({ value: exactDecimal });
+        });
+
+        it('Should still numberize integer fields that are not wei amounts', () => {
+            expect(sanitize({ nonce: '0x5', type: '0x2', gasUsed: '0x5208', logIndex: '0x1', transactionIndex: '0x3' }))
+                .toEqual({ nonce: 5, type: 2, gasUsed: 21000, logIndex: 1, transactionIndex: 3 });
+        });
+
+        it('Should stringify a BigNumber wei amount as before', () => {
+            expect(sanitize({ value: ethers.BigNumber.from(exactDecimal) })).toEqual({ value: exactDecimal });
+        });
+
+        it('Should leave a hex wei amount untouched when numberization is off', () => {
+            expect(sanitize({ value: '0x10' }, false)).toEqual({ value: '0x10' });
+        });
+    });
+
     it('Should return null for null input', () => {
         expect(sanitize(null)).toEqual(null);
     });
