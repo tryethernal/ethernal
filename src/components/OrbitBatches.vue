@@ -30,7 +30,7 @@
                             {{ item.batchSequenceNumber.toLocaleString() }}
                         </router-link>
                     </template>
-	
+
                     <template v-slot:item.status="{ item }">
                         <v-chip :color="l1StatusColors[item.confirmationStatus]" size="small">
                             {{ l1StatusLabels[item.confirmationStatus] }}
@@ -98,7 +98,7 @@ const batches = ref([]);
 const $server = inject('$server');
 const $dt = inject('$dt');
 
-const currentOptions = reactive({ 
+const currentOptions = reactive({
     page: 1,
     itemsPerPage: 10,
     sortBy: [{ key: 'batchSequenceNumber', order: 'desc' }]

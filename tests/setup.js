@@ -148,6 +148,12 @@ class ResizeObserverStub {
 
 window.ResizeObserver ??= ResizeObserverStub;
 
+// Node 25+ defines its own `localStorage` global, which is undefined unless node is started with
+// --localstorage-file, and it hides the one jsdom provides. Use jsdom's in that case: it is a real Storage,
+// so tests that spy on Storage.prototype keep working.
+if (typeof globalThis.localStorage === 'undefined')
+    Object.defineProperty(globalThis, 'localStorage', { value: globalThis.jsdom.window.localStorage, configurable: true, writable: true });
+
 // https://stackoverflow.com/a/53449595
 Object.defineProperty(window, 'matchMedia', {
     writable: true,

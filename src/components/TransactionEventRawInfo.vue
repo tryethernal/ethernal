@@ -2,18 +2,18 @@
     <div>
         <template v-if="showEmitter">
             <b>Emitter:</b>&nbsp;
-            <Hash-Link 
-                type="address" 
-                :hash="address" 
+            <Hash-Link
+                type="address"
+                :hash="address"
                 :contract="contract"
             />
             <br>
         </template>
         <b>Topics:</b>
         <ul>
-            <li 
-                class="ml-6" 
-                v-for="(topic, idx) in topics" 
+            <li
+                class="ml-6"
+                v-for="(topic, idx) in topics"
                 :key="idx"
             >
                 {{ topic }}

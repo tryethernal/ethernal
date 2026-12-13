@@ -5,21 +5,21 @@
                 <v-chip size="small" value="transactions">Transaction Volume</v-chip>
                 <v-chip size="small" value="wallets">Active Wallets</v-chip>
             </BaseChipGroup>
-            <LineChart 
+            <LineChart
                 v-if="selectedChart === 'transactions'"
-                :title="'Transaction Volume'" 
-                :xLabels="charts.transactionVolume.xLabels" 
-                :data="charts.transactionVolume.data" 
-                :tooltipUnit="'transaction'" 
-                :index="0" 
+                :title="'Transaction Volume'"
+                :xLabels="charts.transactionVolume.xLabels"
+                :data="charts.transactionVolume.data"
+                :tooltipUnit="'transaction'"
+                :index="0"
             />
-            <LineChart 
+            <LineChart
                 v-if="selectedChart === 'wallets'"
-                :title="'Active Wallets Count'" 
-                :xLabels="charts.uniqueWalletCount.xLabels" 
-                :data="charts.uniqueWalletCount.data" 
-                :tooltipUnit="'wallet'" 
-                :index="4" 
+                :title="'Active Wallets Count'"
+                :xLabels="charts.uniqueWalletCount.xLabels"
+                :data="charts.uniqueWalletCount.data"
+                :tooltipUnit="'wallet'"
+                :index="4"
             />
         </v-card-text>
     </v-card>

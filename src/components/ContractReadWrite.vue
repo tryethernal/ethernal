@@ -109,8 +109,8 @@ const readMethods = computed(() => {
     return props.contract.abi
         .filter(member => {
             if (member.type !== 'function') return false;
-            return member.stateMutability === 'view' || 
-                   member.stateMutability === 'pure' || 
+            return member.stateMutability === 'view' ||
+                   member.stateMutability === 'pure' ||
                    member.constant;
         });
 });
@@ -121,7 +121,7 @@ const writeMethods = computed(() => {
     return props.contract.abi
         .filter(member => {
             if (member.type !== 'function') return false;
-            return member.stateMutability === 'nonpayable' || 
+            return member.stateMutability === 'nonpayable' ||
                    member.stateMutability === 'payable' ||
                    (!member.constant && !member.stateMutability);
         });
@@ -134,7 +134,7 @@ const contractMethods = computed(() => {
 const filteredReadCount = computed(() => {
     if (!search.value) return 0;
     const searchLower = search.value.toLowerCase();
-    return readMethods.value.filter(method => 
+    return readMethods.value.filter(method =>
         method.name.toLowerCase().includes(searchLower)
     ).length;
 });
@@ -142,7 +142,7 @@ const filteredReadCount = computed(() => {
 const filteredWriteCount = computed(() => {
     if (!search.value) return 0;
     const searchLower = search.value.toLowerCase();
-    return writeMethods.value.filter(method => 
+    return writeMethods.value.filter(method =>
         method.name.toLowerCase().includes(searchLower)
     ).length;
 });
@@ -157,10 +157,10 @@ watch([filteredReadCount, filteredWriteCount, search], () => {
 
 const filteredMethods = computed(() => {
     if (!search.value) return contractMethods.value;
-    
+
     const searchLower = search.value.toLowerCase();
-    return contractMethods.value.filter(method => 
+    return contractMethods.value.filter(method =>
         method.name.toLowerCase().includes(searchLower)
     );
 });
-</script> 
+</script>

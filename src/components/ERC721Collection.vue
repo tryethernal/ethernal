@@ -6,7 +6,7 @@
             class="mb-4"
         />
         <v-divider class="my-4"></v-divider>
-        
+
         <!-- Skeleton for TokenHeader -->
         <v-row class="mb-6">
             <v-col cols="12" sm="6" lg="4">
@@ -51,7 +51,7 @@
         <v-divider class="my-4"></v-divider>
 
         <!-- TokenHeader -->
-        <TokenHeader 
+        <TokenHeader
             :loading-contract="loadingContract"
             :contract="contract"
             :stats="contractStats"
@@ -86,8 +86,8 @@
         <div v-if="activeTab === 'holders'">
             <v-card>
                 <v-card-text>
-                    <ERC20TokenHolders :key="`holders-${address}`" :address="address" 
-                        :tokenDecimals="contract.tokenDecimals" 
+                    <ERC20TokenHolders :key="`holders-${address}`" :address="address"
+                        :tokenDecimals="contract.tokenDecimals"
                         :tokenSymbol="contract.tokenSymbol" />
                 </v-card-text>
             </v-card>
@@ -96,7 +96,7 @@
         <div v-if="activeTab === 'inventory'">
             <v-card>
                 <v-card-text>
-                    <NFTGallery 
+                    <NFTGallery
                         :key="`inventory-${address}`"
                         :address="address"
                         mode="collection"
@@ -160,7 +160,7 @@ const activeTab = ref('transfers');
 const updateTabFromHash = () => {
     const hash = window.location.hash.substring(1);
     const validTabs = ['transfers', 'holders', 'inventory', 'contract'];
-    
+
     if (validTabs.includes(hash)) {
         activeTab.value = hash;
     } else if (!hash) {

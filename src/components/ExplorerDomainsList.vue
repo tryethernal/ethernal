@@ -57,8 +57,4 @@ function openNewExplorerDomainModal() {
         });
 }
 
-function showDnsInfo(domain) {
-    newExplorerDomainModal.value
-        .open({ onlyDnsInfo: true, domain });
-}
 </script>

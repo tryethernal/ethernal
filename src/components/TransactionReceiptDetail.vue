@@ -38,10 +38,10 @@ const props = defineProps({
 // Format receipt for display
 const formattedReceipt = computed(() => {
   if (!props.receipt) return {};
-  
+
   // Filter out some properties we don't want to display
   const { logs, ...filteredReceipt } = props.receipt;
-  
+
   return filteredReceipt;
 });
 
@@ -56,7 +56,7 @@ const formatKey = (key) => {
 // Helper function to format values
 const formatValue = (value) => {
   if (value === null || value === undefined) return '-';
-  
+
   // Check if it's a BigNumber or can be parsed as one
   try {
     if (typeof value === 'string' && value.startsWith('0x')) {
@@ -67,17 +67,17 @@ const formatValue = (value) => {
   } catch (e) {
     // Not a BigNumber, continue with other formatting
   }
-  
+
   // Format boolean values
   if (typeof value === 'boolean') {
     return value ? 'Yes' : 'No';
   }
-  
+
   // Format numbers with commas
   if (typeof value === 'number' || (typeof value === 'string' && !isNaN(value))) {
     return Number(value).toLocaleString();
   }
-  
+
   return value.toString();
 };
 </script>
@@ -88,4 +88,4 @@ const formatValue = (value) => {
   padding-top: 8px;
   padding-bottom: 8px;
 }
-</style> 
+</style>

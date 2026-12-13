@@ -138,7 +138,7 @@ const l1StatusLabels = {
     confirmed: 'Finalized'
 };
 
-const props = defineProps({
+defineProps({
     batch: {
         type: Object,
         required: true

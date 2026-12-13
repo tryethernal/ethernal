@@ -134,7 +134,7 @@ const fileTree = computed(() => {
 
         const currentPart = pathParts[0];
         const currentPath = parentPath ? `${parentPath}/${currentPart}` : currentPart;
-        
+
         // Look for existing folder with same full path
         let node = currentLevel.find(n => n.id === currentPath && n.children);
 
@@ -192,24 +192,24 @@ const fileTree = computed(() => {
 // Filter tree based on search term
 const filteredFileTree = computed(() => {
     if (!searchTerm.value) return fileTree.value;
-    
+
     const searchLower = searchTerm.value.toLowerCase();
-    
+
     // Helper function to check if a node or its children match the search
     const nodeMatches = (node) => {
         // Check if current node matches
         if (node.title.toLowerCase().includes(searchLower)) {
             return true;
         }
-        
+
         // If it's a folder, check children
         if (node.children) {
             return node.children.some(child => nodeMatches(child));
         }
-        
+
         return false;
     };
-    
+
     // Helper function to filter tree
     const filterTree = (nodes) => {
         return nodes.filter(node => {
@@ -235,7 +235,7 @@ const filteredFileTree = computed(() => {
             return node;
         });
     };
-    
+
     return filterTree(fileTree.value);
 });
 

@@ -36,7 +36,6 @@
 
 <script setup>
 import { ref, onMounted, inject, watch } from 'vue';
-import { useRouter } from 'vue-router';
 import BaseChipGroup from './base/BaseChipGroup.vue';
 import OpOutputOverview from './OpOutputOverview.vue';
 
@@ -48,7 +47,6 @@ const props = defineProps({
 });
 
 const $server = inject('$server');
-const router = useRouter();
 
 const selectedTab = ref('overview');
 

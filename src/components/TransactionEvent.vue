@@ -13,24 +13,24 @@
         </div>
 
         <!-- Short Mode Display -->
-        <v-tooltip 
-            v-else-if="props.label" 
-            location="top" 
-            :open-delay="150" 
-            color="grey-darken-1" 
+        <v-tooltip
+            v-else-if="props.label"
+            location="top"
+            :open-delay="150"
+            color="grey-darken-1"
             content-class="tooltip"
         >
             <template v-slot:activator="{ props: tooltipProps }">
-                <v-chip 
-                    class="bg-primary-lighten-1" 
-                    v-bind="tooltipProps" 
-                    label 
+                <v-chip
+                    class="bg-primary-lighten-1"
+                    v-bind="tooltipProps"
+                    label
                     size="small"
                 >
                     <span class="color--text event-name">{{ eventLabel }}</span>
                 </v-chip>
             </template>
-            <LogDetails 
+            <LogDetails
                 :parsedLog="parsedLog"
                 :log="props.log"
                 :contract="contract"
@@ -42,7 +42,7 @@
         </v-tooltip>
 
         <!-- Full Mode Display -->
-        <LogDetails 
+        <LogDetails
             v-else
             :parsedLog="parsedLog"
             :log="props.log"

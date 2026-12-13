@@ -247,7 +247,7 @@ const { slug } = storeToRefs(explorerStore);
 onMounted(async () => {
     parameters.address = props.address;
     parameters.slug = slug.value;
-    
+
     try {
         const { data } = await $server.getCompilerVersions();
         data.builds.forEach(build => {
@@ -280,7 +280,7 @@ const onFileLoaded = (name) => {
 const onFilesUploaded = (newFiles) => {
     parameters.sources = {};
     if (!newFiles) return;
-    
+
     newFiles.forEach(file => {
         const fileReader = new FileReader();
         fileReader.onload = onFileLoaded(file.name);

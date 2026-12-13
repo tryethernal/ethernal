@@ -43,7 +43,6 @@ const errorMessage = ref(null);
 const explorer = ref(null);
 const domain = ref(null);
 let resolve = null;
-let reject = null;
 
 const $server = inject('$server');
 const envStore = useEnvStore();
@@ -79,9 +78,8 @@ function open(options) {
     loading.value = false;
     domain.value = null;
     explorer.value = options.explorer;
-    return new Promise((res, rej) => {
+    return new Promise(res => {
         resolve = res;
-        reject = rej;
     });
 }
 
@@ -92,7 +90,6 @@ function close(refresh) {
 
 function reset() {
     resolve = null;
-    reject = null;
     dialog.value = false;
 }
 

@@ -178,7 +178,7 @@ export default {
                 token: this.explorer.token || 'ETH'
             })
             .then(faucet => {
-                if (!!faucet) {
+                if (faucet) {
                     this.explorer = null;
                     this.loadExplorer();
                 }

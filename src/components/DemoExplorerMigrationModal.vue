@@ -272,7 +272,7 @@ const signIn = () => {
             userStore.updateUser(user);
             migrateExplorer(user.apiToken);
         })
-        .catch(error  => {
+        .catch(error => {
             loading.value = false;
             errorMessage.value = error.response && error.response.data ? error.response.data : 'Error while signing in. Please retry.';
         });

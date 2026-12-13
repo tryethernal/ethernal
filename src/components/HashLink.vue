@@ -8,7 +8,7 @@
         </v-tooltip>
         <template v-if="hash && !unlink">
             <span v-if="hash == '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee' && tokenData?.symbol">
-                {{ tokenData.symbol }}   
+                {{ tokenData.symbol }}
             </span>
             <a style="text-decoration: none;" v-else-if="embedded" :href="externalLink" target="_blank">{{ name }}</a>
             <router-link style="text-decoration: none;" v-else :to="link">{{ name }}</router-link>
@@ -77,10 +77,10 @@ const embedded = inject('isEmbedded', false);
 // Methods
 const setupAlternateLink = async () => {
     if (props.type !== 'address') return;
-    
+
     const result = await customisationStore.alternateLink(props.hash);
     alternateLink.value = result;
-    
+
     if (!result) {
         const unsubscribe = customisationStore.$subscribe((mutation, state) => {
             if (state.worker) {
@@ -144,7 +144,7 @@ const name = computed(() => {
         return contractName.value || formattedHash.value;
     }
     return formattedHash.value;
-}); 
+});
 
 const link = computed(() => `/${[props.type, props.hash].join('/')}`);
 

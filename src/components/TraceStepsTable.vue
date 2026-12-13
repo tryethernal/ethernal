@@ -22,7 +22,7 @@
         @update:options="onUpdateOptions">
         <template v-slot:footer.page-text>
         </template>
-        
+
         <template v-slot:item.transaction="{ item }">
             <Hash-Link :type="'transaction'" :hash="item.transaction.hash" :xsHash="true" />
         </template>
@@ -40,14 +40,14 @@
                 {{ item.method.sighash }}
             </v-chip>
         </template>
-        
+
         <template v-slot:item.timestamp="{ item }">
             <div class="my-2 text-left">
                 {{ $dt.shortDate(item.transaction.timestamp) }}<br>
                 <small class="text-caption text-medium-emphasis">{{ $dt.fromNow(item.transaction.timestamp) }}</small>
             </div>
         </template>
-        
+
         <template v-slot:item.from="{ item }">
             <template v-if="dense">
                 <div class="my-2 text-left">
@@ -64,11 +64,11 @@
             <v-chip size="x-small" class="mr-2" v-if="item.to && item.to.address === highlightAddress">self</v-chip>
             <Hash-Link :contract="item.to.address != highlightAddress ? item.to.contract : null" :type="'address'" :hash="item.to.address" :withTokenName="true" :withName="true" />
         </template>
-        
+
         <template v-slot:item.value="{ item }">
             {{ $fromWei(item.value, 'ether', currentWorkspaceStore.chain.token, false, 4) }}
         </template>
-        
+
         <template v-slot:item.type="{ item }">
             <v-chip label size="small" color="primary" variant="tonal">{{ item.op }}</v-chip>
         </template>
@@ -80,7 +80,7 @@ import { inject } from 'vue';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import HashLink from './HashLink.vue';
 
-const props = defineProps({
+defineProps({
     dense: Boolean,
     highlightAddress: {
         type: String,

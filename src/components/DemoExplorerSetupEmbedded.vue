@@ -52,7 +52,6 @@ import { useUserStore } from '../stores/user';
 const valid = ref(false);
 const rpcServer = ref(null);
 const loading = ref(false);
-const nativeToken = ref('ether');
 const success = ref(false);
 const email = ref('');
 const emailValid = ref(false);

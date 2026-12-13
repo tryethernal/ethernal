@@ -13,7 +13,7 @@ import { useTheme } from 'vuetify';
 
 const theme = useTheme();
 
-const props = defineProps({ 
+const props = defineProps({
     backgroundColor: {
         type: String,
         default: null
