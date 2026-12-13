@@ -139,7 +139,7 @@ describe('increaseStripeBillingQuota', () => {
 
         increaseStripeBillingQuota({ data: { blockId: 1 }})
             .then(res => {
-                expect(increment).toHaveBeenCalledWith('transactionQuota', { by: 1 });
+                expect(increment).toHaveBeenCalledWith('transactionQuota', { by: 1, silent: true });
                 expect(res).toEqual(true);
                 done();
             });
@@ -172,7 +172,7 @@ describe('increaseStripeBillingQuota', () => {
 
         increaseStripeBillingQuota({ data: { blockId: 1 }})
             .then(res => {
-                expect(increment).toHaveBeenCalledWith('transactionQuota', { by: 1 });
+                expect(increment).toHaveBeenCalledWith('transactionQuota', { by: 1, silent: true });
                 expect(mockCreateUsageRecord).toHaveBeenCalledWith('id', { quantity: 1 }, { idempotencyKey: 1 });
                 expect(res).toEqual(true);
                 done();
@@ -207,7 +207,7 @@ describe('increaseStripeBillingQuota', () => {
                 expect(Transaction.count).toHaveBeenCalledWith({
                     where: { blockId: 1 }
                 });
-                expect(increment).toHaveBeenCalledWith('transactionQuota', { by: 2 });
+                expect(increment).toHaveBeenCalledWith('transactionQuota', { by: 2, silent: true });
                 expect(res).toEqual(true);
                 done();
             });
@@ -241,7 +241,7 @@ describe('increaseStripeBillingQuota', () => {
                     where: { id: 1, workspaceId: 1 },
                     attributes: ['id', 'isReady', 'transactionsCount', 'workspaceId']
                 });
-                expect(increment).toHaveBeenCalledWith('transactionQuota', { by: 1 });
+                expect(increment).toHaveBeenCalledWith('transactionQuota', { by: 1, silent: true });
                 expect(res).toEqual(true);
                 done();
             });
@@ -291,14 +291,14 @@ describe('increaseStripeBillingQuota', () => {
             const { res, increment } = await run('explorer-150');
 
             expect(res).toEqual(true);
-            expect(increment).toHaveBeenCalledWith('transactionQuota', { by: 1 });
+            expect(increment).toHaveBeenCalledWith('transactionQuota', { by: 1, silent: true });
         });
 
         it('Should keep incrementing when no default plan slug is configured', async () => {
             const { res, increment } = await run(undefined);
 
             expect(res).toEqual(true);
-            expect(increment).toHaveBeenCalledWith('transactionQuota', { by: 1 });
+            expect(increment).toHaveBeenCalledWith('transactionQuota', { by: 1, silent: true });
         });
     });
 });

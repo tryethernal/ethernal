@@ -74,7 +74,9 @@ module.exports = async job => {
     if (defaultPlanSlug && stripePlan.slug === defaultPlanSlug)
         return 'Quota already counted at sync time';
 
-    await stripeSubscription.increment('transactionQuota', { by: transactionCount });
+    // silent: keep updatedAt untouched. This runs on every block with transactions, so bumping it would make an
+    // actively syncing explorer look "updated in the last hour" and the Stripe reconciliation would always skip it.
+    await stripeSubscription.increment('transactionQuota', { by: transactionCount, silent: true });
 
     if (stripePlan.capabilities.billing == 'metered') {
         const subscription = await stripe.subscriptions.retrieve(stripeSubscription.stripeId);
