@@ -13,6 +13,7 @@ vi.mock('vue-router', () => ({
 import { auth } from '@/plugins/firebase';
 
 import RpcConnector from '@/components/RpcConnector.vue';
+import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 
 const stubs = ['WalletConnector', 'SearchBar', 'ThemeToggle'];
 
@@ -179,5 +180,33 @@ describe('RpcConnector.vue', () => {
         const emitted = wrapper.findComponent(RpcConnector).emitted();
         expect(emitted.toggleMenu).toBeTruthy();
         expect(wrapper.html()).toMatchSnapshot();
+    });
+    it.each([
+        [false, 1],
+        [true, 0]
+    ])('Should read the node\'s network id on load only for a private workspace (public: %s)', async (isPublic, expectedCalls) => {
+        vi.spyOn(server, 'getBlocks').mockResolvedValue({ data: { items: [] }});
+        const pinia = createTestingPinia({
+            initialState: {
+                currentWorkspace: {
+                    name: 'Hardhat',
+                    rpcServer: 'http://localhost:8545',
+                    currentBlock: { number: 1 },
+                    public: isPublic
+                },
+                env: { isAdmin: true }
+            }
+        });
+
+        mount(VApp, {
+            slots: { default: h(RpcConnector) },
+            global: { stubs, mocks: { $route: { path: '/transactions' }}, plugins: [pinia] }
+        });
+        await flushPromises();
+
+        const store = useCurrentWorkspaceStore(pinia);
+        expect(store.refreshNetworkId).toHaveBeenCalledTimes(expectedCalls);
+        if (expectedCalls)
+            expect(store.refreshNetworkId).toHaveBeenCalledWith(server);
     });
 });
