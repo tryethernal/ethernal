@@ -457,7 +457,7 @@ When adding a new outbound link to a tryethernal.com surface from anywhere we co
 
 #### Private onboarding funnel ("connect your node" step)
 
-HogQL (PostHog > SQL insight, project 41419). One row, people counted once per step; read left to right, the drop between two columns is the drop-off:
+HogQL (PostHog > SQL insight, project 41419). One row of separate people counts, not an ordered funnel. Only the main path reads as drop-off: `connect_step_viewed` → `signup_step_viewed` → `signed_up`. The check columns are side counts: `node_check_ok` and `node_check_failed` overlap (someone who retries can appear in both), and people whose check succeeds never `continued_anyway`:
 
 ```sql
 SELECT
