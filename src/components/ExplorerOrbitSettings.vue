@@ -296,7 +296,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, inject, watch } from 'vue';
+import { ref, computed, onMounted, inject } from 'vue';
 
 const props = defineProps({
     explorerId: {

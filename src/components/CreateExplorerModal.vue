@@ -92,7 +92,6 @@ const valid = ref(false);
 const explorer = ref(null);
 const formRef = ref(null);
 let resolve = null;
-let reject = null;
 
 const userStore = useUserStore();
 const envStore = useEnvStore();
@@ -111,9 +110,8 @@ function open(options = {}) {
     if (prefillName) name.value = prefillName;
     if (prefillRpc) rpcServer.value = prefillRpc;
     dialog.value = true;
-    return new Promise((res, rej) => {
+    return new Promise(res => {
         resolve = res;
-        reject = rej;
     });
 }
 
@@ -160,7 +158,6 @@ function reset() {
     valid.value = false;
     explorer.value = null;
     resolve = null;
-    reject = null;
 }
 
 defineExpose({ open, close });

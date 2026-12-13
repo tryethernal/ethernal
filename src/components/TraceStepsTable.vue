@@ -80,7 +80,7 @@ import { inject } from 'vue';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import HashLink from './HashLink.vue';
 
-const props = defineProps({
+defineProps({
     dense: Boolean,
     highlightAddress: {
         type: String,

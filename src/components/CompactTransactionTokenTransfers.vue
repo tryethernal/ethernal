@@ -48,7 +48,7 @@ const props = defineProps({
 });
 
 // Emits
-const emit = defineEmits(['view-all']);
+defineEmits(['view-all']);
 
 // Inject server
 const $server = inject('$server');

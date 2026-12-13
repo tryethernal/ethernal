@@ -121,12 +121,6 @@ watch(() => props.error, (error) => {
     if (error) planLoading.value = false;
 });
 
-const explorerUrl = computed(() => {
-    if (!props.explorer) return '';
-    const slug = props.explorer.slug || props.explorer.name?.toLowerCase().replace(/[^a-z0-9]/g, '-');
-    return `https://${slug}.tryethernal.com`;
-});
-
 const plans = [
     {
         slug: 'free',

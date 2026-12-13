@@ -59,7 +59,7 @@ import ThemeToggle from './ThemeToggle.vue';
 const MINIMUM_DISPLAY_GWEI = 10000000;
 
 // Props
-const props = defineProps({
+defineProps({
     styles: {
         type: Object,
         default: () => ({})
@@ -67,7 +67,7 @@ const props = defineProps({
 });
 
 // Emits
-const emit = defineEmits(['toggleMenu']);
+defineEmits(['toggleMenu']);
 
 // Inject services
 const $pusher = inject('$pusher');

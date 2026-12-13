@@ -311,9 +311,7 @@
  */
 <script setup>
 import { inject } from 'vue';
-import { useExplorerStore } from '../stores/explorer';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
-import { utils } from 'ethers';
 import HashLink from './HashLink.vue';
 import ExpandableText from './ExpandableText.vue';
 import OrbitBlockStatus from './OrbitBlockStatus.vue';
@@ -331,26 +329,12 @@ const props = defineProps({
 });
 
 // Emits
-const emit = defineEmits(['change-tab']);
+defineEmits(['change-tab']);
 
 // Stores
-const explorerStore = useExplorerStore();
 const currentWorkspaceStore = useCurrentWorkspaceStore();
 
-const l1StatusColors = {
-    pending: 'warning',
-    challenged: 'error',
-    confirmed: 'success',
-};
-
-const l1StatusLabels = {
-    pending: 'Unfinalized',
-    challenged: 'Challenged',
-    confirmed: 'Finalized'
-};
 // Methods
-const commify = utils.commify;
-
 // Calculate gas used percentage with 2 decimal places
 const calculateGasPercentage = (gasUsed, gasLimit) => {
     const percentage = (parseInt(gasUsed) / parseInt(gasLimit)) * 100;

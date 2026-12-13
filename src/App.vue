@@ -40,7 +40,7 @@
 </template>
 
 <script setup>
-import { ref, shallowRef, computed, watch, defineComponent, onMounted, onBeforeUnmount, inject } from 'vue';
+import { ref, shallowRef, computed, defineComponent, onMounted, onBeforeUnmount, inject } from 'vue';
 import { useTheme } from 'vuetify';
 import WebFont from 'webfontloader';
 import detectEthereumProvider from '@metamask/detect-provider';
@@ -180,11 +180,6 @@ function migrateExplorer() {
 
 function toggleMenu() {
     drawer.value = !drawer.value;
-}
-
-function launchOnboarding() {
-    isOverlayActive.value = false;
-    window.location.assign('/auth');
 }
 
 function updateTabInfo(logoUrl, name) {

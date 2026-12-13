@@ -84,7 +84,7 @@
               <router-link v-if="transaction.blockNumber" style="text-decoration: none;" :to="'/block/' + transaction.blockNumber">{{ commify(transaction.blockNumber) }}</router-link>
               <span v-else>-</span>
               <span v-if="blockConfirmations > 0" class="ml-2 confirmation-text">
-                <v-chip size="small" :color="theme.global.current.value.dark ? 'grey-lighten-1' : 'grey-darken-2'"class="font-weight-medium mr-2" density="comfortable">
+                <v-chip size="small" :color="theme.global.current.value.dark ? 'grey-lighten-1' : 'grey-darken-2'" class="font-weight-medium mr-2" density="comfortable">
                   {{ commify(blockConfirmations) }} Block Confirmations
                 </v-chip>
               </span>
@@ -504,7 +504,6 @@
 <script setup>
 import { computed, inject, onErrorCaptured, onMounted, onUnmounted } from 'vue';
 import * as ethers from 'ethers';
-import { useExplorerStore } from '../stores/explorer';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import { getGasPriceFromTransaction } from '../lib/utils';
 import { useTheme } from 'vuetify';
@@ -533,7 +532,6 @@ const $dt = inject('$dt');
 const $pusher = inject('$pusher');
 
 // Stores
-const explorerStore = useExplorerStore();
 const currentWorkspaceStore = useCurrentWorkspaceStore();
 const theme = useTheme();
 

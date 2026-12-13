@@ -23,7 +23,7 @@
             { value: 100, title: '100' }
           ]"
           @update:options="fetchTokens">
-          <template v-slot:['footer.page-text']=""></template>
+          <template v-slot:[`footer.page-text`]=""></template>
           <template v-slot:item.address="{ item }">
             <HashLink type="token" :hash="item.token" />
           </template>

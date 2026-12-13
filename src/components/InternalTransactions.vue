@@ -20,7 +20,7 @@ import { ref } from 'vue';
 import { inject } from 'vue';
 import TraceStepsTable from './TraceStepsTable.vue';
 
-const props = defineProps({
+defineProps({
     dense: Boolean,
 });
 

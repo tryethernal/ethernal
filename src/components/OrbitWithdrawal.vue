@@ -117,11 +117,11 @@ const statusColors = {
 
 function onClaimSuccess(hash) {
     successMessage.value = `Withdrawal succesfully claimed. Status will update in a few seconds once we are finished indexing everything. You can view your claim transaction <a href="${currentWorkspace.orbitConfig.parentChainExplorer}/tx/${hash}" target="_blank">here</a>.`;
-};
+}
 
 function onClaimError(error) {
     errorMessage.value = `Error while claiming withdrawal: ${error}`;
-};
+}
 
 function getWithdrawal() {
     loading.value = true;
@@ -139,7 +139,7 @@ function getWithdrawal() {
         })
         .catch(err => console.error(err))
         .finally(() => loading.value = false);
-};
+}
 
 function clearInput() {
     hash.value = '';

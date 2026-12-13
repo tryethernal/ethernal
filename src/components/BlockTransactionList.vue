@@ -22,7 +22,7 @@
 import TransactionsList from './TransactionsList.vue';
 
 // Props
-const props = defineProps({
+defineProps({
     blockNumber: {
         type: [String, Number],
         required: true
@@ -30,5 +30,5 @@ const props = defineProps({
 });
 
 // Emits
-const emit = defineEmits(['list-updated']);
+defineEmits(['list-updated']);
 </script>

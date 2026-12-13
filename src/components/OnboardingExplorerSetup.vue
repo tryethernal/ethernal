@@ -118,7 +118,7 @@ async function validate() {
 
         if (window.posthog) {
             let rpcHost = '';
-            try { rpcHost = new URL(rpcServer.value).hostname; } catch {}
+            try { rpcHost = new URL(rpcServer.value).hostname; } catch { /* not a valid URL: report an empty host */ }
             window.posthog.capture('onboarding:rpc_validated', {
                 rpc_host: rpcHost,
                 chain_id: data.chainId,
@@ -138,7 +138,7 @@ async function validate() {
 
         if (window.posthog) {
             let rpcHost = '';
-            try { rpcHost = new URL(rpcServer.value).hostname; } catch {}
+            try { rpcHost = new URL(rpcServer.value).hostname; } catch { /* not a valid URL: report an empty host */ }
             window.posthog.capture('onboarding:rpc_validated', {
                 rpc_host: rpcHost,
                 chain_id: null,

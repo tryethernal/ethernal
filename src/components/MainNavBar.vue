@@ -561,7 +561,7 @@ const tokensMenuOpen = ref(false);
 const moreMenuOpen = ref(false);
 
 // Props definition
-const props = defineProps({
+defineProps({
     styles: {
         type: Object,
         default: () => ({})

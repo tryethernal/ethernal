@@ -55,7 +55,7 @@ import ExplorerOrbitSettings from './ExplorerOrbitSettings.vue';
 import ExplorerOpSettings from './ExplorerOpSettings.vue';
 
 // Define props
-const props = defineProps({
+defineProps({
     id: {
         type: [String, Number],
         required: true

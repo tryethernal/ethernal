@@ -70,7 +70,7 @@
 <script setup>
 import { ref, onMounted, inject } from 'vue';
 import { useEnvStore } from '../stores/env';
-import { formatNumber, isUrlValid } from '../lib/utils';
+import { formatNumber } from '../lib/utils';
 
 const props = defineProps({
     explorer: { type: Object, required: true }

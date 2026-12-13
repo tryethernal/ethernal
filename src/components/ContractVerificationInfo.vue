@@ -77,24 +77,6 @@ const props = defineProps({
 // Reactive state
 const formattedConstructorArguments = ref(true);
 
-// Methods
-const copyAbi = () => {
-    const webhookField = document.querySelector('#copyAbi');
-    webhookField.setAttribute('type', 'text');
-    webhookField.select();
-
-    try {
-        const copied = document.execCommand('copy');
-        const message = copied ? 'ABI copied!' : `Couldn't copy ABI`;
-        alert(message);
-    } catch(error) {
-        alert(`Couldn't copy ABI`);
-    } finally {
-        webhookField.setAttribute('type', 'hidden');
-        window.getSelection().removeAllRanges();
-    }
-};
-
 // Computed properties
 const zeroXifiedConstructorArguments = computed(() => {
     return props.contract.verification.constructorArguments.startsWith('0x') ?

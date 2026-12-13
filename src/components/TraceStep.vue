@@ -142,7 +142,7 @@ const decodeOutput = (index) => {
 };
 
 // Watch
-watch(() => [props.step.contract, props.step.input], ([newContract, newInput]) => {
+watch(() => [props.step.contract, props.step.input], ([, newInput]) => {
     if (!newInput) return;
 
     if (jsonInterface.value) {

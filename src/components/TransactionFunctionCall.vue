@@ -58,13 +58,6 @@ const toggleExpand = () => {
     isExpanded.value = !isExpanded.value;
 };
 
-const getSignatureFromFragment = (fragment) => {
-    if (!fragment.inputs.length)
-        return `${fragment.name}()`;
-    else
-        return `${fragment.name}(` + fragment.inputs.map((input) => `${input.type} ${input.name}`).join(', ') + ')';
-};
-
 // Computed properties
 const sigHash = computed(() => props.data && props.data !== '0x' ? props.data.slice(0, 10) : null);
 const convertedData = computed(() => displayUtf8Data.value ? web3.utils.hexToAscii(props.data) : props.data);
