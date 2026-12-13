@@ -13,6 +13,11 @@
  * 'max_recovery_attempts_reached' are touched. Deliberate disables
  * (e.g. infra-prune-*), rows that already have a date, and rows with any other
  * reason are left alone.
+ *
+ * BuildBear is retired, so explorers whose owner holds a BuildBear Live
+ * subscription are skipped too. The match is on the owner's subscription (plan
+ * slug), never on the RPC address: a customer on another plan who points at a
+ * BuildBear RPC is still repaired.
  */
 
 'use strict';
@@ -20,11 +25,19 @@
 module.exports = {
     async up(queryInterface) {
         await queryInterface.sequelize.query(`
-            UPDATE explorers
+            UPDATE explorers e
             SET "nextRecoveryCheckAt" = now() + (random() * interval '24 hours'),
                 "updatedAt" = now()
-            WHERE "syncDisabledReason" = 'max_recovery_attempts_reached'
-              AND "nextRecoveryCheckAt" IS NULL
+            WHERE e."syncDisabledReason" = 'max_recovery_attempts_reached'
+              AND e."nextRecoveryCheckAt" IS NULL
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM explorers owned
+                  JOIN stripe_subscriptions s ON s."explorerId" = owned.id
+                  JOIN stripe_plans p ON p.id = s."stripePlanId"
+                  WHERE owned."userId" = e."userId"
+                    AND p.slug = 'buildbear-live'
+              )
         `);
     },
 

@@ -1,0 +1,11 @@
+| row | check date before | check date after | changed | expected |
+|---|---|---|---|---|
+| stranded, other owner | NULL | 2026-12-13T11:02:37.321Z | yes | yes |
+| max attempts but already has a check date | 2026-12-20T00:00:00.000Z | 2026-12-20T00:00:00.000Z | no | no |
+| deliberate disable (infra-prune) | NULL | NULL | no | no |
+| not disabled (no reason, no date) | NULL | NULL | no | no |
+| BuildBear owner, BuildBear Live subscription | NULL | NULL | no | no |
+| BuildBear owner, no subscription | NULL | NULL | no | no |
+| free plan customer using a BuildBear RPC | NULL | 2026-12-14T07:39:35.335Z | yes | yes |
+
+OK: all seeded rows in the expected state
