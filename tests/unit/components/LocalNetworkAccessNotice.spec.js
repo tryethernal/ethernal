@@ -151,7 +151,7 @@ describe('LocalNetworkAccessNotice.vue', () => {
             await flushPromises();
 
             expect(fetchMock).toHaveBeenCalledTimes(1);
-            expect(fetchMock).toHaveBeenCalledWith('http://localhost:8545/', { mode: 'no-cors', targetAddressSpace: 'loopback' });
+            expect(fetchMock).toHaveBeenCalledWith('http://localhost:8545/', { mode: 'no-cors', targetAddressSpace: 'loopback', signal: expect.any(AbortSignal) });
         });
 
         it('Should hide the notice and restart browser sync once the permission is granted', async () => {

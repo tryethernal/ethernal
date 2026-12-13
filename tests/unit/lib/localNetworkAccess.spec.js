@@ -138,6 +138,10 @@ describe('localNetworkAccess', () => {
     });
 
     describe('requestLnaPermission', () => {
+        /**
+         * Stubs the permission query with the given state.
+         * @param {'granted'|'prompt'|'denied'} state - Permission state to return
+         */
         const stubState = (state) => setPermissions({ query: vi.fn().mockResolvedValue({ state, addEventListener: vi.fn(), removeEventListener: vi.fn() }) });
 
         afterEach(() => vi.stubGlobal('fetch', originalFetch));
@@ -149,8 +153,26 @@ describe('localNetworkAccess', () => {
 
             const state = await requestLnaPermission('http://localhost:8545');
 
-            expect(fetchMock).toHaveBeenCalledWith('http://localhost:8545/', { mode: 'no-cors', targetAddressSpace: 'loopback' });
+            expect(fetchMock).toHaveBeenCalledWith('http://localhost:8545/', { mode: 'no-cors', targetAddressSpace: 'loopback', signal: expect.any(AbortSignal) });
             expect(state).toBe('granted');
+        });
+
+        it('Should not wait for a slow node once the prompt is answered, and cancel the request', async () => {
+            let signal;
+            vi.stubGlobal('fetch', vi.fn().mockImplementation((_url, options) => {
+                signal = options.signal;
+                return new Promise(() => {});
+            }));
+            const status = { state: 'prompt', listeners: [], addEventListener: vi.fn((_e, l) => status.listeners.push(l)), removeEventListener: vi.fn() };
+            setPermissions({ query: vi.fn().mockResolvedValue(status) });
+
+            const pending = requestLnaPermission('http://localhost:8545');
+            await vi.waitFor(() => expect(status.listeners).toHaveLength(1));
+            status.state = 'granted';
+            status.listeners.forEach(l => l());
+
+            await expect(pending).resolves.toBe('granted');
+            expect(signal.aborted).toBe(true);
         });
 
         it('Should declare the local address space for a node on the LAN', async () => {
@@ -160,7 +182,7 @@ describe('localNetworkAccess', () => {
 
             await requestLnaPermission('http://192.168.1.20:8545');
 
-            expect(fetchMock).toHaveBeenCalledWith('http://192.168.1.20:8545/', { mode: 'no-cors', targetAddressSpace: 'local' });
+            expect(fetchMock).toHaveBeenCalledWith('http://192.168.1.20:8545/', { mode: 'no-cors', targetAddressSpace: 'local', signal: expect.any(AbortSignal) });
         });
 
         it('Should request a websocket RPC over http, and without credentials', async () => {
@@ -170,7 +192,7 @@ describe('localNetworkAccess', () => {
 
             await requestLnaPermission('ws://user:pass@localhost:8546/path');
 
-            expect(fetchMock).toHaveBeenCalledWith('http://localhost:8546/path', { mode: 'no-cors', targetAddressSpace: 'loopback' });
+            expect(fetchMock).toHaveBeenCalledWith('http://localhost:8546/path', { mode: 'no-cors', targetAddressSpace: 'loopback', signal: expect.any(AbortSignal) });
         });
 
         it('Should report the permission when the request fails because it was refused', async () => {

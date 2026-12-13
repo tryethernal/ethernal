@@ -72,10 +72,26 @@ export async function requestLnaPermission(url) {
     target.username = '';
     target.password = '';
 
+    // Done as soon as the prompt is answered: a node (or local proxy) that is slow to answer once access is allowed
+    // must not hold up the caller. The request is then cancelled.
+    const controller = new AbortController();
+    const status = await getLnaPermissionStatus(space);
+    let stopWaiting = () => {};
+    const answered = new Promise(resolve => {
+        if (!status) return;
+        const listener = () => { if (status.state !== 'prompt') resolve(); };
+        status.addEventListener('change', listener);
+        stopWaiting = () => status.removeEventListener('change', listener);
+    });
+    const request = fetch(target.href, { mode: 'no-cors', targetAddressSpace: space, signal: controller.signal })
+        // Expected to fail when the prompt is refused or dismissed, or the node is down: see above
+        .catch(() => {});
+
     try {
-        await fetch(target.href, { mode: 'no-cors', targetAddressSpace: space });
-    } catch {
-        // Expected when the prompt is refused or dismissed, or the node is down: see above
+        await Promise.race([request, answered]);
+    } finally {
+        stopWaiting();
+        controller.abort();
     }
     return queryLnaPermission(space);
 }
