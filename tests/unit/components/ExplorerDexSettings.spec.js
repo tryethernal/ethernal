@@ -206,4 +206,37 @@ describe('ExplorerDexSettings.vue', () => {
         vi.advanceTimersByTime(10000);
         expect(getV2DexStatus).toHaveBeenCalledTimes(1);
     });
+
+    it('Should not schedule another poll when a pending status request resolves after unmount', async () => {
+        vi.clearAllTimers();
+        vi.spyOn(server, 'getExplorer').mockResolvedValueOnce({
+            data: {
+                stripeSubscription: {},
+                v2Dex: {
+                    id: 1,
+                    active: true,
+                    routerAddress: '0x123',
+                    factoryAddress: '0x456',
+                    wrappedNativeTokenContract: { address: '0x789', tokenSymbol: 'WETH', tokenName: 'Wrapped Ether', tokenDecimals: 18 }
+                }
+            }
+        });
+        let resolveStatus;
+        vi.spyOn(server, 'getV2DexStatus').mockImplementationOnce(() => new Promise(resolve => { resolveStatus = resolve; }));
+        const wrapper = mount(ExplorerDexSettings, {
+            props: {
+                explorerId: 1
+            },
+            global: {
+                stubs
+            }
+        });
+        await flushPromises();
+        expect(vi.getTimerCount()).toBe(0);
+
+        wrapper.unmount();
+        resolveStatus({ data: { pairCount: 1, totalPairs: 10 }});
+        await flushPromises();
+        expect(vi.getTimerCount()).toBe(0);
+    });
 });

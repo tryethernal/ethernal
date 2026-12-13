@@ -87,12 +87,14 @@ export default {
         v2Dex: null,
         pairCount: null,
         totalPairs: null,
-        statusLoadingInterval: null
+        statusLoadingInterval: null,
+        isUnmounted: false
     }),
     mounted() {
         this.loadExplorer();
     },
     unmounted() {
+        this.isUnmounted = true;
         if (this.statusLoadingInterval)
             clearTimeout(this.statusLoadingInterval);
     },
@@ -117,6 +119,7 @@ export default {
         loadStatus() {
             this.$server.getV2DexStatus(this.v2Dex.id)
                 .then(({ data }) => {
+                    if (this.isUnmounted) return;
                     this.pairCount = data.pairCount;
                     this.totalPairs = data.totalPairs;
                     if (this.pairCount < this.totalPairs && (!this.maxPairs || this.pairCount < this.maxPairs)) {

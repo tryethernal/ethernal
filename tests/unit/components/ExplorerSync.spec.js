@@ -243,4 +243,31 @@ describe('ExplorerSync.vue', () => {
         vi.advanceTimersByTime(5000);
         expect(getStatus).toHaveBeenCalledTimes(callsBeforeUnmount);
     });
+
+    it('Should not schedule another poll when a pending status request resolves after unmount', async () => {
+        vi.clearAllTimers();
+        let resolveStatus;
+        vi.spyOn(server, 'getExplorerSyncStatus')
+            .mockResolvedValueOnce({ data: { status: 'stopped' }})
+            .mockImplementationOnce(() => new Promise(resolve => { resolveStatus = resolve; }));
+        vi.spyOn(server, 'startExplorerSync').mockResolvedValueOnce({});
+        const wrapper = mount(ExplorerSync, {
+            props: {
+                explorer: {
+                    id: 1,
+                    stripeSubscription: {}
+                }
+            }
+        });
+        await flushPromises();
+
+        wrapper.vm.startSync();
+        await flushPromises();
+        expect(vi.getTimerCount()).toBe(0);
+
+        wrapper.unmount();
+        resolveStatus({ data: { status: 'launching' }});
+        await flushPromises();
+        expect(vi.getTimerCount()).toBe(0);
+    });
 });
