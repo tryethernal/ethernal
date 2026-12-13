@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Tests for the TransactionTraceEmbedded component.
+ * The embedded trace finds its explorer by host: the search endpoint no longer returns the admin user id
+ * nor the workspace name, so the trace must load without them.
+ */
 import { VApp } from 'vuetify/components';
 import { h } from 'vue';
 import TransactionTraceEmbedded from '@/components/TransactionTraceEmbedded.vue';

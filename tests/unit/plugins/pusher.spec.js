@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { createPinia, setActivePinia } from 'pinia';
 
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
+import { useExplorerStore } from '@/stores/explorer';
 import { useUserStore } from '@/stores/user';
 
 // The plugin loads pusher-js with require(), which vi.mock does not intercept: put a recording
@@ -63,6 +64,39 @@ describe('pusher plugin channel authorization', () => {
     it('Should keep sending the user id, the workspace name and the Bearer token when logged in', () => {
         localStorage.setItem('apiToken', 'secret-token');
         useUserStore().$patch({ firebaseUserId: 'user-uid' });
+
+        const channelAuthorization = initPlugin();
+
+        expect(channelAuthorization.params).toEqual({ firebaseUserId: 'user-uid', workspace: 'My Workspace' });
+        expect(channelAuthorization.headersProvider()).toEqual({ Authorization: 'Bearer secret-token' });
+    });
+
+    describe('on a public explorer page with a saved token', () => {
+        beforeEach(() => {
+            localStorage.setItem('apiToken', 'saved-token');
+            useUserStore().$patch({ firebaseUserId: 'user-uid' });
+            useExplorerStore().$patch({ id: 3, workspace: { id: 42, public: true } });
+        });
+
+        it('Should authorize anonymously, with the workspace id and no Bearer token', () => {
+            const channelAuthorization = initPlugin();
+
+            expect(channelAuthorization.params).toEqual({ workspaceId: 42 });
+            expect(channelAuthorization.headersProvider()).toEqual({});
+        });
+
+        it('Should not send the Bearer token to authenticate the user either', () => {
+            initPlugin();
+
+            const { userAuthentication } = pusherInstances[pusherInstances.length - 1].options;
+            expect(userAuthentication.headersProvider()).toEqual({});
+        });
+    });
+
+    it('Should keep the logged-in form when the explorer loaded is not a public one (owner pages)', () => {
+        localStorage.setItem('apiToken', 'secret-token');
+        useUserStore().$patch({ firebaseUserId: 'user-uid' });
+        useExplorerStore().$patch({ id: 3 });
 
         const channelAuthorization = initPlugin();
 

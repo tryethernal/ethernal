@@ -1911,7 +1911,7 @@ const getFaucet = async (id) => {
             include: {
                 model: Workspace,
                 as: 'workspace',
-                attributes: ['rpcServer']
+                attributes: ['id', 'public', 'rpcServer']
             }
         }
     });

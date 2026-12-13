@@ -10,7 +10,9 @@ import { storeToRefs } from 'pinia';
 import { useEnvStore } from '../stores/env';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import { useUserStore } from '../stores/user';
+import { useExplorerStore } from '../stores/explorer';
 import { sanitize } from '../lib/utils';
+import { isPublicExplorerPage } from '../lib/publicExplorer';
 Pusher.logToConsole = import.meta.env.NODE_ENV == 'development' && true;
 
 export default {
@@ -39,7 +41,8 @@ export default {
                 envStore = useEnvStore();
                 currentWorkspaceStore = useCurrentWorkspaceStore();
                 userStore = useUserStore();
-                apiToken = localStorage.getItem('apiToken');
+                // A public explorer page is always read anonymously, even if this origin holds a saved token
+                apiToken = isPublicExplorerPage(useExplorerStore()) ? null : localStorage.getItem('apiToken');
 
                 pusher = envStore.soketiKey ?
                     new Pusher(envStore.soketiKey, {
