@@ -1,4 +1,6 @@
 jest.mock('@sentry/node');
+// The signup endpoint allows 10 requests a minute: this file sends more than that
+jest.mock('express-rate-limit', () => () => (req, res, next) => next());
 const mockCustomerCreate = jest.fn().mockResolvedValue({ id: 'cus_test123' });
 jest.mock('stripe', () => jest.fn().mockImplementation(() => ({
     customers: { create: mockCustomerCreate }
@@ -163,6 +165,48 @@ describe(`POST ${BASE_URL}/setup`, () => {
                 expect(body.explorer).toBeUndefined();
                 done();
             });
+    });
+
+    describe('network id of a private workspace', () => {
+        const signupPrivate = (extra) => {
+            jest.spyOn(flags, 'isFirebaseAuthEnabled').mockReturnValueOnce(false);
+            jest.spyOn(db, 'getUserByEmail').mockResolvedValueOnce(null);
+            jest.spyOn(db, 'createUser').mockResolvedValueOnce({ id: 1, firebaseUserId: 'uid-123' });
+            jest.spyOn(db, 'createWorkspace').mockResolvedValueOnce({ id: 10, name: 'My Workspace' });
+            jest.spyOn(db, 'setCurrentWorkspace').mockResolvedValueOnce(true);
+            jest.spyOn(crypto, 'firebaseHash').mockResolvedValueOnce({ passwordHash: 'hash', passwordSalt: 'salt' });
+
+            return request.post(`${BASE_URL}/setup`)
+                .send({ email: 'test@test.com', password: 'pass123', path: 'private', ...extra })
+                .expect(200);
+        };
+
+        it('Should store no network id (not mainnet) when the browser could not read it', async () => {
+            await signupPrivate({ networkId: null });
+
+            expect(db.createWorkspace.mock.calls[0][1].networkId).toBeNull();
+        });
+
+        it('Should store no network id when none is sent', async () => {
+            await signupPrivate({});
+
+            expect(db.createWorkspace.mock.calls[0][1].networkId).toBeNull();
+        });
+
+        it.each([
+            [31337, '31337'],
+            ['1337', '1337']
+        ])('Should store the network id read by the browser (%p)', async (sent, stored) => {
+            await signupPrivate({ networkId: sent });
+
+            expect(db.createWorkspace.mock.calls[0][1].networkId).toBe(stored);
+        });
+
+        it.each([['abc'], [0], [-5], ['1.5'], ['0x7a69'], [{ a: 1 }]])('Should store no network id when the sent one is not a positive integer (%p)', async (sent) => {
+            await signupPrivate({ networkId: sent });
+
+            expect(db.createWorkspace.mock.calls[0][1].networkId).toBeNull();
+        });
     });
 
     it('Should return 200 for public path: creates user + workspace + explorer, passes the signup context to createUser', (done) => {

@@ -24,6 +24,7 @@ const { getPm2Host, getPm2Secret } = require('../lib/env');
 const router = express.Router();
 const { managedError, unmanagedError } = require('../lib/errors');
 const { DEFAULT_PRIVATE_TRACING } = require('../lib/tracing');
+const { parseClientNetworkId } = require('../lib/networkId');
 
 /**
  * Retrieves the list of token transfers for a workspace
@@ -142,7 +143,8 @@ router.post('/', authMiddleware, async (req, res, next) => {
                 return managedError(new Error(`Our servers can't query this rpc, please use a rpc that is reachable from the internet.`), req, res);
         }
         else {
-            networkId = data.workspaceData.networkId
+            // Left empty when missing or invalid: the browser fills it in when it reaches the node
+            networkId = parseClientNetworkId(data.workspaceData.networkId);
         }
 
         const filteredWorkspaceData = stringifyBns(sanitize({
@@ -179,6 +181,18 @@ router.post('/settings', authMiddleware, async (req, res, next) => {
             return managedError(new Error('Missing parameter.'), req, res);
 
         const workspace = await db.getWorkspaceByNameLight(data.uid, data.workspace);
+
+        // The browser reads a private workspace's network id from its node. A public explorer's id is only ever
+        // read by our servers (below), so one sent by the client is dropped.
+        if (workspace.public)
+            delete data.settings.networkId;
+        else if (data.settings.networkId !== undefined) {
+            const networkId = parseClientNetworkId(data.settings.networkId);
+            if (!networkId)
+                return managedError(new Error('Invalid network id.'), req, res);
+            data.settings.networkId = networkId;
+        }
+
         if (workspace.public && data.settings.rpcServer && data.settings.rpcServer !== workspace.rpcServer) {
             try {
                 const provider = new ProviderConnector(data.settings.rpcServer);

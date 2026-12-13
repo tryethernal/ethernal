@@ -122,13 +122,21 @@ const serverFunctions = {
             throw { reason: reason };
         }
     },
+    /**
+     * Checks that an RPC server can be reached from the browser and reads its settings.
+     * @param {{ rpcServer: string }} data - RPC server url
+     * @returns {Promise<{ rpcServer: string, networkId: number, settings: { gasLimit: string } }>} networkId is the chain id (eth_chainId)
+     * @throws {Error} If the server can't be reached
+     */
     initRpcServer: async function(data) {
         try {
             const rpcProvider = serverFunctions._getProvider(data.rpcServer);
 
             // We use web3 here, because for some reason ethers.js doesn't thrown an error if it can't connect to the rpc server
             const web3Provider = new Web3(serverFunctions._getWeb3Provider(data.rpcServer));
-            const chainId = await web3Provider.eth.net.getId()
+            // The chain id (eth_chainId), not the network id (net_version): wallets and viem compare against the chain id,
+            // and the two differ on some nodes (Ganache: 1337 vs 5777)
+            const chainId = await web3Provider.eth.getChainId();
             var latestBlockNumber = await rpcProvider.getBlockNumber();
             var latestBlock = await rpcProvider.getBlock(latestBlockNumber);
             var gasLimit = latestBlock.gasLimit.toString();

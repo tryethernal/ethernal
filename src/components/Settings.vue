@@ -258,7 +258,7 @@ export default {
 
             if (!this.currentWorkspaceStore.explorer)
                 this.$server.initRpcServer(this.settings.rpcServer)
-                    .then(this.updateWorkspaceSettings)
+                    .then(workspace => this.updateWorkspaceSettings(workspace.networkId))
                     .catch((error) => {
                         this.errorMessage = error.reason || error.message;
                         this.loading = false;
@@ -266,9 +266,17 @@ export default {
             else
                 this.updateWorkspaceSettings();
         },
-        updateWorkspaceSettings() {
+        /**
+         * Saves the workspace settings.
+         * @param {number} [networkId] - Chain id read from the node when the rpc was checked (workspaces without an explorer)
+         */
+        updateWorkspaceSettings(networkId) {
+            if (networkId)
+                this.settings.networkId = networkId;
+
             this.$server.updateWorkspaceSettings({
                 name: this.settings.name,
+                networkId,
                 rpcServer: this.settings.rpcServer,
                 chain: this.settings.chain,
                 settings: {

@@ -13,6 +13,8 @@ import { useUserStore } from './user';
 import { useEnvStore } from './env';
 import { useCustomisationStore } from './customisation';
 
+const NETWORK_ID_TIMEOUT_MS = 5000;
+
 const usePrivateCurrentWorkspaceStore = defineStore('privateCurrentWorkspace', {
     state: () => ({
         rpcListenerWorker: null
@@ -101,6 +103,44 @@ export const useCurrentWorkspaceStore = defineStore('currentWorkspace', {
         updateAccounts(accounts) {
             if (accounts.length > 0)
                 this.accounts = accounts;
+        },
+
+        /**
+         * Reads the real chain id (eth_chainId) from the node of a private workspace, from the browser, and saves it
+         * when it differs from the stored one. A private workspace can be saved without a network id, or with a wrong
+         * one, when the node couldn't be reached at signup, and nothing else ever corrects it.
+         * Does nothing for public workspaces and explorers. Never throws: when the node can't be reached nothing is
+         * changed (a contract write that needs the id then fails on its own). Failing to save the id is reported to
+         * Sentry and the id is kept for this session; the next call saves it again.
+         *
+         * @param {object} $server - The $server plugin, used to save the id with updateWorkspaceSettings
+         * @returns {Promise<number|null>} The node's chain id, or null if the node couldn't be reached
+         */
+        async refreshNetworkId($server) {
+            if (this.public || useExplorerStore().id || !this.rpcServer)
+                return null;
+
+            let chainId;
+            try {
+                const transport = this.rpcServer.startsWith('http') ?
+                    http(this.rpcServer, { timeout: NETWORK_ID_TIMEOUT_MS, retryCount: 0 }) :
+                    webSocket(this.rpcServer, { timeout: NETWORK_ID_TIMEOUT_MS, retryCount: 0 });
+                chainId = await createPublicClient({ transport }).getChainId();
+            } catch {
+                return null;
+            }
+
+            if (chainId === Number(this.networkId))
+                return chainId;
+
+            this.networkId = chainId;
+            try {
+                await $server.updateWorkspaceSettings({ networkId: chainId });
+            } catch (error) {
+                Sentry.captureException(error, { extra: { context: 'Saving the network id read from the node', chainId } });
+            }
+
+            return chainId;
         },
 
         updateWagmiConfig(_wagmiConfig) {
