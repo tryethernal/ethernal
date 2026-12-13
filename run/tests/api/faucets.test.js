@@ -34,7 +34,7 @@ describe(`GET ${BASE_URL}/:id/transactionHistory`, () => {
     });
 
     it('Should return transaction history', (done) => {
-        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ id: 1, explorer: { workspace: { id: 1 } } });
         jest.spyOn(db, 'getFaucetTransactionHistory').mockResolvedValueOnce({ rows: [{ hash: '0x123' }], count: 1 });
         request.get(`${BASE_URL}/1/transactionHistory?from=2024-06-01&to=2024-06-10`)
             .expect(200)
@@ -42,6 +42,16 @@ describe(`GET ${BASE_URL}/:id/transactionHistory`, () => {
                 expect(body).toEqual({ transactions: [{ hash: '0x123' }], count: 1 });
                 done();
             });
+    });
+
+    it('Should not return data of a faucet that belongs to another workspace', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ id: 1, explorer: { workspace: { id: 2 } } });
+
+        const { status, text } = await request.get(`${BASE_URL}/1/transactionHistory?from=2024-06-01&to=2024-06-10`);
+
+        expect(status).toEqual(400);
+        expect(text).toEqual('Could not find faucet');
+        expect(db.getFaucetTransactionHistory).not.toHaveBeenCalled();
     });
 });
 
@@ -57,7 +67,7 @@ describe(`GET ${BASE_URL}/:id/tokenVolume`, () => {
     });
 
     it('Should return token volume', (done) => {
-        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ id: 1, explorer: { workspace: { id: 1 } } });
         jest.spyOn(db, 'getFaucetTokenVolume').mockResolvedValueOnce([{ amount: String(1 ** 18), date: '20124-06-10' }]);
         request.get(`${BASE_URL}/1/tokenVolume?from=2024-06-01&to=2024-06-10`)
             .expect(200)
@@ -65,6 +75,16 @@ describe(`GET ${BASE_URL}/:id/tokenVolume`, () => {
                 expect(body).toEqual([{ amount: String(1 ** 18), date: '20124-06-10' }]);
                 done();
             });
+    });
+
+    it('Should not return data of a faucet that belongs to another workspace', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ id: 1, explorer: { workspace: { id: 2 } } });
+
+        const { status, text } = await request.get(`${BASE_URL}/1/tokenVolume?from=2024-06-01&to=2024-06-10`);
+
+        expect(status).toEqual(400);
+        expect(text).toEqual('Could not find faucet');
+        expect(db.getFaucetTokenVolume).not.toHaveBeenCalled();
     });
 });
 
@@ -80,7 +100,7 @@ describe(`GET ${BASE_URL}/:id/requestVolume`, () => {
     });
 
     it('Should return request volume', (done) => {
-        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ id: 1, explorer: { workspace: { id: 1 } } });
         jest.spyOn(db, 'getFaucetRequestVolume').mockResolvedValueOnce([{ count: 4, date: '20124-06-10' }]);
         request.get(`${BASE_URL}/1/requestVolume?from=2024-06-01&to=2024-06-10`)
             .expect(200)
@@ -88,6 +108,16 @@ describe(`GET ${BASE_URL}/:id/requestVolume`, () => {
                 expect(body).toEqual([{ count: 4, date: '20124-06-10' }]);
                 done();
             });
+    });
+
+    it('Should not return data of a faucet that belongs to another workspace', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ id: 1, explorer: { workspace: { id: 2 } } });
+
+        const { status, text } = await request.get(`${BASE_URL}/1/requestVolume?from=2024-06-01&to=2024-06-10`);
+
+        expect(status).toEqual(400);
+        expect(text).toEqual('Could not find faucet');
+        expect(db.getFaucetRequestVolume).not.toHaveBeenCalled();
     });
 });
 
@@ -137,6 +167,8 @@ describe(`GET ${BASE_URL}/:id/privateKey`, () => {
 });
 
 describe(`POST ${BASE_URL}/:id/drip`, () => {
+    const faucetWorkspace = { id: 1, public: true, rpcServer: 'http://faucet-rpc' };
+
     it('Should throw an error if faucet does not exists', (done) => {
         jest.spyOn(db, 'getFaucet').mockResolvedValueOnce(null);
         request.post(`${BASE_URL}/1/drip`)
@@ -149,7 +181,7 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
     });
 
     it('Should throw an error if faucet is not active', (done) => {
-        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: false });
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: false, explorer: { workspace: faucetWorkspace } });
         request.post(`${BASE_URL}/1/drip`)
             .send({ data: { address: '0x123', firebaseUserId: '123', workspace: 'My Workspace' }})
             .expect(400)
@@ -160,7 +192,7 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
     });
 
     it('Should throw an error if cooldown is not finished', (done) => {
-        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: true });
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: true, explorer: { workspace: faucetWorkspace } });
         jest.spyOn(db, 'getFaucetCooldown').mockResolvedValueOnce(120);
         request.post(`${BASE_URL}/1/drip`)
             .send({ data: { address: '0x123', firebaseUserId: '123', workspace: 'My Workspace' }})
@@ -172,7 +204,7 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
     });
 
     it('Should throw an error if there is already a request being processed for this address', (done) => {
-        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: true });
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: true, explorer: { workspace: faucetWorkspace } });
         jest.spyOn(db, 'getFaucetCooldown').mockResolvedValueOnce(0);
         Lock.mockImplementationOnce(() => ({
             acquire: jest.fn().mockResolvedValue(false)
@@ -187,7 +219,7 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
     });
 
     it('Should throw an error if could not obtain faucet private key', (done) => {
-        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: true });
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: true, explorer: { workspace: faucetWorkspace } });
         jest.spyOn(db, 'getFaucetCooldown').mockResolvedValueOnce(0);
         jest.spyOn(db, 'getFaucetPrivateKey').mockResolvedValueOnce(null);
         request.post(`${BASE_URL}/1/drip`)
@@ -200,7 +232,7 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
     });
 
     it('Should throw an error if unsuficient funds in the faucet', (done) => {
-        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: true });
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: true, explorer: { workspace: faucetWorkspace } });
         jest.spyOn(db, 'getFaucetCooldown').mockResolvedValueOnce(0);
         jest.spyOn(db, 'getFaucetPrivateKey').mockResolvedValueOnce('0x123');
         WalletConnector.mockImplementationOnce(() => ({
@@ -216,7 +248,7 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
     });
 
     it('Should throw an error if could not obtain tx hash', (done) => {
-        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: true });
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: true, explorer: { workspace: faucetWorkspace } });
         jest.spyOn(db, 'getFaucetCooldown').mockResolvedValueOnce(0);
         jest.spyOn(db, 'getFaucetPrivateKey').mockResolvedValueOnce('0x123');
         WalletConnector.mockImplementationOnce(() => ({
@@ -232,7 +264,7 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
     });
 
     it('Should send tokens and return tx hash & cooldown', (done) => {
-        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: true });
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: true, explorer: { workspace: faucetWorkspace } });
         jest.spyOn(db, 'getFaucetCooldown')
             .mockResolvedValueOnce(0)
             .mockResolvedValueOnce(120);
@@ -244,6 +276,123 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
                 expect(body).toEqual({ hash: '0x123', cooldown: 120 });
                 done();
             });
+    });
+});
+
+describe(`POST ${BASE_URL}/:id/drip workspace named by the request`, () => {
+    const faucetOf = (overrides = {}, workspace = {}) => ({
+        id: 1,
+        active: true,
+        amount: '1000',
+        explorer: { id: 3, workspace: { id: 7, public: true, rpcServer: 'http://faucet-rpc', ...workspace } },
+        ...overrides
+    });
+    const callerWorkspace = (workspace, authenticated) => workspaceAuth.mockImplementationOnce((req, res, next) => {
+        req.query.firebaseUserId = '123';
+        req.query.workspace = workspace;
+        if (authenticated)
+            req.query.authenticated = true;
+        next();
+    });
+    const drip = () => request.post(`${BASE_URL}/1/drip`).send({ data: { address: '0xabc', firebaseUserId: '123', workspace: 'Named' }});
+
+    beforeEach(() => {
+        jest.spyOn(db, 'getFaucetCooldown').mockResolvedValue(0);
+        jest.spyOn(db, 'getFaucetPrivateKey').mockResolvedValue('0xkey');
+    });
+
+    it('Should send through the RPC of the faucet, never the one of a merely claimed workspace', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce(faucetOf());
+        callerWorkspace({ id: 1, public: true, rpcServer: 'http://attacker-rpc' }, false);
+
+        const { status } = await drip();
+
+        expect(status).toEqual(200);
+        expect(WalletConnector).toHaveBeenCalledTimes(1);
+        expect(WalletConnector).toHaveBeenCalledWith('http://faucet-rpc', '0xkey');
+    });
+
+    it('Should refuse a faucet of a private workspace named by a claimed public workspace', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce(faucetOf({}, { public: false }));
+        callerWorkspace({ id: 1, public: true, rpcServer: 'http://attacker-rpc' }, false);
+
+        const { status, text } = await drip();
+
+        expect(status).toEqual(400);
+        expect(text).toEqual('Could not find faucet');
+        expect(WalletConnector).not.toHaveBeenCalled();
+        expect(db.getFaucetPrivateKey).not.toHaveBeenCalled();
+    });
+
+    it('Should refuse an inactive faucet of another workspace to an authenticated caller', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce(faucetOf({ active: false }));
+        callerWorkspace({ id: 1, public: true, rpcServer: 'http://attacker-rpc' }, true);
+
+        const { status, text } = await drip();
+
+        expect(status).toEqual(400);
+        expect(text).toEqual('Could not find faucet');
+        expect(WalletConnector).not.toHaveBeenCalled();
+    });
+
+    it('Should refuse an active faucet of a private workspace of another owner to an authenticated caller', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce(faucetOf({}, { public: false }));
+        callerWorkspace({ id: 1, public: true, rpcServer: 'http://attacker-rpc' }, true);
+
+        const { status, text } = await drip();
+
+        expect(status).toEqual(400);
+        expect(text).toEqual('Could not find faucet');
+        expect(WalletConnector).not.toHaveBeenCalled();
+    });
+
+    it('Should serve an authenticated visitor of another explorer like an anonymous claim, through the faucet RPC', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce(faucetOf());
+        callerWorkspace({ id: 1, public: true, rpcServer: 'http://other-rpc' }, true);
+
+        const { status } = await drip();
+
+        expect(status).toEqual(200);
+        expect(WalletConnector).toHaveBeenCalledWith('http://faucet-rpc', '0xkey');
+    });
+
+    it('Should let the authenticated owner test an inactive faucet of their own workspace', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce(faucetOf({ active: false }, { public: false }));
+        callerWorkspace({ id: 7, rpcServer: 'http://stale-rpc' }, true);
+
+        const { status } = await drip();
+
+        expect(status).toEqual(200);
+        expect(WalletConnector).toHaveBeenCalledWith('http://faucet-rpc', '0xkey');
+    });
+
+    it('Should send an active faucet for its authenticated owner through the faucet RPC', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce(faucetOf());
+        callerWorkspace({ id: 7, rpcServer: 'http://stale-rpc' }, true);
+
+        const { status } = await drip();
+
+        expect(status).toEqual(200);
+        expect(WalletConnector).toHaveBeenCalledWith('http://faucet-rpc', '0xkey');
+    });
+
+    it('Should compare workspace ids across number and string types', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce(faucetOf({ active: false }, { id: '7' }));
+        callerWorkspace({ id: 7 }, true);
+
+        const { status } = await drip();
+
+        expect(status).toEqual(200);
+    });
+
+    it('Should not let a claimed workspace (not authenticated) own an inactive faucet, even with the same id', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce(faucetOf({ active: false }));
+        callerWorkspace({ id: 7, public: true, rpcServer: 'http://attacker-rpc' }, false);
+
+        const { status } = await drip();
+
+        expect(status).toEqual(400);
+        expect(WalletConnector).not.toHaveBeenCalled();
     });
 });
 
@@ -353,7 +502,7 @@ describe(`GET ${BASE_URL}/:id/balance`, () => {
     });
 
     it('Should throw an error if faucet is inactive & not an admin', (done) => {
-        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: false });
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: false, explorer: { workspace: { id: 1, rpcServer: 'rpc.com' }}});
         request.get(`${BASE_URL}/1/balance`)
             .expect(400)
             .then(({ text }) => {
@@ -366,7 +515,7 @@ describe(`GET ${BASE_URL}/:id/balance`, () => {
         jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({
             active: false,
             address: '0x123',
-            explorer: { workspace: { rpcServer: 'rpc.com' }}
+            explorer: { workspace: { id: 1, rpcServer: 'rpc.com' }}
         });
 
         workspaceAuth.mockImplementationOnce((req, res, next) => {
@@ -391,7 +540,7 @@ describe(`GET ${BASE_URL}/:id/balance`, () => {
         jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({
             active: true,
             address: '0x123',
-            explorer: { workspace: { rpcServer: 'rpc.com' }}
+            explorer: { workspace: { id: 1, rpcServer: 'rpc.com' }}
         });
         ProviderConnector.mockImplementationOnce(() => ({
             getBalance: jest.fn().mockResolvedValueOnce('1234')
@@ -403,6 +552,28 @@ describe(`GET ${BASE_URL}/:id/balance`, () => {
                 expect(body).toEqual({ balance: '1234' });
                 done();
             });
+    });
+
+    it('Should not return the balance of a faucet that belongs to another workspace', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: true, address: '0x123', explorer: { workspace: { id: 2, rpcServer: 'rpc.com' }}});
+
+        const { status, text } = await request.get(`${BASE_URL}/1/balance`);
+
+        expect(status).toEqual(400);
+        expect(text).toEqual('Could not find faucet');
+        expect(ProviderConnector).not.toHaveBeenCalled();
+    });
+
+    it('Should accept a faucet workspace id given as a string', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: true, address: '0x123', explorer: { workspace: { id: '1', rpcServer: 'rpc.com' }}});
+        ProviderConnector.mockImplementationOnce(() => ({
+            getBalance: jest.fn().mockResolvedValueOnce('1234')
+        }));
+
+        const { status, body } = await request.get(`${BASE_URL}/1/balance`);
+
+        expect(status).toEqual(200);
+        expect(body).toEqual({ balance: '1234' });
     });
 });
 

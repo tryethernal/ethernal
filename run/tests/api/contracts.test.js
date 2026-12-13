@@ -48,7 +48,7 @@ describe(`GET ${BASE_URL}/verified`, () => {
 
 describe(`GET ${BASE_URL}/sourceCode`, () => {
     it('Should return if cannot find contract', (done) => {
-        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1 });
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1, workspace: { id: 1, public: true } });
         jest.spyOn(db, 'getContractByWorkspaceId')
             .mockResolvedValueOnce(null)
             .mockResolvedValueOnce(null)
@@ -67,7 +67,7 @@ describe(`GET ${BASE_URL}/sourceCode`, () => {
     });
 
     it('Should retry if cannot find contract immediately', (done) => {
-        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1 });
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1, workspace: { id: 1, public: true } });
         jest.spyOn(db, 'getContractByWorkspaceId')
             .mockResolvedValueOnce(null)
             .mockResolvedValueOnce(null)
@@ -101,7 +101,7 @@ describe(`GET ${BASE_URL}/sourceCode`, () => {
     });
 
     it('Should return if contract is not verified', (done) => {
-        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ workspaceId: 1 });
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ workspaceId: 1, workspace: { id: 1, public: true } });
         jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValueOnce({ id: 1 });
 
         request.get(`${BASE_URL}/sourceCode?address=0xabc&apikey=1`)
@@ -116,7 +116,7 @@ describe(`GET ${BASE_URL}/sourceCode`, () => {
     });
 
     it('Should return verification info', (done) => {
-        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ workspaceId: 1 });
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ workspaceId: 1, workspace: { id: 1, public: true } });
         jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValueOnce({
             id: 1,
             abi: 'abi',
@@ -179,7 +179,7 @@ describe(`POST ${BASE_URL}/verify`, () => {
     });
 
     it('Should throw an error if no contract', (done) => {
-        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1 });
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1, workspace: { id: 1, public: true } });
         jest.spyOn(db, 'getContractByWorkspaceId')
             .mockResolvedValueOnce(null)
             .mockResolvedValueOnce(null)
@@ -207,7 +207,7 @@ describe(`POST ${BASE_URL}/verify`, () => {
     });
 
     it('Should re check if no contract immediately', (done) => {
-        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1 });
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1, workspace: { id: 1, public: true } });
         jest.spyOn(db, 'getContractByWorkspaceId')
             .mockResolvedValueOnce(null)
             .mockResolvedValueOnce(null)
@@ -235,7 +235,7 @@ describe(`POST ${BASE_URL}/verify`, () => {
     });
 
     it('Should send back a message if contract already verified', (done) => {
-        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1 });
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1, workspace: { id: 1, public: true } });
         jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValueOnce({ id: 1, verification: {} });
 
         request.post(`${BASE_URL}/verify`)
@@ -259,7 +259,7 @@ describe(`POST ${BASE_URL}/verify`, () => {
     });
 
     it('Should throw an error if the contract is being verified', (done) => {
-        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1 });
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1, workspace: { id: 1, public: true } });
         jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValueOnce({ id: 1 });
         Lock.mockImplementationOnce(() => ({
             acquire: jest.fn().mockResolvedValue(false)
@@ -286,7 +286,7 @@ describe(`POST ${BASE_URL}/verify`, () => {
     });
 
     it('Should return a success message if contract has been verified successfully', (done) => {
-        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1 });
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1, workspace: { id: 1, public: true } });
         jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValueOnce({ id: 1 });
         Lock.mockImplementationOnce(() => ({
             acquire: jest.fn().mockResolvedValue(true),
@@ -319,7 +319,7 @@ describe(`POST ${BASE_URL}/verify`, () => {
     });
 
     it('Should accept single file format', (done) => {
-        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1 });
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1, workspace: { id: 1, public: true } });
         jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValueOnce({ id: 1 });
         Lock.mockImplementationOnce(() => ({
             acquire: jest.fn().mockResolvedValue(true),
@@ -555,7 +555,7 @@ describe(`POST ${BASE_URL}/:address/remove`, () => {
 
 describe(`POST ${BASE_URL}/:address/verify`, () => {
     it('Should return 200 status code', (done) => {
-        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ userId: 1, workspaceId: 1 });
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ userId: 1, workspaceId: 1, workspace: { id: 1, public: true } });
         jest.spyOn(db, 'getContract')
             .mockResolvedValueOnce({ address: '0x123' })
             .mockResolvedValueOnce({ address: '0x123' });
@@ -571,7 +571,7 @@ describe(`POST ${BASE_URL}/:address/verify`, () => {
             .expect(200)
             .then(() => {
                 expect(processContractVerification).toHaveBeenCalledWith(db, {
-                    publicExplorerParams: { userId: 1, workspaceId: 1 },
+                    publicExplorerParams: { userId: 1, workspaceId: 1, workspace: { id: 1, public: true } },
                     contractAddress: '0x123',
                     compilerVersion: '0.8.0',
                     code: {},
@@ -597,7 +597,7 @@ describe(`POST ${BASE_URL}/:address/verify`, () => {
     });
 
     it('Should return 400 if contract does not exist', (done) => {
-        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ userId: 1, workspaceId: 1 });
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ userId: 1, workspaceId: 1, workspace: { id: 1, public: true } });
         request.post(`${BASE_URL}/0x123/verify`)
             .send({
                 explorerSlug: 'ethernal',
@@ -613,7 +613,7 @@ describe(`POST ${BASE_URL}/:address/verify`, () => {
     });
 
     it.skip('Should return 400 if contract has already been verified', (done) => {
-        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ userId: 1, workspaceId: 1 });
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ userId: 1, workspaceId: 1, workspace: { id: 1, public: true } });
         jest.spyOn(db, 'getContract').mockResolvedValueOnce({ address: '0x123', verificationStatus: 'success' });
 
         request.post(`${BASE_URL}/0x123/verify`)
@@ -631,7 +631,7 @@ describe(`POST ${BASE_URL}/:address/verify`, () => {
     });
 
     xit('Should return 400 if contract is already being verified', (done) => {
-        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ userId: 1, workspaceId: 1 });
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ userId: 1, workspaceId: 1, workspace: { id: 1, public: true } });
         jest.spyOn(db, 'getContract').mockResolvedValueOnce({ address: '0x123', verificationStatus: 'pending' });
 
         request.post(`${BASE_URL}/0x123/verify`)
@@ -649,7 +649,7 @@ describe(`POST ${BASE_URL}/:address/verify`, () => {
     });
 
     it('Should return 400 if verification failed', (done) => {
-        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ userId: 1, workspaceId: 1 });
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ userId: 1, workspaceId: 1, workspace: { id: 1, public: true } });
         jest.spyOn(db, 'getContract').mockResolvedValueOnce({ address: '0x123' });
         processContractVerification.mockResolvedValueOnce({ verificationSucceded: false, reason: 'Wrong code' });
 
@@ -722,10 +722,10 @@ describe('Explorer resolution of the verification endpoints', () => {
         delete process.env.APP_DOMAIN;
     });
 
-    describe('legacy resolution stays first', () => {
-        it('Should resolve the apikey before the host on a <slug>.APP_DOMAIN host, without public checks', async () => {
+    describe('legacy resolution stays first (public explorers only)', () => {
+        it('Should resolve the apikey before the host on a <slug>.APP_DOMAIN host, without the subscription checks of the fallback', async () => {
             db.getPublicExplorerParamsByDomain.mockResolvedValue(null);
-            db.getPublicExplorerParamsBySlug.mockResolvedValue({ id: 1, workspaceId: 1 });
+            db.getPublicExplorerParamsBySlug.mockResolvedValue({ id: 1, workspaceId: 1, workspace: { id: 1, public: true } });
             db.getContractByWorkspaceId.mockResolvedValue(VERIFIED_CONTRACT);
 
             const { body } = await request.get(`${BASE_URL}/sourceCode`)
@@ -741,12 +741,12 @@ describe('Explorer resolution of the verification endpoints', () => {
             expect(db.getContractByWorkspaceId).toHaveBeenCalledWith(1, '0xabc');
         });
 
-        it('Should resolve a custom domain header first', async () => {
-            db.getPublicExplorerParamsByDomain.mockResolvedValue({ id: 2, workspaceId: 2 });
+        it('Should resolve a custom domain from the forwarded host first', async () => {
+            db.getPublicExplorerParamsByDomain.mockResolvedValue({ id: 2, workspaceId: 2, workspace: { id: 2, public: true } });
             db.getContractByWorkspaceId.mockResolvedValue(VERIFIED_CONTRACT);
 
             const { body } = await request.get(`${BASE_URL}/getabi`)
-                .set('Apx-Incoming-Host', 'explorer.example.org')
+                .set('X-Forwarded-Host', 'explorer.example.org')
                 .query({ address: '0xabc' })
                 .expect(200);
 
@@ -813,6 +813,146 @@ describe('Explorer resolution of the verification endpoints', () => {
 
             expect(body.result).toMatch(/Could not find explorer/);
             expect(db.getContractByWorkspaceId).not.toHaveBeenCalled();
+        });
+    });
+});
+
+describe('Only public workspaces are served by the contract API lookups', () => {
+    const publicExplorer = (overrides = {}) => ({ id: 5, slug: 'mychain', userId: 3, workspaceId: 7, workspace: { id: 7, name: 'ws', public: true }, ...overrides });
+    const privateExplorer = () => publicExplorer({ workspace: { id: 7, name: 'ws', public: false } });
+    const VERIFIED_CONTRACT = {
+        id: 1,
+        name: 'Ethernal',
+        abi: [{ type: 'function', name: 'foo' }],
+        verification: { sources: [{ content: 'contract Ethernal {}' }], compilerVersion: '0.8.0', runs: 200, constructorArguments: '', evmVersion: 'paris', libraries: {} }
+    };
+    const NOT_FOUND = /Could not find explorer/;
+    const verifyBody = { sourceCode: 'a', contractaddress: '0xabc', compilerversion: '0.8.0', contractname: 'Ethernal' };
+
+    // The three Etherscan-style routes, each as a function (request modifier) -> supertest request
+    const routes = {
+        getabi: (extra = (r) => r, query = {}) => extra(request.get(`${BASE_URL}/getabi`)).query({ address: '0xabc', ...query }),
+        sourceCode: (extra = (r) => r, query = {}) => extra(request.get(`${BASE_URL}/sourceCode`)).query({ address: '0xabc', ...query }),
+        verify: (extra = (r) => r, query = {}) => extra(request.post(`${BASE_URL}/verify`)).query(query).send(verifyBody)
+    };
+
+    beforeEach(() => {
+        process.env.APP_DOMAIN = 'ethernal.com';
+        ['getPublicExplorerParamsBySlug', 'getPublicExplorerParamsByDomain', 'getWorkspaceByNameAuth', 'getContractByWorkspaceId'].forEach(name => db[name].mockReset());
+        db.getContractByWorkspaceId.mockResolvedValue(VERIFIED_CONTRACT);
+    });
+
+    afterAll(() => {
+        delete process.env.APP_DOMAIN;
+    });
+
+    describe.each(Object.keys(routes))('%s', (name) => {
+        it('Should not resolve an explorer from an apx-incoming-host header', async () => {
+            db.getPublicExplorerParamsByDomain.mockResolvedValue(publicExplorer());
+
+            const { body } = await routes[name]((r) => r.set('Apx-Incoming-Host', 'custom.example.org')).expect(200);
+
+            expect(body.result).toMatch(NOT_FOUND);
+            expect(db.getPublicExplorerParamsByDomain).not.toHaveBeenCalledWith('custom.example.org');
+            expect(db.getContractByWorkspaceId).not.toHaveBeenCalled();
+        });
+
+        it('Should refuse a private explorer found by apikey, like an unknown explorer', async () => {
+            db.getPublicExplorerParamsBySlug.mockResolvedValue(privateExplorer());
+            const privateResponse = await routes[name]((r) => r, { apikey: 'mychain' }).expect(200);
+            db.getPublicExplorerParamsBySlug.mockReset();
+            const unknownResponse = await routes[name]((r) => r, { apikey: 'mychain' }).expect(200);
+
+            expect(privateResponse.body.result).toMatch(NOT_FOUND);
+            expect(privateResponse.body).toEqual(unknownResponse.body);
+            expect(db.getContractByWorkspaceId).not.toHaveBeenCalled();
+            expect(processContractVerification).not.toHaveBeenCalled();
+        });
+
+        it('Should refuse a private explorer found by forwarded host', async () => {
+            db.getPublicExplorerParamsByDomain.mockResolvedValue(privateExplorer());
+
+            const { body } = await routes[name]((r) => r.set('X-Forwarded-Host', 'custom.example.org')).expect(200);
+
+            expect(body.result).toMatch(NOT_FOUND);
+            expect(db.getContractByWorkspaceId).not.toHaveBeenCalled();
+        });
+
+        it('Should refuse an explorer without workspace information', async () => {
+            db.getPublicExplorerParamsBySlug.mockResolvedValue(publicExplorer({ workspace: undefined }));
+
+            const { body } = await routes[name]((r) => r, { apikey: 'mychain' }).expect(200);
+
+            expect(body.result).toMatch(NOT_FOUND);
+            expect(db.getContractByWorkspaceId).not.toHaveBeenCalled();
+        });
+
+        it('Should serve the public apikey explorer when the host matches a private explorer', async () => {
+            db.getPublicExplorerParamsByDomain.mockResolvedValue(privateExplorer());
+            db.getPublicExplorerParamsBySlug.mockResolvedValue(publicExplorer({ id: 9, workspaceId: 8, workspace: { id: 8, public: true } }));
+
+            await routes[name]((r) => r.set('X-Forwarded-Host', 'custom.example.org'), { apikey: 'other' }).expect(200);
+
+            expect(db.getContractByWorkspaceId).toHaveBeenCalledWith(8, '0xabc');
+        });
+
+        it('Should not let an apikey array reach the slug lookup', async () => {
+            const { body } = await routes[name]((r) => r, { 'apikey[]': 'a' }).expect(200);
+
+            expect(body.result).toMatch(NOT_FOUND);
+            expect(db.getPublicExplorerParamsBySlug).not.toHaveBeenCalled();
+        });
+
+        it('Should keep serving a public explorer by apikey that has no subscription', async () => {
+            db.getPublicExplorerParamsBySlug.mockResolvedValue(publicExplorer({ stripeSubscription: null }));
+
+            await routes[name]((r) => r, { apikey: 'mychain' }).expect(200);
+
+            expect(db.getContractByWorkspaceId).toHaveBeenCalledWith(7, '0xabc');
+        });
+
+        it('Should keep serving a public explorer by forwarded custom domain', async () => {
+            db.getPublicExplorerParamsByDomain.mockResolvedValue(publicExplorer());
+
+            await routes[name]((r) => r.set('X-Forwarded-Host', 'custom.example.org')).expect(200);
+
+            expect(db.getPublicExplorerParamsByDomain).toHaveBeenCalledWith('custom.example.org');
+            expect(db.getContractByWorkspaceId).toHaveBeenCalledWith(7, '0xabc');
+        });
+    });
+
+    describe(`POST ${BASE_URL}/:address/verify`, () => {
+        const verify = () => request.post(`${BASE_URL}/0x123/verify`).send({ explorerSlug: 'mychain', compilerVersion: '0.8.0', code: {}, contractName: 'Ethernal' });
+
+        it('Should refuse a private explorer, like an unknown slug', async () => {
+            db.getPublicExplorerParamsBySlug.mockResolvedValueOnce(privateExplorer());
+            const privateResponse = await verify().expect(400);
+            db.getPublicExplorerParamsBySlug.mockResolvedValueOnce(null);
+            const unknownResponse = await verify().expect(400);
+
+            expect(privateResponse.text).toEqual('Could not find explorer, make sure you passed the correct slug.');
+            expect(privateResponse.text).toEqual(unknownResponse.text);
+            expect(db.getContract).not.toHaveBeenCalled();
+            expect(processContractVerification).not.toHaveBeenCalled();
+        });
+
+        it('Should refuse an explorer without workspace information', async () => {
+            db.getPublicExplorerParamsBySlug.mockResolvedValueOnce(publicExplorer({ workspace: undefined }));
+
+            await verify().expect(400);
+
+            expect(db.getContract).not.toHaveBeenCalled();
+            expect(processContractVerification).not.toHaveBeenCalled();
+        });
+
+        it('Should keep verifying for a public explorer', async () => {
+            db.getPublicExplorerParamsBySlug.mockResolvedValueOnce(publicExplorer());
+            db.getContract.mockResolvedValueOnce({ address: '0x123' }).mockResolvedValueOnce({ address: '0x123', verification: {} });
+            processContractVerification.mockResolvedValueOnce({ verificationSucceded: true });
+
+            await verify().expect(200);
+
+            expect(processContractVerification).toHaveBeenCalled();
         });
     });
 });
