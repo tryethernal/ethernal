@@ -19,6 +19,7 @@ const db = require('../lib/firebase');
 const { enqueue } = require('../lib/queue');
 const { ProviderConnector } = require('../lib/rpc');
 const PM2 = require('../lib/pm2');
+const { guardRpcUrlResolved, BlockedRpcUrlError } = require('../lib/ssrfGuard');
 const { getPm2Host, getPm2Secret } = require('../lib/env');
 const router = express.Router();
 const { managedError, unmanagedError } = require('../lib/errors');
@@ -101,12 +102,19 @@ router.get('/', authMiddleware, async (req, res, next) => {
     }
 });
 
+// Read by the PM2 machine (sync process, log listeners), which then connects to the RPC URL on its own:
+// a private or internal URL must never be handed over
 router.get('/:id', secretMiddleware, async (req, res, next) => {
     try {
         const workspace = await db.getWorkspaceById(req.params.id);
 
+        if (workspace.rpcServer)
+            await guardRpcUrlResolved(workspace.rpcServer);
+
         res.status(200).json(workspace);
     } catch(error) {
+        if (error instanceof BlockedRpcUrlError)
+            return managedError(error, req, res);
         unmanagedError(error, req, next);
     }
 });

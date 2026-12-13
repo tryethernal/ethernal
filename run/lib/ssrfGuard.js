@@ -117,4 +117,29 @@ const guardRpcUrl = (url) => {
     guardedHostnames.add(result.hostname);
 };
 
-module.exports = { guardRpcUrl, isPublicIp, isInternalName, isGuardEnabled, BlockedRpcUrlError };
+/**
+ * Same as `guardRpcUrl`, and also resolves the hostname once now, so a name that currently points at a private
+ * address is refused before the URL is handed to another machine (the PM2 machine connects on its own).
+ * A name that does not resolve is not refused here: nothing can connect to it, and the connecting side checks again.
+ *
+ * @param {string} url - RPC URL (http, https, ws or wss)
+ * @returns {Promise<void>}
+ * @throws {BlockedRpcUrlError} If the URL is malformed, uses another protocol, or targets a non-public host
+ */
+const guardRpcUrlResolved = async (url) => {
+    guardRpcUrl(url);
+
+    if (!isGuardEnabled())
+        return;
+
+    const { hostname } = checkUrl(url, ALLOWED_PROTOCOLS);
+    if (net.isIP(hostname))
+        return;
+
+    // dns.lookup is the guarded one for this hostname, since guardRpcUrl registered it
+    await new Promise((resolve, reject) => {
+        dns.lookup(hostname, { all: true }, (error) => error instanceof BlockedRpcUrlError ? reject(error) : resolve());
+    });
+};
+
+module.exports = { guardRpcUrl, guardRpcUrlResolved, isPublicIp, isInternalName, isGuardEnabled, BlockedRpcUrlError };

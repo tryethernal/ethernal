@@ -2,7 +2,10 @@
  * @fileoverview Address policy shared by every server-side fetch of a URL that someone else controls
  * (RPC URLs, NFT metadata URLs...): which addresses and names are public, and which are not.
  * Dependency free (Node core only). Enforcement lives with the callers: see lib/ssrfGuard.js (RPC URLs)
- * and lib/safeFetch.js (metadata URLs).
+ * and lib/safeFetch.js (metadata URLs), and pm2-server/lib/ssrfPreload.js (the PM2 machine).
+ *
+ * pm2-server/lib/ssrfPolicy.js is a byte-identical copy of this file (the PM2 image is built from pm2-server/ only).
+ * Change both together: tests/lib/ssrfPolicyCopy.test.js fails when they differ.
  *
  * @module lib/ssrfPolicy
  */
