@@ -539,4 +539,58 @@ describe('ContractWriteMethod.vue', () => {
         expect(wrapper.vm.receipt).toEqual({ status: 'success' });
         expect(wrapper.html()).toMatchSnapshot();
     });
+    describe.each([
+        ['metamask', 'getViemBrowserClient'],
+        ['accounts', 'getViemWalletClient']
+    ])('network id before a write (%s)', (senderMode, clientGetter) => {
+        it('Should read the node\'s network id before building the client and sending the transaction', async () => {
+            const { default: ContractWriteMethod } = await import('@/components/ContractWriteMethod.vue');
+            const calls = [];
+            const pinia = createTestingPinia();
+            const workspaceStore = useCurrentWorkspaceStore(pinia);
+            const walletStore = useWalletStore(pinia);
+
+            workspaceStore.networkId = null;
+            workspaceStore.chain = { token: 'ETH' };
+            workspaceStore.refreshNetworkId.mockImplementation(async () => {
+                calls.push('refresh');
+                workspaceStore.networkId = 31337;
+            });
+            // Read when the client is built: a client built before the refresh would carry the stale id
+            Object.defineProperty(workspaceStore, clientGetter, {
+                get: () => {
+                    calls.push(`client built with network ${workspaceStore.networkId}`);
+                    return { writeContract: vi.fn().mockImplementation(async () => { calls.push('write'); return '0xabcd'; }) };
+                }
+            });
+            workspaceStore.getViemPublicClient = {
+                waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
+                simulateContract: vi.fn().mockResolvedValue({ request: {} })
+            };
+            walletStore.wagmiConnector = {};
+            walletStore.connectedAddress = '0xa26e15c895efc0616177b7c1e7270a4c7d51c997';
+
+            const wrapper = mount(ContractWriteMethod, {
+                props: {
+                    senderMode,
+                    method: DSProxyFactoryContract.abi[2],
+                    active: true,
+                    contract: DSProxyFactoryContract,
+                    signature: 'build()',
+                    options: {
+                        from: { address: '0xa26e15c895efc0616177b7c1e7270a4c7d51c997' },
+                        gasLimit: '6721975',
+                        gasPrice: undefined
+                    }
+                },
+                global: { plugins: [pinia] }
+            });
+
+            await wrapper.find('button').trigger('click');
+            await flushPromises();
+
+            expect(workspaceStore.refreshNetworkId).toHaveBeenCalledTimes(1);
+            expect(calls).toEqual(['refresh', 'client built with network 31337', 'write']);
+        });
+    });
 });

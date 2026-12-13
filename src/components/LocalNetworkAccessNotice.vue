@@ -30,7 +30,7 @@
  * @component LocalNetworkAccessNotice
  */
 <script setup>
-import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onBeforeUnmount, inject } from 'vue';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 import { getAddressSpace, watchLnaPermission, requestLnaPermission } from '@/lib/localNetworkAccess';
 
@@ -39,6 +39,7 @@ const messages = {
     prompt: 'Your browser hasn\'t allowed Ethernal to connect to nodes on your computer yet, so blocks can\'t be synced and this dashboard stays empty. Choose Allow in the prompt near the address bar. If there is no prompt, open Site settings for this page (lock icon in the address bar), set Local network and Loopback network to Allow, then reload the page.'
 };
 
+const $server = inject('$server');
 const currentWorkspaceStore = useCurrentWorkspaceStore();
 
 const permission = ref('unsupported');
@@ -79,7 +80,7 @@ watch(
  * Click handler of the "Connect to local node" button (only shown while the permission is 'prompt').
  * Requests the local RPC from the page, in response to the click, so the browser shows its permission prompt.
  * Once access is granted, restarts browser sync: its worker started before the permission existed, and its
- * requests may have been refused.
+ * requests may have been refused. Also corrects the workspace's network id from the node.
  */
 async function connect() {
     const id = watchId;
@@ -92,6 +93,8 @@ async function connect() {
         if (state === 'granted') {
             currentWorkspaceStore.stopBrowserSync();
             currentWorkspaceStore.startBrowserSync();
+            // The node can be read now: correct the network id saved while it couldn't be
+            currentWorkspaceStore.refreshNetworkId($server);
         }
     } finally {
         connecting.value = false;

@@ -169,6 +169,20 @@ describe('LocalNetworkAccessNotice.vue', () => {
             expect(store.startBrowserSync).toHaveBeenCalledTimes(1);
         });
 
+        it('Should correct the workspace\'s network id from the node once the permission is granted', async () => {
+            const permission = stubPermission('prompt');
+            vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => permission.set('granted')));
+            const wrapper = mountNotice();
+            await flushPromises();
+            const store = useCurrentWorkspaceStore();
+
+            await wrapper.find('#lna-connect-button').trigger('click');
+            await flushPromises();
+
+            expect(store.refreshNetworkId).toHaveBeenCalledTimes(1);
+            expect(store.refreshNetworkId).toHaveBeenCalledWith(server);
+        });
+
         it('Should keep the notice with the button, and not restart sync, when the prompt is dismissed', async () => {
             stubPermission('prompt');
             vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));

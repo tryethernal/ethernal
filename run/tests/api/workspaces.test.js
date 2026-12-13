@@ -221,6 +221,61 @@ describe(`POST ${BASE_URL}/settings`, () => {
     });
 });
 
+describe(`POST ${BASE_URL}/settings network id`, () => {
+    beforeEach(() => jest.clearAllMocks());
+
+    it('Should save the network id read by the browser on a private workspace, as a string', (done) => {
+        jest.spyOn(db, 'getWorkspaceByNameLight').mockResolvedValueOnce({ id: 1, public: false, rpcServer: 'http://localhost:8545' });
+
+        request.post(`${BASE_URL}/settings`)
+            .send({ data: { workspace: 'My Workspace', settings: { networkId: 31337 }}})
+            .expect(200)
+            .then(() => {
+                expect(db.updateWorkspaceSettings).toHaveBeenCalledWith('123', 'My Workspace', { networkId: '31337' });
+                done();
+            });
+    });
+
+    it.each([['abc'], [0], [-1], ['1.5'], ['0x7a69']])('Should reject a private workspace network id that is not a positive integer (%p)', (networkId, done) => {
+        jest.spyOn(db, 'getWorkspaceByNameLight').mockResolvedValueOnce({ id: 1, public: false, rpcServer: 'http://localhost:8545' });
+
+        request.post(`${BASE_URL}/settings`)
+            .send({ data: { workspace: 'My Workspace', settings: { networkId }}})
+            .expect(400)
+            .then(() => {
+                expect(db.updateWorkspaceSettings).not.toHaveBeenCalled();
+                done();
+            });
+    });
+
+    it('Should ignore a network id sent for a public explorer', (done) => {
+        jest.spyOn(db, 'getWorkspaceByNameLight').mockResolvedValueOnce({ id: 1, public: true, rpcServer: 'myrpc', explorer: { slug: 'slug', shouldSync: false }});
+
+        request.post(`${BASE_URL}/settings`)
+            .send({ data: { workspace: 'My Workspace', settings: { name: 'Renamed', networkId: 5 }}})
+            .expect(200)
+            .then(() => {
+                expect(db.updateWorkspaceSettings).toHaveBeenCalledWith('123', 'My Workspace', { name: 'Renamed' });
+                done();
+            });
+    });
+
+    it('Should keep the network id read by the server when the rpc of a public explorer changes, not the one sent', (done) => {
+        jest.spyOn(db, 'getWorkspaceByNameLight').mockResolvedValueOnce({ id: 1, public: true, rpcServer: 'myrpc', explorer: { slug: 'slug', shouldSync: false }});
+        ProviderConnector.mockImplementationOnce(() => ({
+            fetchNetworkId: jest.fn().mockResolvedValue(10)
+        }));
+
+        request.post(`${BASE_URL}/settings`)
+            .send({ data: { workspace: 'My Workspace', settings: { rpcServer: 'otherrpc', networkId: 1 }}})
+            .expect(200)
+            .then(() => {
+                expect(db.updateWorkspaceSettings).toHaveBeenCalledWith('123', 'My Workspace', { rpcServer: 'otherrpc', networkId: 10 });
+                done();
+            });
+    });
+});
+
 describe(`POST ${BASE_URL}`, () => {
     beforeEach(() => jest.clearAllMocks());
 
@@ -236,6 +291,32 @@ describe(`POST ${BASE_URL}`, () => {
             .expect(400)
             .then(({ text }) => {
                 expect(text).toEqual(`Our servers can't query this rpc, please use a rpc that is reachable from the internet.`);
+                done();
+            });
+    });
+
+    it('Should create a private workspace with the network id sent by the browser, as a string', (done) => {
+        jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'createWorkspace').mockResolvedValueOnce({ name: 'My Workspace' });
+
+        request.post(`${BASE_URL}`)
+            .send({ data: { name: 'My Workspace', workspaceData: { rpcServer: 'http://localhost:8545', networkId: 31337 }}})
+            .expect(200)
+            .then(() => {
+                expect(db.createWorkspace.mock.calls[0][1].networkId).toBe('31337');
+                done();
+            });
+    });
+
+    it('Should create a private workspace with no network id when the one sent is not a positive integer', (done) => {
+        jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'createWorkspace').mockResolvedValueOnce({ name: 'My Workspace' });
+
+        request.post(`${BASE_URL}`)
+            .send({ data: { name: 'My Workspace', workspaceData: { rpcServer: 'http://localhost:8545', networkId: 'abc' }}})
+            .expect(200)
+            .then(() => {
+                expect(db.createWorkspace.mock.calls[0][1]).not.toHaveProperty('networkId');
                 done();
             });
     });

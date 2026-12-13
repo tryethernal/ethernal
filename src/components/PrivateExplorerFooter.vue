@@ -8,6 +8,7 @@
                         Block explorer & data analytics platform for evm chains.
                     </span>
                     <v-btn
+                        v-if="currentWorkspaceStore.networkId"
                         @click="addToMetaMask"
                         variant="outlined"
                         size="small"

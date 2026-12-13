@@ -134,6 +134,32 @@ describe('MainNavBar.vue', () => {
         expect(wrapper.html()).toMatchSnapshot();
     });
 
+    it.each([
+        [31337, true],
+        [null, false]
+    ])('Should show the wallet connector only once the workspace has a network id (network id: %s)', async (networkId, shown) => {
+        const wrapper = mount(VApp, {
+            global: {
+                stubs,
+                plugins: [vuetify, router, createTestingPinia({
+                    initialState: {
+                        currentWorkspace: { id: 1, name: 'anvil', networkId }
+                    }
+                })]
+            },
+            slots: {
+                default: {
+                    render: () => h(MainNavBar, {
+                        mobile: false
+                    })
+                }
+            }
+        });
+        await flushPromises();
+
+        expect(wrapper.findComponent({ name: 'WalletConnector' }).exists()).toBe(shown);
+    });
+
     it('Should emit drawer update event when drawer model value changes', async () => {
         const wrapper = mount(VApp, {
             global: {
