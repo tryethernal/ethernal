@@ -34,6 +34,11 @@ const request = supertest(app);
 
 const BASE_URL = '/webhooks/stripe';
 
+/**
+ * Builds a Stripe subscription object for the tests.
+ * @param {Object} [overrides] - Fields to override on the default trialing subscription
+ * @returns {Object} The subscription object
+ */
 const subscription = (overrides = {}) => ({
     id: 'sub_1',
     customer: 'cus_1',
@@ -44,11 +49,22 @@ const subscription = (overrides = {}) => ({
     ...overrides
 });
 
+/**
+ * Posts a signed Stripe webhook event carrying the given subscription copy.
+ * @param {string} type - The Stripe event type
+ * @param {Object} snapshot - The subscription copy carried by the event
+ * @returns {Object} The pending supertest request
+ */
 const send = (type, snapshot) => {
     mockConstructEvent.mockReturnValue({ type, data: { object: snapshot }});
     return request.post(BASE_URL).set('stripe-signature', '123');
 };
 
+/**
+ * Builds an error shaped like the ones the Stripe library throws.
+ * @param {string} code - The Stripe error code (e.g. resource_missing)
+ * @returns {Error} The error
+ */
 const stripeError = (code) => Object.assign(new Error(`stripe error ${code}`), { type: 'StripeInvalidRequestError', code });
 
 describe(`POST ${BASE_URL} subscription events`, () => {
