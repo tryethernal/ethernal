@@ -231,6 +231,10 @@ describe('sanitize', () => {
         it('Should stringify a BigNumber wei amount as before', () => {
             expect(sanitize({ value: ethers.BigNumber.from(exactDecimal) })).toEqual({ value: exactDecimal });
         });
+
+        it('Should leave a hex wei amount untouched when numberization is off', () => {
+            expect(sanitize({ value: '0x10' }, false)).toEqual({ value: '0x10' });
+        });
     });
 
     it('Should return null for null input', () => {
