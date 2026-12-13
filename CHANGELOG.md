@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.28] - 2026-12-13
+### Security
+- Contract ABI, source and verification lookups only resolve public explorers
+- Faucet drips always use the faucet's own network
+### Fixed
+- Large transaction amounts and fees are stored exactly instead of rounded
+- Stripe subscription events act on the subscription's current state, so late events can't revive a cancelled plan
+- Screens no longer keep polling after you leave them; font search in explorer branding works again
+
 ## [5.19.27] - 2026-12-13
 ### Security
 - Explorer search no longer exposes the admin's user id, workspace names or private workspace details
