@@ -93,7 +93,6 @@
             <section class="good-to-know" aria-labelledby="good-to-know-heading">
                 <h2 id="good-to-know-heading" class="good-to-know-title">Good to know before you start</h2>
                 <ul class="good-to-know-list">
-                    <li><strong>Call traces.</strong> Ethernal does not record call traces for Anvil transactions today. For a trace, run <code>cast run &lt;tx hash&gt;</code> against your node.</li>
                     <li><strong>Restarting Anvil.</strong> A restarted Anvil node starts a new chain from block 0, while your workspace still holds the blocks of the previous run. Reset the workspace from its settings page, or with <code>ethernal reset</code>, to start clean.</li>
                     <li><strong>Your data is hosted.</strong> Synced blocks and transactions are stored on Ethernal's servers. If they must stay on your machine, Otterscan or the ethui explorer are a better fit, or you can run Ethernal yourself: it is <a href="https://github.com/tryethernal/ethernal" target="_blank" rel="noopener noreferrer">open source</a>.</li>
                 </ul>
