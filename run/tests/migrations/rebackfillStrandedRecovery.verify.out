@@ -1,11 +1,14 @@
-| row | check date before | check date after | changed | expected |
-|---|---|---|---|---|
-| stranded, other owner | NULL | 2026-12-13T11:02:37.321Z | yes | yes |
-| max attempts but already has a check date | 2026-12-20T00:00:00.000Z | 2026-12-20T00:00:00.000Z | no | no |
-| deliberate disable (infra-prune) | NULL | NULL | no | no |
-| not disabled (no reason, no date) | NULL | NULL | no | no |
-| BuildBear owner, BuildBear Live subscription | NULL | NULL | no | no |
-| BuildBear owner, no subscription | NULL | NULL | no | no |
-| free plan customer using a BuildBear RPC | NULL | 2026-12-14T07:39:35.335Z | yes | yes |
+| row | check date before | check date after | updatedAt moved | outcome | expected |
+|---|---|---|---|---|---|
+| stranded, no subscription | NULL | 2026-12-14T06:57:14.823Z | yes | set | set |
+| stranded, paid plan (explorer-150) | NULL | 2026-12-13T13:02:48.061Z | yes | set | set |
+| max attempts but already has a check date | 2026-12-20T00:00:00.000Z | 2026-12-20T00:00:00.000Z | no | same | same |
+| deliberate disable (infra-prune) | NULL | NULL | no | same | same |
+| not disabled (no reason, no date) | NULL | NULL | no | same | same |
+| stranded, free plan | NULL | NULL | no | same | same |
+| stranded, free plan on a BuildBear RPC | NULL | NULL | no | same | same |
+| BuildBear owner, BuildBear Live subscription | NULL | NULL | no | same | same |
+| BuildBear owner, no subscription | NULL | NULL | no | same | same |
+| BuildBear owner, no subscription, check scheduled | 2026-12-20T00:00:00.000Z | NULL | no | cleared | cleared |
 
 OK: all seeded rows in the expected state

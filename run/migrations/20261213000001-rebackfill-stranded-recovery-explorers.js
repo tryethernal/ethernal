@@ -16,11 +16,28 @@
  *
  * BuildBear is retired, so explorers whose owner holds a BuildBear Live
  * subscription are skipped too. The match is on the owner's subscription (plan
- * slug), never on the RPC address: a customer on another plan who points at a
- * BuildBear RPC is still repaired.
+ * slug), never on the RPC address, and the exclusion covers every explorer that
+ * owner has, including those with no subscription of their own.
+ *
+ * Only paid explorers are backfilled: explorers on the free plan (slug 'free')
+ * are skipped. Explorers with no subscription at all are still included.
+ *
+ * BuildBear Live owners' explorers that currently have a recovery check
+ * scheduled get that date cleared so the daily recovery job stops probing them.
+ * Only nextRecoveryCheckAt is changed.
  */
 
 'use strict';
+
+// True when the owner of explorer alias `e` holds a BuildBear Live subscription.
+const OWNER_HAS_BUILDBEAR = `EXISTS (
+    SELECT 1
+    FROM explorers owned
+    JOIN stripe_subscriptions s ON s."explorerId" = owned.id
+    JOIN stripe_plans p ON p.id = s."stripePlanId"
+    WHERE owned."userId" = e."userId"
+      AND p.slug = 'buildbear-live'
+)`;
 
 module.exports = {
     async up(queryInterface) {
@@ -30,19 +47,26 @@ module.exports = {
                 "updatedAt" = now()
             WHERE e."syncDisabledReason" = 'max_recovery_attempts_reached'
               AND e."nextRecoveryCheckAt" IS NULL
+              AND NOT ${OWNER_HAS_BUILDBEAR}
               AND NOT EXISTS (
                   SELECT 1
-                  FROM explorers owned
-                  JOIN stripe_subscriptions s ON s."explorerId" = owned.id
+                  FROM stripe_subscriptions s
                   JOIN stripe_plans p ON p.id = s."stripePlanId"
-                  WHERE owned."userId" = e."userId"
-                    AND p.slug = 'buildbear-live'
+                  WHERE s."explorerId" = e.id
+                    AND p.slug = 'free'
               )
+        `);
+
+        await queryInterface.sequelize.query(`
+            UPDATE explorers e
+            SET "nextRecoveryCheckAt" = NULL
+            WHERE e."nextRecoveryCheckAt" IS NOT NULL
+              AND ${OWNER_HAS_BUILDBEAR}
         `);
     },
 
     async down() {
-        // No-op: we have no record of which rows were NULL before, and the
-        // backfill is idempotent and safe to leave in place.
+        // No-op: we have no record of which rows were NULL before or which
+        // dates were cleared, and both changes are safe to leave in place.
     }
 };

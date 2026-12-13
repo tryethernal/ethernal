@@ -18,15 +18,21 @@ const migration = require('../../migrations/20261213000001-rebackfill-stranded-r
 const BB_OWNER = 100;
 const OTHER_OWNER = 200;
 
-// name, userId, reason, nextRecoveryCheckAt, rpcServer, subscription plan slug, expected to change
+// name, userId, reason, nextRecoveryCheckAt, rpcServer, subscription plan slug, expected outcome:
+//   'set'     -> gets a new staggered check date (and updatedAt moves)
+//   'same'    -> untouched
+//   'cleared' -> check date set to NULL, nothing else changed (updatedAt kept)
 const ROWS = [
-    ['stranded, other owner',                         OTHER_OWNER, 'max_recovery_attempts_reached', null,                    'https://rpc.example.com', null,             true],
-    ['max attempts but already has a check date',     OTHER_OWNER, 'max_recovery_attempts_reached', '2026-12-20T00:00:00Z',  'https://rpc.example.com', null,             false],
-    ['deliberate disable (infra-prune)',              OTHER_OWNER, 'infra-prune-idle',              null,                    'https://rpc.example.com', null,             false],
-    ['not disabled (no reason, no date)',             OTHER_OWNER, null,                            null,                    'https://rpc.example.com', null,             false],
-    ['BuildBear owner, BuildBear Live subscription',  BB_OWNER,    'max_recovery_attempts_reached', null,                    'https://rpc.buildbear.io/x', 'buildbear-live', false],
-    ['BuildBear owner, no subscription',              BB_OWNER,    'max_recovery_attempts_reached', null,                    'https://rpc.buildbear.io/y', null,             false],
-    ['free plan customer using a BuildBear RPC',      OTHER_OWNER, 'max_recovery_attempts_reached', null,                    'https://rpc.buildbear.io/z', 'free',           true]
+    ['stranded, no subscription',                         OTHER_OWNER, 'max_recovery_attempts_reached', null,                   'https://rpc.example.com',    null,              'set'],
+    ['stranded, paid plan (explorer-150)',                OTHER_OWNER, 'max_recovery_attempts_reached', null,                   'https://rpc.example.com',    'explorer-150',    'set'],
+    ['max attempts but already has a check date',         OTHER_OWNER, 'max_recovery_attempts_reached', '2026-12-20T00:00:00Z', 'https://rpc.example.com',    null,              'same'],
+    ['deliberate disable (infra-prune)',                  OTHER_OWNER, 'infra-prune-idle',              null,                   'https://rpc.example.com',    null,              'same'],
+    ['not disabled (no reason, no date)',                 OTHER_OWNER, null,                            null,                   'https://rpc.example.com',    null,              'same'],
+    ['stranded, free plan',                               OTHER_OWNER, 'max_recovery_attempts_reached', null,                   'https://rpc.example.com',    'free',            'same'],
+    ['stranded, free plan on a BuildBear RPC',            OTHER_OWNER, 'max_recovery_attempts_reached', null,                   'https://rpc.buildbear.io/z', 'free',            'same'],
+    ['BuildBear owner, BuildBear Live subscription',      BB_OWNER,    'max_recovery_attempts_reached', null,                   'https://rpc.buildbear.io/x', 'buildbear-live',  'same'],
+    ['BuildBear owner, no subscription',                  BB_OWNER,    'max_recovery_attempts_reached', null,                   'https://rpc.buildbear.io/y', null,              'same'],
+    ['BuildBear owner, no subscription, check scheduled', BB_OWNER,    'max_recovery_attempts_reached', '2026-12-20T00:00:00Z', 'https://rpc.buildbear.io/w', null,              'cleared']
 ];
 
 (async () => {
@@ -45,7 +51,7 @@ const ROWS = [
         );
         CREATE TABLE stripe_plans (id SERIAL PRIMARY KEY, slug TEXT, name TEXT);
         CREATE TABLE stripe_subscriptions (id SERIAL PRIMARY KEY, "explorerId" INTEGER, "stripePlanId" INTEGER);
-        INSERT INTO stripe_plans (slug, name) VALUES ('free', 'Starter'), ('buildbear-live', 'Buildbear Live');
+        INSERT INTO stripe_plans (slug, name) VALUES ('free', 'Starter'), ('explorer-150', 'Team'), ('buildbear-live', 'Buildbear Live');
     `);
 
     for (const [name, userId, reason, checkAt, rpc, planSlug] of ROWS) {
@@ -68,13 +74,19 @@ const ROWS = [
     const after = await snapshot();
 
     let failures = 0;
-    console.log('| row | check date before | check date after | changed | expected |');
-    console.log('|---|---|---|---|---|');
+    const iso = d => d ? d.toISOString() : 'NULL';
+    console.log('| row | check date before | check date after | updatedAt moved | outcome | expected |');
+    console.log('|---|---|---|---|---|---|');
     ROWS.forEach(([name, , , , , , expected], i) => {
-        const changed = String(before[i].at) !== String(after[i].at) || String(before[i].upd) !== String(after[i].upd);
-        const ok = changed === expected;
+        const dateChanged = iso(before[i].at) !== iso(after[i].at);
+        const updMoved = iso(before[i].upd) !== iso(after[i].upd);
+        const outcome = !dateChanged && !updMoved ? 'same'
+            : dateChanged && after[i].at === null && !updMoved ? 'cleared'
+            : dateChanged && after[i].at !== null && updMoved ? 'set'
+            : 'other';
+        const ok = outcome === expected;
         if (!ok) failures++;
-        console.log(`| ${name} | ${before[i].at ? before[i].at.toISOString() : 'NULL'} | ${after[i].at ? after[i].at.toISOString() : 'NULL'} | ${changed ? 'yes' : 'no'} | ${expected ? 'yes' : 'no'}${ok ? '' : '  <-- FAIL'} |`);
+        console.log(`| ${name} | ${iso(before[i].at)} | ${iso(after[i].at)} | ${updMoved ? 'yes' : 'no'} | ${outcome} | ${expected}${ok ? '' : '  <-- FAIL'} |`);
     });
 
     // The new date must fall inside the next 24h, staggered rather than a single instant.
