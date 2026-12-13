@@ -48,4 +48,30 @@ describe('ExplorerBranding.vue', () => {
 
         expect(wrapper.html()).toMatchSnapshot();
     });
+
+    it('Should search fonts when typing in the font field', async () => {
+        const searchFont = vi.spyOn(server, 'searchFont').mockResolvedValue({ data: ['Roboto', 'Roboto Mono'] });
+        const wrapper = mount(ExplorerBranding, {
+            global: {
+                stubs: ['New-Explorer-Link', 'v-color-picker'],
+            },
+            props: {
+                disabled: false,
+                explorer: {
+                    id: 1,
+                    themes: {
+                        links: [],
+                        light: {}
+                    }
+                }
+            }
+        });
+        await flushPromises();
+
+        wrapper.findComponent({ name: 'VAutocomplete' }).vm.$emit('update:search', 'Robo');
+        await flushPromises();
+
+        expect(searchFont).toHaveBeenCalledWith('Robo');
+        expect(wrapper.vm.fonts).toStrictEqual(['Roboto', 'Roboto Mono']);
+    });
 });

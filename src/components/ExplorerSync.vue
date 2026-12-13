@@ -52,7 +52,7 @@ export default {
     mounted() {
         this.getSyncStatus();
     },
-    destroyed() {
+    unmounted() {
         if (this.timeout)
             clearTimeout(this.timeout);
     },
@@ -98,7 +98,7 @@ export default {
                         else this.timeout = setTimeout(() => this.waitForStatus(newStatus), 1000);
                     }
                     else if (status != newStatus)
-                        setTimeout(() => this.waitForStatus(newStatus), 1000);
+                        this.timeout = setTimeout(() => this.waitForStatus(newStatus), 1000);
                     else {
                         this.loading = false;
                         this.errorMessage = null;

@@ -73,4 +73,27 @@ describe('Billing.vue', () => {
 
         expect(wrapper.html()).toMatchSnapshot();
     });
+
+    it('Should unsubscribe from user updates when unmounted', async () => {
+        const unsubscribe = vi.fn();
+        vi.spyOn(pusher, 'onUserUpdated').mockReturnValueOnce(unsubscribe);
+        vi.spyOn(server, 'getExplorerBilling').mockResolvedValue({ data: { activeExplorers: [], totalCost: 0 }});
+
+        const wrapper = mount(Billing, {
+            global: {
+                stubs: ['Create-Explorer-Modal'],
+                mocks: {
+                    $route: {
+                        query: { status: 'upgraded' }
+                    }
+                }
+            }
+        });
+        await flushPromises();
+        expect(unsubscribe).not.toHaveBeenCalled();
+
+        wrapper.unmount();
+
+        expect(unsubscribe).toHaveBeenCalledTimes(1);
+    });
 });

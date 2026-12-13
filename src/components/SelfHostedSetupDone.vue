@@ -12,19 +12,19 @@
         <h3 class="mb-2">Useful Links</h3>
         <ul class="compact-link-list">
           <li class="d-flex align-center">
-            <v-icon color="grey lighten-1" size="18" class="mr-1">mdi-cog</v-icon>
+            <v-icon color="grey-lighten-1" size="18" class="mr-1">mdi-cog</v-icon>
             <a target="_blank" :href="`/explorers/${props.explorer.id}`" class="compact-link text-medium-emphasis text-primary text-decoration-none">
               Explorer Settings
             </a>
           </li>
           <li class="d-flex align-center">
-            <v-icon color="grey lighten-1" size="18" class="mr-1">mdi-view-dashboard</v-icon>
+            <v-icon color="grey-lighten-1" size="18" class="mr-1">mdi-view-dashboard</v-icon>
             <a target="_blank" href="/" class="compact-link text-medium-emphasis text-primary text-decoration-none">
               Ethernal Dashboard
             </a>
           </li>
           <li class="d-flex align-center">
-            <v-icon color="grey lighten-1" size="18" class="mr-1">mdi-compass</v-icon>
+            <v-icon color="grey-lighten-1" size="18" class="mr-1">mdi-compass</v-icon>
             <a target="_blank" href="/explorers" class="compact-link text-medium-emphasis text-primary text-decoration-none">
               My Explorers
             </a>

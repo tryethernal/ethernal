@@ -103,4 +103,29 @@ describe('Contracts.vue', () => {
 
         expect(wrapper.html()).toMatchSnapshot();
     });
+
+    it('Should unbind its pusher handlers when unmounted', async () => {
+        const newContractChannel = { unbind: vi.fn() };
+        const destroyedContractChannel = { unbind: vi.fn() };
+        vi.spyOn(pusher, 'onNewContract').mockReturnValueOnce(newContractChannel);
+        vi.spyOn(pusher, 'onDestroyedContract').mockReturnValueOnce(destroyedContractChannel);
+        vi.spyOn(server, 'getContracts')
+            .mockResolvedValue({ data: { items: [], total: 0 }});
+
+        const wrapper = mount(Contracts, {
+            global: {
+                stubs: ['Hash-Link', 'Import-Contract-Modal', 'Remove-Contract-Confirmation-Modal']
+            }
+        });
+        await new Promise(process.nextTick);
+        expect(newContractChannel.unbind).not.toHaveBeenCalled();
+        expect(destroyedContractChannel.unbind).not.toHaveBeenCalled();
+
+        wrapper.unmount();
+
+        // Same context as the one given to onNewContract / onDestroyedContract, so only this component's handlers are removed
+        const [context] = pusher.onNewContract.mock.calls.at(-1).slice(1);
+        expect(newContractChannel.unbind).toHaveBeenCalledWith(null, null, context);
+        expect(destroyedContractChannel.unbind).toHaveBeenCalledWith(null, null, context);
+    });
 });

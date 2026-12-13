@@ -61,7 +61,7 @@
                             v-model="themes.font"
                             :items="fonts"
                             :loading="fontSearchLoading"
-                            :search.sync="queryFont"
+                            v-model:search="queryFont"
                             hide-no-data
                             persistent-hint
                             no-filter></v-autocomplete>

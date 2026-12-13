@@ -98,4 +98,36 @@ describe('CreateWorkspace.vue', () => {
         expect(wrapper.vm.rpcServer).toBe('http://127.0.0.1:8545');
         expect(wrapper.html()).toMatchSnapshot();
     });
+
+    it('Should follow the isOnboarding prop when it changes', async () => {
+        const initRpcServer = vi.spyOn(server, 'initRpcServer').mockResolvedValueOnce(true);
+        const wrapper = mount(CreateWorkspace, {
+            attachTo: document.body,
+            props: {
+                isOnboarding: false
+            },
+            global: {
+                stubs
+            }
+        });
+        wrapper.vm.name = 'Hardhat';
+        wrapper.vm.rpcServer = 'http://127.0.0.1:8545';
+        await flushPromises();
+        expect(wrapper.text()).not.toContain('Back');
+
+        await wrapper.setProps({ isOnboarding: true });
+        expect(wrapper.text()).toContain('Back');
+
+        await wrapper.find('#createWorkspace').trigger('click');
+        await flushPromises();
+
+        // Onboarding only collects the settings, the workspace is created later
+        expect(wrapper.emitted().workspaceCreated[0]).toStrictEqual([{
+            name: 'Hardhat',
+            rpcServer: 'http://127.0.0.1:8545',
+            chain: 'ethereum',
+            networkId: null
+        }]);
+        expect(initRpcServer).not.toHaveBeenCalled();
+    });
 });
