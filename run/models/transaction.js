@@ -1127,7 +1127,7 @@ module.exports = (sequelize, DataTypes) => {
             });
 
             const existingSteps = await sequelize.models.TransactionTraceStep.findAll({
-                where: { transactionId: this.id },
+                where: { workspaceId: this.workspaceId, transactionId: this.id },
                 order: [['id', 'ASC']],
                 transaction
             });
