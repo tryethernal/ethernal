@@ -76,4 +76,35 @@ describe('ExplorerFaucet.vue', () => {
 
         expect(wrapper.html()).toMatchSnapshot();
     });
+
+    it('Should unsubscribe from new transactions when unmounted', async () => {
+        const unsubscribe = vi.fn();
+        vi.spyOn(pusher, 'onNewTransaction').mockReturnValueOnce(unsubscribe);
+        vi.spyOn(server, 'getFaucetBalance').mockResolvedValueOnce({ data: { balance: '2000000000000000000' }});
+        const wrapper = mount(ExplorerFaucet, {
+            global: {
+                stubs,
+                plugins: [createTestingPinia({
+                    initialState: {
+                        explorer: {
+                            token: 'ETL',
+                            faucet: {
+                                id: 1,
+                                active: true,
+                                address: '0x4150e51980114468aa8309bb72f027d8bff41353',
+                                interval: 24 * 60,
+                                amount: '1000000000000000000'
+                            }
+                        }
+                    }
+                })]
+            }
+        });
+        await flushPromises();
+        expect(unsubscribe).not.toHaveBeenCalled();
+
+        wrapper.unmount();
+
+        expect(unsubscribe).toHaveBeenCalledTimes(1);
+    });
 });

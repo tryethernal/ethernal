@@ -191,4 +191,83 @@ describe('ExplorerSync.vue', () => {
             expect(wrapper.text()).not.toContain('Choose a plan to resume syncing.');
         });
     });
+
+    it('Should stop polling for the "online" status when unmounted', async () => {
+        vi.clearAllTimers();
+        const getStatus = vi.spyOn(server, 'getExplorerSyncStatus').mockResolvedValue({ data: { status: 'launching' }});
+        vi.spyOn(server, 'startExplorerSync').mockResolvedValueOnce({});
+        const wrapper = mount(ExplorerSync, {
+            props: {
+                explorer: {
+                    id: 1,
+                    stripeSubscription: {}
+                }
+            }
+        });
+        await flushPromises();
+
+        wrapper.vm.startSync();
+        await flushPromises();
+        expect(vi.getTimerCount()).toBe(1);
+        const callsBeforeUnmount = getStatus.mock.calls.length;
+
+        wrapper.unmount();
+        expect(vi.getTimerCount()).toBe(0);
+
+        vi.advanceTimersByTime(5000);
+        expect(getStatus).toHaveBeenCalledTimes(callsBeforeUnmount);
+    });
+
+    it('Should stop polling for the "stopped" status when unmounted', async () => {
+        vi.clearAllTimers();
+        const getStatus = vi.spyOn(server, 'getExplorerSyncStatus').mockResolvedValue({ data: { status: 'online' }});
+        vi.spyOn(server, 'stopExplorerSync').mockResolvedValueOnce({});
+        const wrapper = mount(ExplorerSync, {
+            props: {
+                explorer: {
+                    id: 1,
+                    stripeSubscription: {}
+                }
+            }
+        });
+        await flushPromises();
+
+        wrapper.vm.stopSync();
+        await flushPromises();
+        expect(vi.getTimerCount()).toBe(1);
+        const callsBeforeUnmount = getStatus.mock.calls.length;
+
+        wrapper.unmount();
+        expect(vi.getTimerCount()).toBe(0);
+
+        vi.advanceTimersByTime(5000);
+        expect(getStatus).toHaveBeenCalledTimes(callsBeforeUnmount);
+    });
+
+    it('Should not schedule another poll when a pending status request resolves after unmount', async () => {
+        vi.clearAllTimers();
+        let resolveStatus;
+        vi.spyOn(server, 'getExplorerSyncStatus')
+            .mockResolvedValueOnce({ data: { status: 'stopped' }})
+            .mockImplementationOnce(() => new Promise(resolve => { resolveStatus = resolve; }));
+        vi.spyOn(server, 'startExplorerSync').mockResolvedValueOnce({});
+        const wrapper = mount(ExplorerSync, {
+            props: {
+                explorer: {
+                    id: 1,
+                    stripeSubscription: {}
+                }
+            }
+        });
+        await flushPromises();
+
+        wrapper.vm.startSync();
+        await flushPromises();
+        expect(vi.getTimerCount()).toBe(0);
+
+        wrapper.unmount();
+        resolveStatus({ data: { status: 'launching' }});
+        await flushPromises();
+        expect(vi.getTimerCount()).toBe(0);
+    });
 });

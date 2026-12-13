@@ -321,14 +321,14 @@ exports[`TransactionOverview.vue > Should not show ad banner when displayAds is 
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-fire mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
               </div>
               <div class="v-chip__content" data-no-activator=""> Burnt: 210000000000000 ETH</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-cash mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
@@ -353,17 +353,17 @@ exports[`TransactionOverview.vue > Should not show ad banner when displayAds is 
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Txn Type: 2 (EIP-1559) </div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Nonce: 1</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Position In Block: -</div>
@@ -439,7 +439,7 @@ exports[`TransactionOverview.vue > Should render contract creation transaction 1
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2"><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-default v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2"><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-default v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-check mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
@@ -738,14 +738,14 @@ exports[`TransactionOverview.vue > Should render contract creation transaction 1
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-fire mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
               </div>
               <div class="v-chip__content" data-no-activator=""> Burnt: 210000000000000 ETH</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-cash mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
@@ -770,17 +770,17 @@ exports[`TransactionOverview.vue > Should render contract creation transaction 1
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Txn Type: 2 (EIP-1559) </div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Nonce: 1</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Position In Block: -</div>
@@ -1197,14 +1197,14 @@ exports[`TransactionOverview.vue > Should render failed transaction 1`] = `
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-fire mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
               </div>
               <div class="v-chip__content" data-no-activator=""> Burnt: 210000000000000 ETH</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-cash mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
@@ -1229,17 +1229,17 @@ exports[`TransactionOverview.vue > Should render failed transaction 1`] = `
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Txn Type: 2 (EIP-1559) </div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Nonce: 1</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Position In Block: -</div>
@@ -1658,14 +1658,14 @@ exports[`TransactionOverview.vue > Should render successful transaction 1`] = `
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-fire mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
               </div>
               <div class="v-chip__content" data-no-activator=""> Burnt: 210000000000000 ETH</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-cash mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
@@ -1690,17 +1690,17 @@ exports[`TransactionOverview.vue > Should render successful transaction 1`] = `
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Txn Type: 2 (EIP-1559) </div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Nonce: 1</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Position In Block: -</div>
@@ -2107,14 +2107,14 @@ exports[`TransactionOverview.vue > Should render transaction with both orbit sta
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-fire mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
               </div>
               <div class="v-chip__content" data-no-activator=""> Burnt: 210000000000000 ETH</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-cash mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
@@ -2139,17 +2139,17 @@ exports[`TransactionOverview.vue > Should render transaction with both orbit sta
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Txn Type: 2 (EIP-1559) </div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Nonce: 1</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Position In Block: -</div>
@@ -2523,14 +2523,14 @@ exports[`TransactionOverview.vue > Should render transaction with orbit batch bu
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-fire mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
               </div>
               <div class="v-chip__content" data-no-activator=""> Burnt: 210000000000000 ETH</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-cash mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
@@ -2555,17 +2555,17 @@ exports[`TransactionOverview.vue > Should render transaction with orbit batch bu
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Txn Type: 2 (EIP-1559) </div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Nonce: 1</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Position In Block: -</div>
@@ -2955,14 +2955,14 @@ exports[`TransactionOverview.vue > Should render transaction with orbit batch in
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-fire mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
               </div>
               <div class="v-chip__content" data-no-activator=""> Burnt: 210000000000000 ETH</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-cash mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
@@ -2987,17 +2987,17 @@ exports[`TransactionOverview.vue > Should render transaction with orbit batch in
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Txn Type: 2 (EIP-1559) </div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Nonce: 1</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Position In Block: -</div>
@@ -3373,14 +3373,14 @@ exports[`TransactionOverview.vue > Should render transaction with orbit status 1
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-fire mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
               </div>
               <div class="v-chip__content" data-no-activator=""> Burnt: 210000000000000 ETH</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-cash mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
@@ -3405,17 +3405,17 @@ exports[`TransactionOverview.vue > Should render transaction with orbit status 1
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Txn Type: 2 (EIP-1559) </div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Nonce: 1</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Position In Block: -</div>
@@ -3774,14 +3774,14 @@ exports[`TransactionOverview.vue > Should show ad banner when displayAds is true
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-fire mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
               </div>
               <div class="v-chip__content" data-no-activator=""> Burnt: 210000000000000 ETH</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-success v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-cash mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
@@ -3806,17 +3806,17 @@ exports[`TransactionOverview.vue > Should show ad banner when displayAds is true
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-5bfbc386="" class="v-list-item-title text-body-2 d-flex flex-column flex-sm-row ga-1"><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Txn Type: 2 (EIP-1559) </div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Nonce: 1</div>
               <!---->
-              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+              <!----></span><span data-v-5bfbc386="" class="v-chip v-theme--light text-grey-darken-2 v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <!---->
               <div class="v-chip__content" data-no-activator=""> Position In Block: -</div>

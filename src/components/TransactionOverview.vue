@@ -31,7 +31,6 @@
                 :prepend-icon="txStatus == 'succeeded' ? 'mdi-check' : txStatus == 'failed' ? 'mdi-close' : (!transaction.receipt ? undefined : 'mdi-help-circle')"
                 size="small"
                 :color="txStatus == 'succeeded' ? 'success' : txStatus == 'failed' ? 'error' : 'grey'"
-                text-color="white"
                 class="font-weight-medium mr-2"
               >
                 <v-progress-circular v-if="!transaction.receipt" indeterminate size="16" width="2" color="white" class="mr-2 slow-spin"></v-progress-circular>
@@ -415,10 +414,10 @@
               </div>
             </template>
             <v-list-item-title class="text-body-2 d-flex flex-column flex-sm-row ga-1">
-              <v-chip prepend-icon="mdi-fire" size="small" color="error" text-color="white" class="font-weight-medium mr-2" density="comfortable">
+              <v-chip prepend-icon="mdi-fire" size="small" color="error" class="font-weight-medium mr-2" density="comfortable">
                 Burnt: {{ calculateBurntFees() }}
               </v-chip>
-              <v-chip prepend-icon="mdi-cash" size="small" color="success" text-color="white" class="font-weight-medium mr-2" density="comfortable">
+              <v-chip prepend-icon="mdi-cash" size="small" color="success" class="font-weight-medium mr-2" density="comfortable">
                 Txn Savings: {{ calculateTxnSavings() }}
               </v-chip>
             </v-list-item-title>
@@ -436,7 +435,6 @@
               <v-chip
                 size="small"
                 :color="theme.global.current.value.dark ? 'grey-lighten-1' : 'grey-darken-2'"
-                text-color="white"
                 class="font-weight-medium mr-2"
                 density="comfortable"
               >
@@ -445,7 +443,6 @@
               <v-chip
                 size="small"
                 :color="theme.global.current.value.dark ? 'grey-lighten-1' : 'grey-darken-2'"
-                text-color="white"
                 class="font-weight-medium mr-2"
                 density="comfortable"
               >
@@ -454,7 +451,6 @@
               <v-chip
                 size="small"
                 :color="theme.global.current.value.dark ? 'grey-lighten-1' : 'grey-darken-2'"
-                text-color="white"
                 class="font-weight-medium"
                 density="comfortable"
               >
@@ -463,7 +459,6 @@
               <v-chip v-if="transaction.receipt.timeboosted"
                 size="small"
                 :color="theme.global.current.value.dark ? 'grey-lighten-1' : 'grey-darken-2'"
-                text-color="white"
                 class="font-weight-medium"
                 density="comfortable"
               >

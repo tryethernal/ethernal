@@ -133,7 +133,7 @@ export default {
                 this.refreshFaucetBalance();
         }, this);
     },
-    destroyed() {
+    unmounted() {
         if (this.pusherUnsubscribe)
             this.pusherUnsubscribe();
     },

@@ -12,7 +12,7 @@
                             <strong>Wrapped Native Token:</strong> <Hash-Link :contract="explorer.v2Dex.wrappedNativeTokenContract" :type="'address'" :hash="explorer.v2Dex.wrappedNativeTokenContract.address" :withTokenName="true" :withName="true" /><br>
                             <v-divider class="my-4"></v-divider>
                             <strong>Pairs synchronization status:</strong>
-                            <v-progress-linear buffer-color="grey" buffer-value="100" buffer-opacity="1" v-if="pairSyncProgress != null" :query="pairSyncProgress == null" :model-value="pairSyncProgress" rounded height="20">
+                            <v-progress-linear buffer-color="grey" buffer-value="100" buffer-opacity="1" v-if="pairSyncProgress != null" :model-value="pairSyncProgress" rounded height="20">
                                 <template v-slot:default="{ value }">
                                     <small class="text-white">{{ value.toFixed(2) }}% ({{ pairCount }} / {{ totalPairs }})</small>
                                 </template>
@@ -87,12 +87,14 @@ export default {
         v2Dex: null,
         pairCount: null,
         totalPairs: null,
-        statusLoadingInterval: null
+        statusLoadingInterval: null,
+        isUnmounted: false
     }),
     mounted() {
         this.loadExplorer();
     },
-    destroyed() {
+    unmounted() {
+        this.isUnmounted = true;
         if (this.statusLoadingInterval)
             clearTimeout(this.statusLoadingInterval);
     },
@@ -117,6 +119,7 @@ export default {
         loadStatus() {
             this.$server.getV2DexStatus(this.v2Dex.id)
                 .then(({ data }) => {
+                    if (this.isUnmounted) return;
                     this.pairCount = data.pairCount;
                     this.totalPairs = data.totalPairs;
                     if (this.pairCount < this.totalPairs && (!this.maxPairs || this.pairCount < this.maxPairs)) {

@@ -263,7 +263,7 @@ exports[`Block.vue > Should show block details 1`] = `
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-f92441a2="" class="v-list-item-title text-body-2"><span data-v-f92441a2="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-f92441a2="" class="v-list-item-title text-body-2"><span data-v-f92441a2="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-fire mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
@@ -625,7 +625,7 @@ exports[`Block.vue > Should show block details without orbit data 1`] = `
           <div class="v-list-item__content" data-no-activator="">
             <!---->
             <!---->
-            <div data-v-f92441a2="" class="v-list-item-title text-body-2"><span data-v-f92441a2="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false" text-color="white"><!----><span class="v-chip__underlay"></span>
+            <div data-v-f92441a2="" class="v-list-item-title text-body-2"><span data-v-f92441a2="" class="v-chip v-theme--light text-error v-chip--density-comfortable v-chip--size-small v-chip--variant-tonal font-weight-medium mr-2" draggable="false"><!----><span class="v-chip__underlay"></span>
               <!---->
               <div class="v-chip__prepend"><i class="mdi-fire mdi v-icon notranslate v-theme--light v-icon--size-default v-icon--start" aria-hidden="true"></i>
                 <!---->
