@@ -52,6 +52,51 @@ export async function queryLnaPermission(space) {
 }
 
 /**
+ * Makes one request to the local RPC so the browser shows its Local Network Access prompt, then reads the
+ * permission again. Must be called from a user gesture (a click handler): Chrome only shows the prompt for a
+ * request made by the page itself, in response to a gesture, not for one made by a background worker.
+ * The response is irrelevant: the request is sent without CORS (no preflight, opaque response) and its outcome is
+ * read from the permission, not from the request. A request that fails (prompt refused or dismissed, node not
+ * running) is therefore expected, and the new permission state is what tells the caller what happened.
+ * A ws:// or wss:// RPC URL is requested over http(s): the permission is per address space, not per protocol.
+ *
+ * @param {string} url - RPC URL (http, https, ws or wss) of a node on the loopback or local network
+ * @returns {Promise<'granted'|'prompt'|'denied'|'unsupported'>} The permission state after the request
+ */
+export async function requestLnaPermission(url) {
+    const space = getAddressSpace(url);
+    const target = new URL(url);
+    if (target.protocol === 'ws:') target.protocol = 'http:';
+    if (target.protocol === 'wss:') target.protocol = 'https:';
+    // fetch() refuses a URL with credentials, and they are irrelevant to the permission
+    target.username = '';
+    target.password = '';
+
+    // Done as soon as the prompt is answered: a node (or local proxy) that is slow to answer once access is allowed
+    // must not hold up the caller. The request is then cancelled.
+    const controller = new AbortController();
+    const status = await getLnaPermissionStatus(space);
+    let stopWaiting = () => {};
+    const answered = new Promise(resolve => {
+        if (!status) return;
+        const listener = () => { if (status.state !== 'prompt') resolve(); };
+        status.addEventListener('change', listener);
+        stopWaiting = () => status.removeEventListener('change', listener);
+    });
+    const request = fetch(target.href, { mode: 'no-cors', targetAddressSpace: space, signal: controller.signal })
+        // Expected to fail when the prompt is refused or dismissed, or the node is down: see above
+        .catch(() => {});
+
+    try {
+        await Promise.race([request, answered]);
+    } finally {
+        stopWaiting();
+        controller.abort();
+    }
+    return queryLnaPermission(space);
+}
+
+/**
  * Keeps a callback in sync with the LNA permission that applies to an address space: it is called with the
  * current state, then again whenever the user changes the permission (prompt answered, site settings edited).
  *

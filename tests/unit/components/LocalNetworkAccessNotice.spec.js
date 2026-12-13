@@ -9,6 +9,7 @@ import LocalNetworkAccessNotice from '@/components/LocalNetworkAccessNotice.vue'
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 
 const originalLocation = window.location;
+const originalFetch = globalThis.fetch;
 
 /**
  * Replaces navigator.permissions with a fake whose status can be changed and observed like a PermissionStatus.
@@ -89,6 +90,117 @@ describe('LocalNetworkAccessNotice.vue', () => {
         expect(notice.text()).toContain('hasn\'t allowed Ethernal to connect to nodes on your computer yet');
         expect(notice.text()).toContain('Choose Allow in the prompt');
         expect(notice.text()).toContain('Local network and Loopback network to Allow');
+    });
+
+    describe('Connect to local node button', () => {
+        // Not vi.unstubAllGlobals(): it would also remove the globals installed by tests/setup.js (mount, flushPromises...)
+        afterEach(() => vi.stubGlobal('fetch', originalFetch));
+
+        it('Should show only when the permission has not been granted yet', async () => {
+            stubPermission('prompt');
+            const wrapper = mountNotice();
+            await flushPromises();
+
+            const button = wrapper.find('#lna-connect-button');
+            expect(button.exists()).toBe(true);
+            expect(button.text()).toBe('Connect to local node');
+        });
+
+        it('Should not show when the permission is denied: a button cannot ask again', async () => {
+            stubPermission('denied');
+            const wrapper = mountNotice();
+            await flushPromises();
+
+            expect(wrapper.find('#lna-sync-notice').exists()).toBe(true);
+            expect(wrapper.find('#lna-connect-button').exists()).toBe(false);
+        });
+
+        it.each([
+            ['granted', {}],
+            ['prompt', { public: true }],
+            ['prompt', { browserSyncEnabled: false }],
+            ['prompt', { rpcServer: 'https://rpc.example.com' }]
+        ])('Should not show anything with permission %s and workspace %j', async (state, workspace) => {
+            stubPermission(state);
+            const wrapper = mountNotice(workspace);
+            await flushPromises();
+
+            expect(wrapper.find('#lna-sync-notice').exists()).toBe(false);
+            expect(wrapper.find('#lna-connect-button').exists()).toBe(false);
+        });
+
+        it('Should not show in a browser without the permission', async () => {
+            Object.defineProperty(navigator, 'permissions', {
+                value: { query: vi.fn().mockRejectedValue(new TypeError('not a valid PermissionName')) },
+                configurable: true
+            });
+            const wrapper = mountNotice();
+            await flushPromises();
+
+            expect(wrapper.find('#lna-connect-button').exists()).toBe(false);
+        });
+
+        it('Should request the local RPC when clicked', async () => {
+            const permission = stubPermission('prompt');
+            const fetchMock = vi.fn().mockImplementation(async () => permission.set('granted'));
+            vi.stubGlobal('fetch', fetchMock);
+            const wrapper = mountNotice();
+            await flushPromises();
+
+            await wrapper.find('#lna-connect-button').trigger('click');
+            await flushPromises();
+
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(fetchMock).toHaveBeenCalledWith('http://localhost:8545/', { mode: 'no-cors', targetAddressSpace: 'loopback', signal: expect.any(AbortSignal) });
+        });
+
+        it('Should hide the notice and restart browser sync once the permission is granted', async () => {
+            const permission = stubPermission('prompt');
+            vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => permission.set('granted')));
+            const wrapper = mountNotice();
+            await flushPromises();
+            const store = useCurrentWorkspaceStore();
+
+            await wrapper.find('#lna-connect-button').trigger('click');
+            await flushPromises();
+
+            expect(wrapper.find('#lna-sync-notice').exists()).toBe(false);
+            expect(store.stopBrowserSync).toHaveBeenCalledTimes(1);
+            expect(store.startBrowserSync).toHaveBeenCalledTimes(1);
+        });
+
+        it('Should keep the notice with the button, and not restart sync, when the prompt is dismissed', async () => {
+            stubPermission('prompt');
+            vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+            const wrapper = mountNotice();
+            await flushPromises();
+            const store = useCurrentWorkspaceStore();
+
+            await wrapper.find('#lna-connect-button').trigger('click');
+            await flushPromises();
+
+            expect(wrapper.find('#lna-connect-button').exists()).toBe(true);
+            expect(wrapper.find('#lna-connect-button').attributes('disabled')).toBeUndefined();
+            expect(store.startBrowserSync).not.toHaveBeenCalled();
+        });
+
+        it('Should switch to the Site settings instructions, without the button, when the user blocks access', async () => {
+            const permission = stubPermission('prompt');
+            vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => {
+                permission.set('denied');
+                throw new TypeError('Failed to fetch');
+            }));
+            const wrapper = mountNotice();
+            await flushPromises();
+            const store = useCurrentWorkspaceStore();
+
+            await wrapper.find('#lna-connect-button').trigger('click');
+            await flushPromises();
+
+            expect(wrapper.find('#lna-sync-notice').text()).toContain('Your browser is blocking Ethernal');
+            expect(wrapper.find('#lna-connect-button').exists()).toBe(false);
+            expect(store.startBrowserSync).not.toHaveBeenCalled();
+        });
     });
 
     it('Should read the local-network permission for a node on the LAN', async () => {
