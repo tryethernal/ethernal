@@ -59,7 +59,7 @@ import ThemeToggle from './ThemeToggle.vue';
 const MINIMUM_DISPLAY_GWEI = 10000000;
 
 // Props
-const props = defineProps({
+defineProps({
     styles: {
         type: Object,
         default: () => ({})
@@ -67,7 +67,7 @@ const props = defineProps({
 });
 
 // Emits
-const emit = defineEmits(['toggleMenu']);
+defineEmits(['toggleMenu']);
 
 // Inject services
 const $pusher = inject('$pusher');
@@ -109,7 +109,7 @@ const processContracts = async () => {
 const processTransactions = async () => {
     try {
         const { data } = await $server.getProcessableTransactions();
-        data.forEach(transaction => 
+        data.forEach(transaction =>
             $server.processTransaction(currentWorkspaceStore, transaction)
         );
     } catch (error) {
@@ -155,12 +155,12 @@ onMounted(async () => {
         processContracts();
         processTransactions();
         processFailedTransactions();
-        
+
         $pusher.onNewContract(processContracts);
-        $pusher.onNewProcessableTransactions((transaction) => 
+        $pusher.onNewProcessableTransactions((transaction) =>
             $server.processTransaction(currentWorkspaceStore, transaction)
         );
-        $pusher.onNewFailedTransactions((transaction) => 
+        $pusher.onNewFailedTransactions((transaction) =>
             $server.processFailedTransactions([transaction], currentWorkspaceStore.rpcServer)
         );
 

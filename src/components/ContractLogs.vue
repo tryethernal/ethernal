@@ -108,8 +108,8 @@ const getContractLogs = ({ page, itemsPerPage, sortBy } = {}) => {
         .then(({ data }) => {
             logs.value = data.items;
             const currentPageCount = currentOptions.value.page * data.items.length;
-            logCount.value = data.items.length === currentOptions.value.itemsPerPage ? 
-                Math.max(currentPageCount + 1, data.items.length) : 
+            logCount.value = data.items.length === currentOptions.value.itemsPerPage ?
+                Math.max(currentPageCount + 1, data.items.length) :
                 Math.max(currentPageCount, data.items.length);
         })
         .catch((error) => console.log(error))

@@ -34,7 +34,7 @@
                     persistent-hint
                     hide-no-data
                     no-filter>
-                    <template v-slot:selection="{ props, item }">
+                    <template v-slot:selection="{ item }">
                         <v-icon class="mr-2 my-1" :icon="`mdi-${item.raw.name || item.raw.split('mdi-')[1]}`"></v-icon>{{ iconName }}
                     </template>
                     <template v-slot:item="{ props, item }">

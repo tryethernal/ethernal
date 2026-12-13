@@ -138,7 +138,6 @@ const lifecycleStatus = computed(() => {
             finalizedComplete: status === 'finalized'
         };
     } else {
-        const batchStatus = props.batch?.status || 'pending';
         const outputStatus = props.output?.status || 'pending';
         return {
             processedComplete: true,

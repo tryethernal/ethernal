@@ -271,7 +271,6 @@ const $server = inject('$server');
 // Refs
 const loading = ref(false);
 const notAToken = ref(false);
-const transfers = ref([]);
 const contract = ref({});
 const token = ref({
     metadata: {},

@@ -1,6 +1,6 @@
 {
   "name": "ethernal",
-  "version": "5.19.25",
+  "version": "5.19.26",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "vite build",
     "test": "FORCE_COLOR=true vitest run",
     "test:update": "FORCE_COLOR=true vitest run --update",
-    "lint": "eslint --ext .js,.vue --ignore-path .gitignore --fix src",
+    "lint": "eslint --ext .js,.vue --ignore-path .gitignore --fix --fix-type layout src",
     "dev": "vite"
   },
   "dependencies": {
@@ -123,13 +123,26 @@
     "root": true,
     "env": {
       "node": true,
-      "es2022": true
+      "es2022": true,
+      "vue/setup-compiler-macros": true
+    },
+    "globals": {
+      "defineOptions": "readonly"
     },
     "extends": [
-      "plugin:vue/essential",
+      "plugin:vue/vue3-essential",
       "eslint:recommended"
     ],
     "rules": {
+      "no-unused-vars": [
+        "error",
+        {
+          "ignoreRestSiblings": true
+        }
+      ],
+      "vue/no-deprecated-destroyed-lifecycle": "warn",
+      "vue/no-deprecated-v-bind-sync": "warn",
+      "vue/no-setup-props-destructure": "warn",
       "no-multi-spaces": "error",
       "no-trailing-spaces": "error",
       "eol-last": "error"

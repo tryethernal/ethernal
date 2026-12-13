@@ -153,7 +153,7 @@ const submit = () => {
     loading.value = true;
     errorMessage.value = null;
     success.value = false;
-    
+
     $server.createDemoExplorer(explorerName.value, rpcServer.value, nativeToken.value, email.value)
         .then(() => {
             success.value = true;

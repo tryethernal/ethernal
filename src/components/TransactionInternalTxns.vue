@@ -65,7 +65,7 @@ onErrorCaptured((err) => {
 // Fetch trace steps
 const fetchTraceSteps = async () => {
   if (!props.transaction?.hash) return;
-  
+
   // Return cached data if available
   if (cachedTraceSteps.value) {
     return;

@@ -29,6 +29,24 @@ const { managedError, unmanagedError } = require('../lib/errors');
 
 const analytics = new Analytics();
 
+const CLIENT_SIGNUP_SOURCES = ['demo_migration'];
+const CLIENT_SIGNUP_FLOWS = ['public', 'private'];
+
+/**
+ * Builds the signup context reported on the auth:user_signup event from what the client sent.
+ * The route is public, so only known values are forwarded; anything else leaves the defaults in place.
+ * @param {Object} body - Request body
+ * @param {string} [body.source] - Where the signup comes from
+ * @param {string} [body.flow] - Signup flow (public or private)
+ * @returns {{ source: string, flow?: string }|undefined} The signup context, or undefined if the client sent no known source
+ */
+const getSignupContext = ({ source, flow }) => {
+    if (!CLIENT_SIGNUP_SOURCES.includes(source))
+        return undefined;
+
+    return CLIENT_SIGNUP_FLOWS.includes(flow) ? { source, flow } : { source };
+};
+
 const findUser = async (email, nextPageToken) => {
     const listUsersResult = await getAuth().listUsers(500, nextPageToken);
     let result = null;
@@ -181,7 +199,7 @@ router.post('/signup', async (req, res, next) => {
             plan: plan,
             passwordSalt,
             passwordHash
-        });
+        }, getSignupContext(data));
 
         res.status(200).json({ user });
     } catch(error) {

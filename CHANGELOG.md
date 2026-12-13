@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.26] - 2026-12-13
+### Fixed
+- Storing the same transaction trace twice no longer creates duplicate records
+- Demo-migration and QuickNode signups report their real source
+### Changed
+- Frontend lint passes cleanly
+
 ## [5.19.25] - 2026-12-13
 ### Added
 - "Connect to local node" button when the browser hasn't yet allowed access to a local node

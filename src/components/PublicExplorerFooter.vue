@@ -30,9 +30,9 @@
                 <div class="d-flex flex-column ga-2" v-if="explorerStore.themes?.links?.length > 0">
                     <span class="text-subtitle-2">Resources</span>
                     <div class="links-grid">
-                        <a v-for="link in explorerStore.themes.links" 
+                        <a v-for="link in explorerStore.themes.links"
                            :key="link.name"
-                           :href="link.url" 
+                           :href="link.url"
                            class="text-decoration-none text-body-2">
                             <v-icon size="small" :icon="link.icon || 'mdi-open-in-new'" class="me-1" />
                             {{ link.name }}

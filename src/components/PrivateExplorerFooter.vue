@@ -168,4 +168,4 @@ async function addToMetaMask() {
         min-width: 100%;
     }
 }
-</style> 
+</style>

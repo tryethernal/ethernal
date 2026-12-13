@@ -6,7 +6,7 @@
             class="mb-4"
         />
         <v-divider class="my-4"></v-divider>
-        
+
         <!-- Skeleton for token info cards -->
         <v-row class="mb-6">
             <v-col cols="12" lg="4">
@@ -64,7 +64,7 @@
         </v-row>
 
         <!-- TokenHeader when data is loaded -->
-        <TokenHeader 
+        <TokenHeader
             v-else
             :loading-contract="loadingContract"
             :contract="contract"
@@ -101,7 +101,7 @@
             <v-card>
                 <v-card-text>
                     <ERC-20-Token-Holders :address="address"
-                        :tokenDecimals="contract.tokenDecimals" 
+                        :tokenDecimals="contract.tokenDecimals"
                         :tokenSymbol="contract.tokenSymbol" />
                 </v-card-text>
             </v-card>
@@ -112,10 +112,10 @@
         </div>
 
         <div v-if="tab === 'analytics'">
-            <ERC-20-Contract-Analytics :address="address" 
-                :tokenDecimals="contract.tokenDecimals" 
-                :tokenSymbol="contract.tokenSymbol" 
-                :tokenType="tokenType" 
+            <ERC-20-Contract-Analytics :address="address"
+                :tokenDecimals="contract.tokenDecimals"
+                :tokenSymbol="contract.tokenSymbol"
+                :tokenType="tokenType"
                 :key="contract.id" />
         </div>
     </v-container>

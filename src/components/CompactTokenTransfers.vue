@@ -2,7 +2,7 @@
   <div class="embedded-transfers pa-0 rounded">
     <!-- Simple Sentence List -->
     <div v-if="displayedTransfers.length > 0 && !loading" class="transfers-list">
-      <div 
+      <div
         v-for="(transfer, index) in displayedTransfers"
         :key="transfer.id || index"
         class="embedded-transfer-item py-2 px-0 rounded-sm"
@@ -12,7 +12,7 @@
           <!-- Transfer Sentence -->
           <span class="transfer-sentence text-body-2">
             <span class="mx-1 font-weight-medium">From</span>
-            
+
             <span class="font-weight-medium">
               <Hash-Link
                 :type="'address'"
@@ -21,9 +21,9 @@
                 truncate="true"
               />
             </span>
-            
+
             <span class="mx-1 font-weight-medium">To</span>
-            
+
             <span class="font-weight-medium">
               <Hash-Link
                 :type="'address'"
@@ -32,16 +32,16 @@
                 truncate="true"
               />
             </span>
-            
+
             <span class="mx-1 font-weight-medium">For</span>
-            
+
             <span v-if="transfer.tokenId">
               token ID <router-link class="text-decoration-none" :to="`/address/${transfer.token}/${transfer.tokenId}`">{{ transfer.tokenId }}</router-link> of
             </span>
             <span v-else>
               {{ $fromWei(transfer.amount, decimals[transfer.token], ' ', unformatted) }}
             </span>
-            
+
             <span class="mx-1">
               <template v-if="transfer.contract?.tokenName">
                 <Hash-Link
@@ -67,7 +67,7 @@
           </span>
         </div>
       </div>
-      
+
       <!-- Pagination -->
       <div v-if="count > 0 && Math.ceil(count / itemsPerPage) > 1" class="text-center mt-4">
         <v-pagination
@@ -83,7 +83,7 @@
         />
       </div>
     </div>
-    
+
     <!-- Loading State -->
     <div v-else-if="loading" class="loading-state d-flex justify-center align-center pa-4">
       <v-progress-circular
@@ -95,7 +95,7 @@
       ></v-progress-circular>
       <span class="text-caption">Loading token transfers...</span>
     </div>
-    
+
     <!-- Empty State -->
     <div v-else class="empty-state pa-4 text-center">
       <v-icon color="grey-lighten-1" size="24" class="mb-2">mdi-swap-horizontal-off</v-icon>
@@ -110,10 +110,10 @@ import HashLink from './HashLink.vue';
 
 const props = defineProps({
   transfers: Array,
-  headers: Array, 
-  loading: Boolean, 
-  sortBy: Array, 
-  count: Number, 
+  headers: Array,
+  loading: Boolean,
+  sortBy: Array,
+  count: Number,
   address: String,
   showAll: {
     type: Boolean,
@@ -141,10 +141,10 @@ function onPageChange(page) {
   // Update local page state
   currentPage.value = page;
   // Emit pagination event to parent
-  emit('pagination', { 
-    page, 
-    itemsPerPage: props.itemsPerPage, 
-    sortBy: props.sortBy 
+  emit('pagination', {
+    page,
+    itemsPerPage: props.itemsPerPage,
+    sortBy: props.sortBy
   });
 }
 
@@ -155,24 +155,24 @@ function loadContractData() {
   const newDecimals = { ...decimals.value };
   const newSymbols = { ...symbols.value };
   const newTypeCache = { ...typeCache.value };
-  
+
   let hasChanges = false;
 
   props.transfers.forEach(transfer => {
     if (!transfer.contract || !transfer.token) return;
     const token = transfer.token;
-    
+
     // Only process if we don't have this data yet
     if (newDecimals[token] === undefined) {
       newDecimals[token] = transfer.contract.tokenDecimals || 0;
       hasChanges = true;
     }
-    
+
     if (newSymbols[token] === undefined) {
       newSymbols[token] = transfer.contract.tokenSymbol || '';
       hasChanges = true;
     }
-    
+
     if (newTypeCache[token] === undefined && transfer.contract.patterns) {
       if (transfer.contract.patterns.includes('erc20')) {
         newTypeCache[token] = 'erc20';
@@ -184,7 +184,7 @@ function loadContractData() {
       hasChanges = true;
     }
   });
-  
+
   // Only update reactive state if we have changes
   if (hasChanges) {
     decimals.value = newDecimals;
@@ -196,15 +196,15 @@ function loadContractData() {
 // Watch with optimizations
 watch(() => props.transfers, (newTransfers, oldTransfers) => {
   if (!newTransfers || !newTransfers.length) return;
-  
+
   // Check if we have new transfers that need processing
-  const needsUpdate = !oldTransfers || 
-    newTransfers.some(transfer => 
-      !decimals.value[transfer.token] || 
-      !symbols.value[transfer.token] || 
+  const needsUpdate = !oldTransfers ||
+    newTransfers.some(transfer =>
+      !decimals.value[transfer.token] ||
+      !symbols.value[transfer.token] ||
       !typeCache.value[transfer.token]
     );
-  
+
   if (needsUpdate) {
     loadContractData();
   }

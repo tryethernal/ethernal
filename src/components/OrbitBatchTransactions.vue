@@ -9,7 +9,7 @@
 <script setup>
 import TransactionsList from './TransactionsList.vue';
 
-const props = defineProps({
+defineProps({
     batchNumber: {
         type: Number,
         required: true

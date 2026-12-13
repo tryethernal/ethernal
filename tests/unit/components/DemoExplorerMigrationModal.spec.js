@@ -114,6 +114,21 @@ describe('DemoExplorerMigrationModal.vue', () => {
         expect(server.migrateDemoExplorer).toHaveBeenCalledWith('jwt', 'explorer-500');
     });
 
+    it('Should report the demo migration source and public flow when signing up', async () => {
+        server.signUp.mockResolvedValueOnce({ data: { user: { apiToken: 'token' }}});
+        server.migrateDemoExplorer.mockResolvedValueOnce({ data: { explorerId: 7, trialEndsAt: '2026-12-18T10:00:00.000Z' }});
+        const wrapper = await mountModal();
+        const state = wrapper.vm.$.setupState;
+
+        state.email = 'owner@example.com';
+        state.password = 'a-password';
+        state.mode = 'signUp';
+        state.signUp();
+        await flushPromises();
+
+        expect(server.signUp).toHaveBeenCalledWith('owner@example.com', 'a-password', undefined, { source: 'demo_migration', flow: 'public' });
+    });
+
     it('Should confirm the plan, its price and the end of the trial once the trial started', async () => {
         server.signUp.mockResolvedValueOnce({ data: { user: { apiToken: 'token' }}});
         server.migrateDemoExplorer.mockResolvedValueOnce({ data: { explorerId: 7, trialEndsAt: '2026-12-18T10:00:00.000Z' }});

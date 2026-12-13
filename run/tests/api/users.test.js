@@ -134,6 +134,39 @@ describe(`POST ${BASE_URL}/signup`, () => {
                 done();
             });
     });
+
+    it('Should forward the source and flow sent by the client to createUser as signup context', (done) => {
+        jest.spyOn(db, 'createUser').mockResolvedValueOnce({ id: 1 });
+        request.post(`${BASE_URL}/signup`)
+            .send({ email: 'antoine@tryethernal.com', password: '123', source: 'demo_migration', flow: 'public' })
+            .expect(200)
+            .then(() => {
+                expect(db.createUser.mock.calls[0][2]).toEqual({ source: 'demo_migration', flow: 'public' });
+                done();
+            });
+    });
+
+    it('Should not pass a signup context when the client sends no source', (done) => {
+        jest.spyOn(db, 'createUser').mockResolvedValueOnce({ id: 1 });
+        request.post(`${BASE_URL}/signup`)
+            .send({ email: 'antoine@tryethernal.com', password: '123' })
+            .expect(200)
+            .then(() => {
+                expect(db.createUser.mock.calls[0][2]).toBeUndefined();
+                done();
+            });
+    });
+
+    it('Should ignore a source or flow that is not one of the known values', (done) => {
+        jest.spyOn(db, 'createUser').mockResolvedValueOnce({ id: 1 });
+        request.post(`${BASE_URL}/signup`)
+            .send({ email: 'antoine@tryethernal.com', password: '123', source: 'whatever', flow: 'other' })
+            .expect(200)
+            .then(() => {
+                expect(db.createUser.mock.calls[0][2]).toBeUndefined();
+                done();
+            });
+    });
 });
 
 describe(`GET ${BASE_URL}/me/apiToken`, () => {

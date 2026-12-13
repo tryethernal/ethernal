@@ -34,7 +34,7 @@
                 Loading collections...
             </div>
           </template>
-          <template v-slot:['footer.page-text']=""></template>
+          <template v-slot:[`footer.page-text`]=""></template>
           <template v-slot:item.collection="{ item }">
             <div class="d-flex align-center">
               <router-link :to="`/token/${item.token}`" class="text-decoration-none">

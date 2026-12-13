@@ -134,7 +134,7 @@ export default {
             try {
                 return JSON.stringify(JSON.parse(jsonString, (key, value) => {
                     return typeof value === 'number' && !Number.isSafeInteger(value)
-                        ? ethers.BigNumber.from(value).toString() 
+                        ? ethers.BigNumber.from(value).toString()
                         : value;
                 }));
             } catch (error) {

@@ -6,9 +6,9 @@
                     <v-col cols="9" class="d-flex flex-column">
                         <div v-if="selectedFiles.length > 0" class="text-subtitle-1 py-2 bg-grey-lighten-4">
                             <v-tabs v-model="activeTab" density="compact" show-arrows>
-                                <v-tab 
-                                    v-for="file in selectedFiles" 
-                                    :key="file.id" 
+                                <v-tab
+                                    v-for="file in selectedFiles"
+                                    :key="file.id"
                                     :value="file.id"
                                     class="pr-1"
                                 >
@@ -27,14 +27,14 @@
                         </div>
                         <div class="flex-grow-1 d-flex overflow-hidden">
                             <template v-if="selectedFiles.length > 0">
-                                <v-ace-editor 
-                                    :options="{ useWorker: false }" 
-                                    showPrintMargin="false" 
-                                    useWorker="false" 
-                                    readonly 
-                                    :value="selectedFileContent" 
-                                    lang="solidity" 
-                                    theme="chrome" 
+                                <v-ace-editor
+                                    :options="{ useWorker: false }"
+                                    showPrintMargin="false"
+                                    useWorker="false"
+                                    readonly
+                                    :value="selectedFileContent"
+                                    lang="solidity"
+                                    theme="chrome"
                                     class="flex-grow-1 editor-container"
                                 ></v-ace-editor>
                             </template>
@@ -60,7 +60,7 @@
                             </div>
                             <v-divider class="mb-2"></v-divider>
                             <div class="flex-grow-1 file-explorer-container">
-                                <ContractFileExplorer 
+                                <ContractFileExplorer
                                     ref="fileExplorer"
                                     :sources="sources"
                                     :selected-file="selectedFile"
@@ -110,12 +110,12 @@ const fileExplorer = ref(null);
 // Find and open first file on mount
 const openFirstFile = () => {
     if (props.sources.length === 0 || selectedFiles.value.length > 0) return;
-    
+
     // Find files at the root level (no '/' in the path)
     const rootFiles = props.sources
         .filter(source => !source.fileName.includes('/'))
         .sort((a, b) => a.fileName.localeCompare(b.fileName));
-    
+
     // If there are root files, open the first one
     const firstFile = rootFiles[0];
     if (firstFile) {
@@ -150,16 +150,16 @@ watch(() => props.selectedFile, (newFile) => {
 // Computed properties
 const selectedFileContent = computed(() => {
     if (selectedFiles.value.length === 0) return '';
-    
+
     // Find the selected file by its ID (activeTab contains the file ID)
     const selectedFile = selectedFiles.value.find(f => f.id === activeTab.value);
     if (!selectedFile) return '';
-    
+
     // First try to get content from the selectedFiles array
     if (selectedFile.content) {
         return selectedFile.content;
     }
-    
+
     // Fallback to sources array if content is not in selectedFiles
     const file = props.sources.find(s => s.fileName === selectedFile.id);
     return file ? file.content : '';
@@ -183,7 +183,7 @@ const handleFileSelect = (files) => {
 
     // Check if the file is already open
     const existingIndex = selectedFiles.value.findIndex(f => f.id === newFile.id);
-    
+
     if (existingIndex >= 0) {
         // If file is already open, just switch to its tab
         activeTab.value = newFile.id;

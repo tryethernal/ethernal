@@ -21,7 +21,7 @@ const initializeTheme = () => {
   /** @type {('light'|'dark'|null)} */
   const savedTheme = localStorage.getItem('theme');
   const validThemes = ['light', 'dark'];
-  
+
   if (savedTheme && validThemes.includes(savedTheme)) {
     // Use validated saved preference
     isDarkMode.value = savedTheme === 'dark';
@@ -29,7 +29,7 @@ const initializeTheme = () => {
     // Fall back to system preference
     isDarkMode.value = mediaQuery.matches;
   }
-  
+
   applyTheme();
 };
 
@@ -38,7 +38,7 @@ const applyTheme = () => {
   const themeName = isDarkMode.value ? 'dark' : 'light';
   theme.global.name.value = themeName;
   localStorage.setItem('theme', themeName);
-  
+
   // Update body class for global theme styles
   if (isDarkMode.value) {
     document.body.classList.add('dark-mode');

@@ -25,12 +25,13 @@ describe('Transaction#safeCreateTransactionTrace', () => {
         tokenTransferBulkCreate = jest.fn(async rows => rows.map((row, i) => ({ id: i + 1, ...row })));
         tokenTransferEventBulkCreate = jest.fn().mockResolvedValue([]);
         stepBulkCreate = jest.fn(async rows => rows);
-        sequelize.transaction = jest.fn(async callback => callback({}));
+        sequelize.transaction = jest.fn(async callback => callback({ LOCK: { UPDATE: 'UPDATE' } }));
         sequelize.models = {
             TokenTransfer: { bulkCreate: tokenTransferBulkCreate },
             TokenTransferEvent: { bulkCreate: tokenTransferEventBulkCreate },
             Contract: { bulkCreate: jest.fn().mockResolvedValue([]) },
-            TransactionTraceStep: { bulkCreate: stepBulkCreate }
+            Transaction: { findOne: jest.fn().mockResolvedValue({ id: 1 }) },
+            TransactionTraceStep: { bulkCreate: stepBulkCreate, findAll: jest.fn().mockResolvedValue([]) }
         };
         transaction = Transaction.build({ id: 1, workspaceId: 2, to: A, blockNumber: 10, timestamp: new Date() });
     });

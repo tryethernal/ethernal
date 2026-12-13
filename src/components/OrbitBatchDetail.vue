@@ -75,7 +75,7 @@ const error = ref(null);
 function loadBatch() {
     loading.value = true;
     error.value = null;
-    
+
     $server.getOrbitBatchDetail(props.batchNumber)
         .then(response => batch.value = response.data)
         .catch(console.log)
@@ -98,14 +98,14 @@ watch(() => props.batchNumber, (batchNumber) => {
     if (batchNumber !== props.batchNumber) {
         batch.value = null;
     }
-    
+
     loadBatch(batchNumber);
 }, { immediate: true });
 
 watch(() => selectedTab.value, (newTab) => {
     const currentPath = router.currentRoute.value.fullPath.split('#')[0];
     let hash = '';
-    
+
     if (newTab === 'blocks') {
         hash = '#blocks';
     } else if (newTab === 'transactions') {

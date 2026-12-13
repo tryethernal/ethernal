@@ -68,12 +68,12 @@ const $server = inject('$server');
 const loading = ref(true);
 const tokens = ref([]);
 const tokenCount = ref(0);
-const currentOptions = ref({ 
-    page: 1, 
-    itemsPerPage: 10, 
-    orderBy: 'timestamp', 
-    order: 'desc', 
-    pattern: 'erc721' 
+const currentOptions = ref({
+    page: 1,
+    itemsPerPage: 10,
+    orderBy: 'timestamp',
+    order: 'desc',
+    pattern: 'erc721'
 });
 
 // Table headers
@@ -94,9 +94,9 @@ const getTokens = async ({ page, itemsPerPage, sortBy } = {}) => {
         return;
     }
 
-    if (currentOptions.value.page === page && 
-        currentOptions.value.itemsPerPage === itemsPerPage && 
-        currentOptions.value.sortBy === sortBy[0].key && 
+    if (currentOptions.value.page === page &&
+        currentOptions.value.itemsPerPage === itemsPerPage &&
+        currentOptions.value.sortBy === sortBy[0].key &&
         currentOptions.value.sort === sortBy[0].order) {
         loading.value = false;
         return;

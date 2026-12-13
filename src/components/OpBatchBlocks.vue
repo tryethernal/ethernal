@@ -9,7 +9,7 @@
 <script setup>
 import BlockList from './BlockList.vue';
 
-const props = defineProps({
+defineProps({
     batchIndex: {
         type: Number,
         required: true

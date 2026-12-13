@@ -127,7 +127,7 @@ router.post('/provision', quicknodeMiddleware, async (req, res) => {
             const apiKey = encrypt(clearApiKey);
             const customer = await stripe.customers.create({ email });
 
-            await db.createUser(randomUUID(), { email, apiKey, plan: 'free', stripeCustomerId: customer.id, passwordHash, passwordSalt, qnId: quicknodeId });
+            await db.createUser(randomUUID(), { email, apiKey, plan: 'free', stripeCustomerId: customer.id, passwordHash, passwordSalt, qnId: quicknodeId }, { source: 'quicknode', flow: 'public' });
             user = await db.findQuicknodeUser(quicknodeId);
         }
 

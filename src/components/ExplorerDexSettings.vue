@@ -133,7 +133,7 @@ export default {
                 explorerId: this.explorerId,
             })
             .then(v2Dex => {
-                if (!!v2Dex) {
+                if (v2Dex) {
                     this.explorer = null;
                     this.loadExplorer();
                 }

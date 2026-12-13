@@ -84,7 +84,7 @@
               <router-link v-if="transaction.blockNumber" style="text-decoration: none;" :to="'/block/' + transaction.blockNumber">{{ commify(transaction.blockNumber) }}</router-link>
               <span v-else>-</span>
               <span v-if="blockConfirmations > 0" class="ml-2 confirmation-text">
-                <v-chip size="small" :color="theme.global.current.value.dark ? 'grey-lighten-1' : 'grey-darken-2'"class="font-weight-medium mr-2" density="comfortable">
+                <v-chip size="small" :color="theme.global.current.value.dark ? 'grey-lighten-1' : 'grey-darken-2'" class="font-weight-medium mr-2" density="comfortable">
                   {{ commify(blockConfirmations) }} Block Confirmations
                 </v-chip>
               </span>
@@ -155,7 +155,7 @@
                 <div class="token-transfers-wrapper">
                   <!-- Token Transfers -->
                   <Compact-Transaction-Token-Transfers
-                    :hash="transaction.hash" 
+                    :hash="transaction.hash"
                     :withTokenData="true"
                     :address="transaction.from"
                     :embedded="true"
@@ -504,7 +504,6 @@
 <script setup>
 import { computed, inject, onErrorCaptured, onMounted, onUnmounted } from 'vue';
 import * as ethers from 'ethers';
-import { useExplorerStore } from '../stores/explorer';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import { getGasPriceFromTransaction } from '../lib/utils';
 import { useTheme } from 'vuetify';
@@ -533,7 +532,6 @@ const $dt = inject('$dt');
 const $pusher = inject('$pusher');
 
 // Stores
-const explorerStore = useExplorerStore();
 const currentWorkspaceStore = useCurrentWorkspaceStore();
 const theme = useTheme();
 
@@ -610,7 +608,7 @@ const txStatus = computed(() => {
     return receipt.status ? 'succeeded' : 'failed';
   }
 
-  if (receipt && receipt.root && receipt.root != '0x' && 
+  if (receipt && receipt.root && receipt.root != '0x' &&
       receipt.cumulativeGasUsed !== undefined && receipt.gasUsed !== undefined &&
       parseInt(receipt.cumulativeGasUsed) >= parseInt(receipt.gasUsed)) {
     return 'succeeded';
@@ -625,7 +623,7 @@ const commify = ethers.utils.commify;
 // Optimize getGasPriceFromTransaction with caching
 const getGasPriceFromTx = (tx) => {
   if (!tx) return '0';
-  
+
   const txId = tx.hash;
   if (!cachedGasPrices.has(txId)) {
     cachedGasPrices.set(txId, getGasPriceFromTransaction(tx));
@@ -636,7 +634,7 @@ const getGasPriceFromTx = (tx) => {
 // Additional methods with optimization
 const calculateBurntFees = () => {
   if (!props.transaction.receipt || !props.transaction.receipt.gasUsed) return '0';
-  
+
   const baseFeePerGas = props.transaction.block.baseFeePerGas || 0;
   const gasUsed = props.transaction.receipt.gasUsed;
   const burntFees = baseFeePerGas * gasUsed;
@@ -646,15 +644,15 @@ const calculateBurntFees = () => {
 
 const calculateTxnSavings = () => {
   if (!props.transaction.receipt || !props.transaction.receipt.gasUsed) return '0';
-  
+
   const gasUsed = props.transaction.receipt.gasUsed;
   const maxFeePerGas = props.transaction.raw.maxFeePerGas;
   const actualGasPrice = getGasPriceFromTx(props.transaction);
-  
+
   const maxPossibleFee = maxFeePerGas * gasUsed;
   const actualFee = actualGasPrice * gasUsed;
   const txnSavings = maxPossibleFee - actualFee;
-  
+
   return $fromWei(txnSavings > 0 ? txnSavings : 0, 'ether', currentWorkspaceStore.chain.token);
 };
 

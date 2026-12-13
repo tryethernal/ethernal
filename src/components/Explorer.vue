@@ -55,7 +55,7 @@ import ExplorerOrbitSettings from './ExplorerOrbitSettings.vue';
 import ExplorerOpSettings from './ExplorerOpSettings.vue';
 
 // Define props
-const props = defineProps({
+defineProps({
     id: {
         type: [String, Number],
         required: true
@@ -73,7 +73,7 @@ const router = useRouter();
 const tab = computed({
     get: () => route.query.tab,
     set: (newTab) => {
-        router.replace({ 
+        router.replace({
             query: { ...route.query, tab: newTab }
         }).catch(() => {});
     }

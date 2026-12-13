@@ -78,7 +78,6 @@
 import { ref, reactive, inject } from 'vue';
 import HashLink from '@/components/HashLink.vue';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
-import { useExplorerStore } from '@/stores/explorer';
 
 // Reactive data
 const loading = ref(false);
@@ -87,12 +86,10 @@ const deposits = ref([]);
 
 const $server = inject('$server');
 const $dt = inject('$dt');
-const $fromWei = inject('$fromWei');
 
 const currentWorkspace = useCurrentWorkspaceStore();
-const explorer = useExplorerStore();
 
-const currentOptions = reactive({ 
+const currentOptions = reactive({
     page: 1,
     itemsPerPage: 10,
     sortBy: [{ key: 'messageNumber', order: 'desc' }]

@@ -84,7 +84,7 @@ function getAccounts({ page, itemsPerPage, sortBy } = {}) {
 
     if (!page || !itemsPerPage || !sortBy || !sortBy.length)
         return loading.value = false;
-    
+
     currentOptions.value = { page, itemsPerPage, sortBy };
 
     $server.getWorkspaceFilteredNativeAccounts({ page, itemsPerPage })

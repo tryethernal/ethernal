@@ -66,7 +66,7 @@ const pageCount = computed(() => Math.ceil(logCount.value / currentOptions.value
 // Methods
 const loadTransactionLogs = async () => {
   if (!props.hash) return;
-  
+
   transactionLogLoading.value = true;
   try {
     const { data: { logs: newLogs, count } } = await $server.getTransactionLogs(props.hash, currentOptions.value);

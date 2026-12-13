@@ -101,7 +101,7 @@
                             </v-list-item-title>
                         </v-list-item>
                     </template>
-                    
+
                     <v-divider class="mx-4 mb-2"></v-divider>
 
                     <v-list-item class="d-flex flex-column flex-sm-row">
@@ -311,9 +311,7 @@
  */
 <script setup>
 import { inject } from 'vue';
-import { useExplorerStore } from '../stores/explorer';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
-import { utils } from 'ethers';
 import HashLink from './HashLink.vue';
 import ExpandableText from './ExpandableText.vue';
 import OrbitBlockStatus from './OrbitBlockStatus.vue';
@@ -331,26 +329,12 @@ const props = defineProps({
 });
 
 // Emits
-const emit = defineEmits(['change-tab']);
+defineEmits(['change-tab']);
 
 // Stores
-const explorerStore = useExplorerStore();
 const currentWorkspaceStore = useCurrentWorkspaceStore();
 
-const l1StatusColors = {
-    pending: 'warning',
-    challenged: 'error',
-    confirmed: 'success',
-};
-
-const l1StatusLabels = {
-    pending: 'Unfinalized',
-    challenged: 'Challenged',
-    confirmed: 'Finalized'
-};
 // Methods
-const commify = utils.commify;
-
 // Calculate gas used percentage with 2 decimal places
 const calculateGasPercentage = (gasUsed, gasLimit) => {
     const percentage = (parseInt(gasUsed) / parseInt(gasLimit)) * 100;
@@ -360,7 +344,7 @@ const calculateGasPercentage = (gasUsed, gasLimit) => {
 // Additional methods with optimization
 const calculateBurntFees = () => {
   if (!props.block.baseFeePerGas || !props.block.gasUsed) return '0';
-  
+
   const baseFeePerGas = props.block.baseFeePerGas || 0;
   const gasUsed = props.block.gasUsed;
   const burntFees = baseFeePerGas * gasUsed;
@@ -373,19 +357,19 @@ const tryDecodeExtraData = (hexData) => {
     try {
         // Remove '0x' prefix if present
         const hex = hexData.startsWith('0x') ? hexData.slice(2) : hexData;
-        
+
         // Convert hex to bytes
         const bytes = new Uint8Array(hex.match(/.{1,2}/g).map(byte => parseInt(byte, 16)));
-        
+
         // Convert bytes to ASCII, filter out non-printable characters
         const decoded = String.fromCharCode.apply(null, bytes)
             .replace(/[^\x20-\x7E]/g, ''); // Keep only printable ASCII chars
-            
+
         // If the decoded string is empty or very short compared to original, return original
         if (!decoded || decoded.length < hex.length / 10) {
             return hexData;
         }
-        
+
         return decoded;
     } catch (error) {
         console.warn('Failed to decode extra data:', error);

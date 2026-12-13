@@ -8,7 +8,7 @@
                 <div>
                     <Tokens-Balance-Diff
                     :balanceChanges="balanceChanges"
-                    :blockNumber="transaction.blockNumber" 
+                    :blockNumber="transaction.blockNumber"
                     :itemsPerPage="itemsPerPage"
                     v-if="balanceChanges.length > 0"
                     />

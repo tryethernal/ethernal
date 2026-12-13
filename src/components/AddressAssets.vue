@@ -37,7 +37,7 @@ import NFTGallery from './NFTGallery.vue';
 import BaseChipGroup from './base/BaseChipGroup.vue';
 
 // Props
-const props = defineProps({
+defineProps({
   address: {
     type: String,
     required: true
@@ -74,4 +74,4 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('hashchange', updateFromHash);
 });
-</script> 
+</script>

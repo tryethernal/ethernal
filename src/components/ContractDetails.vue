@@ -19,8 +19,8 @@
             </div>
 
             <div v-show="activeTab === 'read' || activeTab === 'write'" class="mt-4">
-                <ContractReadWrite 
-                    :contract="contract" 
+                <ContractReadWrite
+                    :contract="contract"
                     :force-tab="activeTab"
                     @update-filtered-counts="onUpdateFilteredCounts" />
             </div>

@@ -6,7 +6,7 @@
             class="mb-4"
         />
         <v-divider class="my-4"></v-divider>
-        
+
         <!-- Skeleton for token info cards -->
         <v-row class="mb-6">
             <v-col cols="12" lg="4">
@@ -81,7 +81,7 @@ const isERC20 = computed(() => {
 });
 
 const isERC721 = computed(() => {
-    return contract.value?.patterns?.includes('erc721') || 
+    return contract.value?.patterns?.includes('erc721') ||
            contract.value?.patterns?.includes('erc1155');
 });
 
@@ -112,4 +112,4 @@ watch(() => props.address, (newAddress) => {
         loadContract(newAddress);
     }
 }, { immediate: true });
-</script> 
+</script>
