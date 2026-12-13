@@ -26,11 +26,52 @@ const authMiddleware = require('../middlewares/auth');
 const workspaceAuth = require('../middlewares/workspaceAuth');
 const { managedError, unmanagedError } = require('../lib/errors');
 
+/**
+ * Tells whether the caller is the owner of a faucet. The owner is decided by who owns the faucet, not by which of
+ * their workspaces the request names: the caller must be really authenticated (workspaceAuth only sets
+ * `authenticated` when the token user owns the named workspace) and either the named workspace is the faucet's own
+ * or the faucet belongs to that same user. A merely claimed workspace never owns anything.
+ * @param {Object} req - Express request, after workspaceAuth
+ * @param {Object} faucet - Faucet with its explorer and workspace loaded
+ * @returns {Promise<boolean>} True if the authenticated caller owns the faucet
+ */
+const isFaucetOwner = async (req, faucet) => {
+    if (!req.query.authenticated || !req.query.firebaseUserId)
+        return false;
+
+    const faucetWorkspace = faucet.explorer && faucet.explorer.workspace;
+    const workspace = req.query.workspace;
+    if (faucetWorkspace && workspace && Number(faucetWorkspace.id) === Number(workspace.id))
+        return true;
+
+    return db.ownFaucet(req.query.firebaseUserId, faucet.id);
+};
+
+/**
+ * Loads a faucet and returns it only when it belongs to the workspace the request was authorized for, or when the
+ * authenticated caller owns it (e.g. an owner of several workspaces viewing a faucet of another one of theirs).
+ * A faucet that is neither is indistinguishable from an unknown one.
+ * @param {Object} req - Express request, after workspaceAuth (`req.query.workspace` is set)
+ * @returns {Promise<Object|null>} The faucet, or null if it does not exist or the caller may not see it
+ */
+const getWorkspaceFaucet = async (req) => {
+    const faucet = await db.getFaucet(req.params.id);
+    const faucetWorkspace = faucet && faucet.explorer && faucet.explorer.workspace;
+    if (!faucetWorkspace)
+        return null;
+
+    const workspace = req.query.workspace;
+    if (workspace && Number(faucetWorkspace.id) === Number(workspace.id))
+        return faucet;
+
+    return await isFaucetOwner(req, faucet) ? faucet : null;
+};
+
 router.get('/:id/transactionHistory', workspaceAuth, async (req, res, next) => {
     const data = req.query;
 
     try {
-        const faucet = await db.getFaucet(req.params.id)
+        const faucet = await getWorkspaceFaucet(req);
         if (!faucet)
             return managedError(new Error('Could not find faucet'), req, res);
 
@@ -49,7 +90,7 @@ router.get('/:id/tokenVolume', workspaceAuth, async (req, res, next) => {
         if (!data.from || !data.to)
             return managedError(new Error('Missing parameter'), req, res);
 
-        const faucet = await db.getFaucet(req.params.id)
+        const faucet = await getWorkspaceFaucet(req);
         if (!faucet)
             return managedError(new Error('Could not find faucet'), req, res);
 
@@ -68,7 +109,7 @@ router.get('/:id/requestVolume', workspaceAuth, async (req, res, next) => {
         if (!data.from || !data.to)
             return managedError(new Error('Missing parameter'), req, res);
 
-        const faucet = await db.getFaucet(req.params.id)
+        const faucet = await getWorkspaceFaucet(req);
         if (!faucet)
             return managedError(new Error('Could not find faucet'), req, res);
 
@@ -149,19 +190,19 @@ router.post('/:id/drip', dripAuth, async (req, res, next) => {
         if (!faucet)
             return managedError(new Error('Could not find faucet'), req, res);
 
-        let rpcServer;
-        if (hasCredentials(req)) {
-            if (!faucet.active && !req.query.authenticated)
-                return managedError(new Error('Could not find faucet'), req, res);
-            rpcServer = req.query.workspace.rpcServer;
-        }
-        else {
-            // Anonymous claim: only an active faucet of a public workspace, found through faucet -> explorer -> workspace
-            const workspace = faucet.explorer && faucet.explorer.workspace;
-            if (!faucet.active || !workspace || workspace.public !== true)
-                return managedError(new Error('Could not find faucet'), req, res);
-            rpcServer = workspace.rpcServer;
-        }
+        // The RPC always comes from the faucet's own workspace, found through faucet -> explorer -> workspace.
+        // The workspace named by the request is never used to pick it. The owner (a really authenticated caller who
+        // owns the faucet, whichever of their workspaces the request names) may test it. Any other request is an
+        // anonymous claim: only an active faucet of a public workspace.
+        const faucetWorkspace = faucet.explorer && faucet.explorer.workspace;
+        if (!faucetWorkspace)
+            return managedError(new Error('Could not find faucet'), req, res);
+
+        const isOwner = hasCredentials(req) && await isFaucetOwner(req, faucet);
+        if (!isOwner && (!faucet.active || faucetWorkspace.public !== true))
+            return managedError(new Error('Could not find faucet'), req, res);
+
+        const rpcServer = faucetWorkspace.rpcServer;
 
         let cooldown = await db.getFaucetCooldown(req.params.id, data.address);
         if (cooldown > 0)
@@ -234,7 +275,7 @@ router.put('/:id/activate', authMiddleware, async (req, res, next) => {
 
 router.get('/:id/balance', workspaceAuth, async (req, res, next) => {
     try {
-        const faucet = await db.getFaucet(req.params.id)
+        const faucet = await getWorkspaceFaucet(req);
         if (!faucet)
             return managedError(new Error('Could not find faucet'), req, res);
         if (!faucet.active && !req.query.authenticated)
