@@ -9,6 +9,15 @@
         title="Ethernal can't sync from your local node"
     >
         {{ message }}
+        <div v-if="permission === 'prompt'" class="mt-3">
+            <v-btn
+                id="lna-connect-button"
+                color="primary"
+                variant="flat"
+                :loading="connecting"
+                @click="connect"
+            >Connect to local node</v-btn>
+        </div>
     </v-alert>
 </template>
 
@@ -23,7 +32,7 @@
 <script setup>
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
-import { getAddressSpace, watchLnaPermission } from '@/lib/localNetworkAccess';
+import { getAddressSpace, watchLnaPermission, requestLnaPermission } from '@/lib/localNetworkAccess';
 
 const messages = {
     denied: 'Your browser is blocking Ethernal from reaching your local network, so blocks from your node can\'t be synced and this dashboard stays empty. Open Site settings for this page (lock icon in the address bar), set Local network and Loopback network to Allow, then reload the page.',
@@ -33,6 +42,7 @@ const messages = {
 const currentWorkspaceStore = useCurrentWorkspaceStore();
 
 const permission = ref('unsupported');
+const connecting = ref(false);
 const message = computed(() => messages[permission.value]);
 
 let stopWatching = null;
@@ -64,6 +74,29 @@ watch(
     },
     { immediate: true }
 );
+
+/**
+ * Click handler of the "Connect to local node" button (only shown while the permission is 'prompt').
+ * Requests the local RPC from the page, in response to the click, so the browser shows its permission prompt.
+ * Once access is granted, restarts browser sync: its worker started before the permission existed, and its
+ * requests may have been refused.
+ */
+async function connect() {
+    const id = watchId;
+    connecting.value = true;
+    try {
+        const state = await requestLnaPermission(currentWorkspaceStore.rpcServer);
+        // Workspace or sync setting changed meanwhile: this answer is stale
+        if (id !== watchId) return;
+        permission.value = state;
+        if (state === 'granted') {
+            currentWorkspaceStore.stopBrowserSync();
+            currentWorkspaceStore.startBrowserSync();
+        }
+    } finally {
+        connecting.value = false;
+    }
+}
 
 onBeforeUnmount(stop);
 </script>

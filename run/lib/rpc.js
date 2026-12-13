@@ -12,7 +12,7 @@ const { Pair, Trade, Route } = require('@uniswap/v2-sdk');
 const { parseTrace, processTrace } = require('./trace');
 const { bulkEnqueue } = require('./queue');
 const logger = require('./logger');
-const { withTimeout, sanitize } = require('../lib/utils');
+const { withTimeout, sanitize, toWeiString } = require('../lib/utils');
 const abiChecker = require('../lib/contract');
 const rpcCapabilityCache = require('./rpcCapabilityCache');
 const { guardRpcUrl } = require('./ssrfGuard');
@@ -615,8 +615,10 @@ class Tracer {
         }
         const failed = reverted || !!step.error;
         const movesValue = !VALUELESS_OPS.includes(String(step.type).toUpperCase());
+        // The value is turned into a decimal string here: sanitize() would parse a hex `value` into a JS number,
+        // which silently rounds anything above 2^53 wei (~0.009 ETH). A decimal string passes through it untouched.
         this.parsedTrace.push(sanitize({
-            value: failed || !movesValue ? null : step.value,
+            value: failed || !movesValue ? null : toWeiString(step.value),
             op: step.type,
             address: step.to,
             input: step.input,

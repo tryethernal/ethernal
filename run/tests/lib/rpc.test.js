@@ -197,6 +197,33 @@ describe('Tracer', () => {
             expect(Number(steps[0].value)).toEqual(1000000000000000000);
         });
 
+        it('Should keep a value above 2^53 wei exact, as a decimal string (1.5 ETH + 1 wei)', async () => {
+            const steps = await traceWith({ calls: [call({ value: '0x14d1120d7b160001' })] });
+
+            expect(steps[0].value).toBe('1500000000000000001');
+        });
+
+        it('Should keep a value with many significant digits exact', async () => {
+            // 123456789012345678901234567890 wei, well past 2^53 (and past 1e21, where a JS number turns into e-notation)
+            const hex = ethers.BigNumber.from('123456789012345678901234567890').toHexString();
+            const steps = await traceWith({ calls: [call({ value: hex })] });
+
+            expect(steps[0].value).toBe('123456789012345678901234567890');
+        });
+
+        it('Should keep a value just above 2^53 exact', async () => {
+            // 2^53 + 1 = 9007199254740993
+            const steps = await traceWith({ calls: [call({ value: '0x20000000000001' })] });
+
+            expect(steps[0].value).toBe('9007199254740993');
+        });
+
+        it('Should keep a zero value as "0" and leave a missing value out', async () => {
+            const steps = await traceWith({ calls: [call({ value: '0x0' }), call({ value: undefined })] });
+
+            expect(steps.map(s => s.value)).toEqual(['0', undefined]);
+        });
+
         it('Should keep a reverted call in the trace but without a value', async () => {
             const steps = await traceWith({ calls: [call({ error: 'execution reverted', output: '0x08c379a0' })] });
 

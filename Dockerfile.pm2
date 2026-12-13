@@ -15,4 +15,7 @@ CMD ["yarn", "run", "start:dev"]
 
 FROM base AS prod
 RUN yarn --prod
+# Every Node process on this machine (pm2 daemon, sync process, log listeners) refuses private/internal RPC destinations
+# Memory cap previously set as a Fly secret: keep it here so a NODE_OPTIONS secret is not needed (it would replace this whole value)
+ENV NODE_OPTIONS="--max-old-space-size=8192 --require /app/lib/ssrfPreload.js"
 CMD ["yarn", "run", "start"]
