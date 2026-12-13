@@ -64,6 +64,10 @@ const authorizeAnonymous = async (req, res, next, socketId, channel, parsed) => 
     if ((typeof workspaceId !== 'string' && typeof workspaceId !== 'number') || String(workspaceId) !== parsed.workspaceId)
         return res.status(403).send('Channel not allowed');
 
+    // workspaces.id is a Postgres INTEGER: a larger id can't exist and would make the lookup throw
+    if (Number(parsed.workspaceId) > 2147483647)
+        return res.status(403).send('Channel not allowed');
+
     if (!(await db.isWorkspacePublic(parsed.workspaceId)))
         return res.status(403).send('Channel not allowed');
 

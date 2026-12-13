@@ -148,6 +148,13 @@ describe(`POST ${BASE_URL}/authorization`, () => {
             expect(workspaceAuth).not.toHaveBeenCalled();
         });
 
+        it('Should refuse a workspace id too large to exist without querying the database', async () => {
+            const { status } = await anonymous('private-blocks;workspace=99999999999', '99999999999');
+
+            expect(status).toEqual(403);
+            expect(db.isWorkspacePublic).not.toHaveBeenCalled();
+        });
+
         it.each([
             'private-blocks;workspace=1',
             'private-transactions;workspace=1',
