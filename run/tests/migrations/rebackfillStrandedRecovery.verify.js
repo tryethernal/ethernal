@@ -40,6 +40,12 @@ const ROWS = [
         throw new Error('DATABASE_URL is required (a throwaway Postgres)');
 
     const sequelize = new Sequelize(process.env.DATABASE_URL, { logging: false });
+    /**
+     * Runs a SELECT against the throwaway database.
+     * @param {string} sql - Query text
+     * @param {Object} [replacements] - Named replacements
+     * @returns {Promise<Object[]>} Result rows
+     */
     const q = (sql, replacements) => sequelize.query(sql, { replacements, type: Sequelize.QueryTypes.SELECT });
 
     await sequelize.query(`
@@ -68,12 +74,21 @@ const ROWS = [
             );
     }
 
+    /**
+     * Reads every seeded explorer's check date and update time.
+     * @returns {Promise<Object[]>} Rows ordered by id
+     */
     const snapshot = () => q(`SELECT name, "nextRecoveryCheckAt" AS at, "updatedAt" AS upd FROM explorers ORDER BY id`);
     const before = await snapshot();
     await migration.up(sequelize.getQueryInterface());
     const after = await snapshot();
 
     let failures = 0;
+    /**
+     * Formats a date for the report table.
+     * @param {Date|null} d - Date or null
+     * @returns {string} ISO string or 'NULL'
+     */
     const iso = d => d ? d.toISOString() : 'NULL';
     console.log('| row | check date before | check date after | updatedAt moved | outcome | expected |');
     console.log('|---|---|---|---|---|---|');

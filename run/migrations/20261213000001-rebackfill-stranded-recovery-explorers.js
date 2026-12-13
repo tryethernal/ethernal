@@ -40,6 +40,13 @@ const OWNER_HAS_BUILDBEAR = `EXISTS (
 )`;
 
 module.exports = {
+    /**
+     * Schedules a staggered recovery check for stranded paid explorers and
+     * clears the scheduled checks of BuildBear-owned explorers.
+     * @param {import('sequelize').QueryInterface} queryInterface - Sequelize query interface
+     * @returns {Promise<void>}
+     * @throws {Error} If either UPDATE fails
+     */
     async up(queryInterface) {
         await queryInterface.sequelize.query(`
             UPDATE explorers e
@@ -65,6 +72,10 @@ module.exports = {
         `);
     },
 
+    /**
+     * No-op rollback.
+     * @returns {Promise<void>}
+     */
     async down() {
         // No-op: we have no record of which rows were NULL before or which
         // dates were cleared, and both changes are safe to leave in place.
