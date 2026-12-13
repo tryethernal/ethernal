@@ -1652,6 +1652,8 @@ describe(`POST ${BASE_URL}`, () => {
 });
 
 describe(`GET ${BASE_URL}/search`, () => {
+    const PUBLIC_WORKSPACE = { id: 12, public: true, storageEnabled: true };
+
     it('Should return a 200 if this is admin domain', (done) => {
         request.get(`${BASE_URL}/search?domain=ethernal.com`)
             .expect(200)
@@ -1661,7 +1663,8 @@ describe(`GET ${BASE_URL}/search`, () => {
     it('Should return adsEnabled at false if capabilities.adsEnabled is false', (done) => {
         jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({
             stripeSubscription: { stripePlan: { capabilities: { adsEnabled: false }}},
-            slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}}
+            slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}},
+            workspace: PUBLIC_WORKSPACE
         });
         request.get(`${BASE_URL}/search?domain=ethernal.ethernal.com`)
             .expect(200)
@@ -1669,6 +1672,7 @@ describe(`GET ${BASE_URL}/search`, () => {
                 expect(body).toEqual({
                     explorer: { token: 'ether', slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}},
                         adsEnabled: false,
+                        workspace: PUBLIC_WORKSPACE,
                         totalSupply: null,
                         syncStoppedAt: null,
                         mainDomain: 'ethernal.com'
@@ -1682,6 +1686,7 @@ describe(`GET ${BASE_URL}/search`, () => {
         jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({
             stripeSubscription: { stripePlan: { capabilities: { totalSupply: true }}},
             slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}},
+            workspace: PUBLIC_WORKSPACE,
             totalSupply: '1'
         });
         request.get(`${BASE_URL}/search?domain=ethernal.ethernal.com`)
@@ -1690,6 +1695,7 @@ describe(`GET ${BASE_URL}/search`, () => {
                 expect(body).toEqual({
                     explorer: { token: 'ether', totalSupply: '1', slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}},
                         adsEnabled: true,
+                        workspace: PUBLIC_WORKSPACE,
                         syncStoppedAt: null,
                         mainDomain: 'ethernal.com'
                     }
@@ -1701,7 +1707,8 @@ describe(`GET ${BASE_URL}/search`, () => {
     it('Should return the correct explorer if this is a base subdomain', (done) => {
         jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({
             stripeSubscription: { stripePlan: { capabilities: { nativeToken: true }}},
-            slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}}
+            slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}},
+            workspace: PUBLIC_WORKSPACE
         });
         request.get(`${BASE_URL}/search?domain=ethernal.ethernal.com`)
             .expect(200)
@@ -1710,6 +1717,7 @@ describe(`GET ${BASE_URL}/search`, () => {
                     explorer: {
                         totalSupply: null, slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}},
                         adsEnabled: true,
+                        workspace: PUBLIC_WORKSPACE,
                         syncStoppedAt: null,
                         mainDomain: 'ethernal.com'
                     }
@@ -1721,7 +1729,8 @@ describe(`GET ${BASE_URL}/search`, () => {
     it('Should return the corresponding explorer when passed a domain', (done) => {
         jest.spyOn(db, 'getPublicExplorerParamsByDomain').mockResolvedValueOnce({
             stripeSubscription: { stripePlan: { capabilities: { nativeToken: true, totalSupply: '1' }}},
-            slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}}
+            slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}},
+            workspace: PUBLIC_WORKSPACE
         });
         request.get(`${BASE_URL}/search?domain=explorer.domain.com`)
             .expect(200)
@@ -1730,6 +1739,7 @@ describe(`GET ${BASE_URL}/search`, () => {
                     explorer: {
                         slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}},
                         adsEnabled: true,
+                        workspace: PUBLIC_WORKSPACE,
                         syncStoppedAt: null,
                         mainDomain: 'ethernal.com'
                     }
@@ -1748,6 +1758,71 @@ describe(`GET ${BASE_URL}/search`, () => {
             });
     });
 
+    it('Should not expose the admin user id nor the workspace name', async () => {
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({
+            stripeSubscription: { stripePlan: { capabilities: {}}},
+            slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}},
+            admin: { firebaseUserId: 'secret-firebase-id' },
+            workspace: { ...PUBLIC_WORKSPACE, name: 'secret-workspace-name' }
+        });
+
+        const { body, text } = await request.get(`${BASE_URL}/search?domain=ethernal.ethernal.com`).expect(200);
+
+        expect(body.explorer.admin).toBeUndefined();
+        expect(body.explorer.workspace).toEqual(PUBLIC_WORKSPACE);
+        expect(text).not.toContain('secret-firebase-id');
+        expect(text).not.toContain('secret-workspace-name');
+    });
+
+    describe('private workspace', () => {
+        const privateExplorer = (overrides = {}) => ({
+            stripeSubscription: { stripePlan: { capabilities: {}}},
+            slug: 'ethernal', name: 'Ethernal Explorer', themes: { light: {}},
+            rpcServer: 'http://secret-rpc.internal:8545',
+            admin: { firebaseUserId: 'secret-firebase-id' },
+            workspace: { id: 12, name: 'secret-workspace-name', public: false, defaultAccount: '0xsecretaccount', functions: [{ function: 'secretFunction' }] },
+            ...overrides
+        });
+        const notFound = { error: "Couldn't find explorer.", mainDomain: 'ethernal.com' };
+
+        it('Should return nothing for an explorer found by slug', async () => {
+            jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce(privateExplorer());
+
+            const { body, text } = await request.get(`${BASE_URL}/search?domain=ethernal.ethernal.com`).expect(400);
+
+            expect(body).toEqual(notFound);
+            expect(text).not.toContain('secret');
+        });
+
+        it('Should return nothing for an explorer found by custom domain', async () => {
+            jest.spyOn(db, 'getPublicExplorerParamsByDomain').mockResolvedValueOnce(privateExplorer());
+
+            const { body, text } = await request.get(`${BASE_URL}/search?domain=explorer.domain.com`).expect(400);
+
+            expect(body).toEqual(notFound);
+            expect(text).not.toContain('secret');
+        });
+
+        it('Should return nothing for a private explorer that stopped syncing', async () => {
+            jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce(privateExplorer({
+                stripeSubscription: null, syncStoppedAt: '2026-12-18T10:00:00.000Z'
+            }));
+
+            const { body } = await request.get(`${BASE_URL}/search?domain=ethernal.ethernal.com`).expect(400);
+
+            expect(body).toEqual(notFound);
+            expect(db.getStripePlan).not.toHaveBeenCalled();
+        });
+
+        it('Should return nothing for an explorer without a workspace', async () => {
+            jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce(privateExplorer({ workspace: undefined }));
+
+            const { body } = await request.get(`${BASE_URL}/search?domain=ethernal.ethernal.com`).expect(400);
+
+            expect(body).toEqual(notFound);
+        });
+    });
+
     describe('explorer that stopped syncing', () => {
         const STOPPED_AT = '2026-12-18T10:00:00.000Z';
         const starterPlan = { slug: 'free', capabilities: { customDomain: false, branding: false, nativeToken: false, totalSupply: false }};
@@ -1756,6 +1831,7 @@ describe(`GET ${BASE_URL}/search`, () => {
             syncStoppedAt: STOPPED_AT,
             slug: 'ethernal', name: 'Ethernal Explorer',
             token: 'KES', totalSupply: '1000',
+            workspace: PUBLIC_WORKSPACE,
             themes: { light: { primary: '#ff0000' }, banner: 'my banner' },
             ...overrides
         });
@@ -1808,6 +1884,21 @@ describe(`GET ${BASE_URL}/search`, () => {
             const { body } = await request.get(`${BASE_URL}/search?domain=ethernal.ethernal.com`).expect(400);
 
             expect(body).toEqual({ error: 'This explorer is not active.', mainDomain: 'ethernal.com' });
+        });
+
+        it('Should still serve it, without the admin user id nor the workspace name', async () => {
+            jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce(notSyncingExplorer({
+                admin: { firebaseUserId: 'secret-firebase-id' },
+                workspace: { ...PUBLIC_WORKSPACE, name: 'secret-workspace-name' }
+            }));
+            jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(starterPlan);
+
+            const { body, text } = await request.get(`${BASE_URL}/search?domain=ethernal.ethernal.com`).expect(200);
+
+            expect(body.explorer.syncStoppedAt).toEqual(STOPPED_AT);
+            expect(body.explorer.workspace).toEqual(PUBLIC_WORKSPACE);
+            expect(text).not.toContain('secret-firebase-id');
+            expect(text).not.toContain('secret-workspace-name');
         });
 
         it('Should return no notice for an explorer with a subscription, even if a marker is left over', async () => {

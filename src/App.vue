@@ -266,10 +266,10 @@ function setupPublicExplorer(explorer) {
                 }
             });
     }
+    // The search endpoint serves neither the admin user id nor the workspace name: public data is requested without them
+    // and the API resolves the explorer from the request host.
     initWorkspace({
-        firebaseUserId: explorer.admin.firebaseUserId,
         public: explorer.workspace.public,
-        name: explorer.workspace.name,
         networkId: explorer.chainId,
         rpcServer: explorer.rpcServer,
         storageEnabled: explorer.workspace.storageEnabled,
