@@ -18,7 +18,7 @@
                         </router-link>
                     </div>
                     <router-link v-else class="text-decoration-none text-h6 text-primary" :to="'/overview'">
-                        {{ currentWorkspaceStore.name || 'Ethernal' }}
+                        {{ currentWorkspaceStore.name || explorerStore.name || 'Ethernal' }}
                     </router-link>
                 </v-list-item>
 
@@ -226,7 +226,7 @@
 
                 <!-- Wallet Section -->
                 <v-list-item>
-                    <WalletConnector v-if="currentWorkspaceStore.id" :key="2" />
+                    <WalletConnector v-if="currentWorkspaceStore.id && currentWorkspaceStore.networkId" :key="2" />
                 </v-list-item>
             </v-list>
         </v-navigation-drawer>
@@ -241,7 +241,7 @@
                         </router-link>
                     </div>
                     <router-link v-else class="text-decoration-none text-h6 text-primary" :to="'/overview'">
-                        {{ currentWorkspaceStore.name || 'Ethernal' }}
+                        {{ currentWorkspaceStore.name || explorerStore.name || 'Ethernal' }}
                     </router-link>
                 </div>
 
@@ -538,7 +538,7 @@
 
                     <v-divider vertical class="my-4 mr-4"></v-divider>
 
-                    <WalletConnector v-if="currentWorkspaceStore.id" :key="2" />
+                    <WalletConnector v-if="currentWorkspaceStore.id && currentWorkspaceStore.networkId" :key="2" />
                 </div>
             </v-container>
         </v-app-bar>

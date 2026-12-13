@@ -50,6 +50,7 @@ describe('Settings.vue', () => {
 
     it('Should let the user update general options', async () => {
         const updateWorkspaceSettingsMock = vi.spyOn(server, 'updateWorkspaceSettings');
+        vi.spyOn(server, 'initRpcServer').mockResolvedValueOnce({ rpcServer: 'http://localhost:1234', networkId: 31337, settings: {} });
         vi.spyOn(server, 'getImportedAccounts')
             .mockResolvedValueOnce({ data: [{ address: '0x123', balance: 100, share: 0.1, transaction_count: 10 }]});
 
@@ -73,11 +74,41 @@ describe('Settings.vue', () => {
         await wrapper.find('#updateOptions').trigger('click');
         await flushPromises();
 
-        expect(updateWorkspaceSettingsMock).toHaveBeenCalledWith({ name: 'Hardhat', chain: 'ethereum', rpcServer: 'http://localhost:1234', settings: { defaultAccount: '0x123', gasLimit: null, gasPrice: null }});
+        expect(updateWorkspaceSettingsMock).toHaveBeenCalledWith({ name: 'Hardhat', networkId: 31337, chain: 'ethereum', rpcServer: 'http://localhost:1234', settings: { defaultAccount: '0x123', gasLimit: null, gasPrice: null }});
+    });
+
+    it('Should keep the chain id read from the node when saving the workspace (Ganache: 1337, not net_version 5777)', async () => {
+        const updateWorkspaceSettingsMock = vi.spyOn(server, 'updateWorkspaceSettings');
+        vi.spyOn(server, 'initRpcServer').mockResolvedValueOnce({ rpcServer: 'http://localhost:7545', networkId: 1337, settings: {} });
+        vi.spyOn(server, 'getImportedAccounts')
+            .mockResolvedValueOnce({ data: [{ address: '0x123', balance: 100, share: 0.1, transaction_count: 10 }]});
+
+        const wrapper = mount(Settings, {
+            global: {
+                stubs: ['Workspace-List', 'Billing', 'Account'],
+                plugins: [createTestingPinia({
+                    initialState: {
+                        currentWorkspace: { id: 1, name: 'Ganache', rpcServer: 'http://localhost:7545', networkId: 5777, defaultAccount: '0x123' },
+                    }
+                })],
+                mocks: {
+                    $route: { query: { tab: 'workspace' }}
+                }
+            }
+        });
+        await flushPromises();
+
+        await wrapper.find('#chain').setValue('ethereum');
+        await wrapper.find('#updateOptions').trigger('click');
+        await flushPromises();
+
+        expect(updateWorkspaceSettingsMock).toHaveBeenCalledWith(expect.objectContaining({ name: 'Ganache', networkId: 1337 }));
+        expect(useCurrentWorkspaceStore().updateCurrentWorkspace).toHaveBeenCalledWith(expect.objectContaining({ networkId: 1337 }));
     });
 
     it('Should let the user update call options', async () => {
         const updateWorkspaceSettingsMock = vi.spyOn(server, 'updateWorkspaceSettings');
+        vi.spyOn(server, 'initRpcServer').mockResolvedValueOnce({ rpcServer: 'http://localhost:8545', networkId: 31337, settings: {} });
         vi.spyOn(server, 'getImportedAccounts')
             .mockResolvedValueOnce({ data: [{ address: '0x123', balance: 100, share: 0.1, transaction_count: 10 }]});
 
@@ -103,7 +134,7 @@ describe('Settings.vue', () => {
         await wrapper.find('#updateCallOptions').trigger('click');
         await flushPromises();
 
-        expect(updateWorkspaceSettingsMock).toHaveBeenCalledWith({ name: 'Hardhat', chain: 'ethereum', rpcServer: 'http://localhost:8545', settings: { defaultAccount: '0x123', gasPrice: '1234', gasLimit: '12345' }});
+        expect(updateWorkspaceSettingsMock).toHaveBeenCalledWith({ name: 'Hardhat', networkId: 31337, chain: 'ethereum', rpcServer: 'http://localhost:8545', settings: { defaultAccount: '0x123', gasPrice: '1234', gasLimit: '12345' }});
     });
 
     it('Should let the user reset the workspace', async () => {

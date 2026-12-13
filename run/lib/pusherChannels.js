@@ -30,6 +30,25 @@ const CHANNEL_TYPES = {
 const SENTRY_PIPELINE_CHANNEL = 'private-sentry-pipeline';
 
 /**
+ * Channel types an anonymous visitor of a public explorer may subscribe to: the ones whose payload
+ * (block numbers, transaction hashes/states/addresses, gas price, empty "something changed" signals)
+ * is already shown by the public explorer pages. Explicit list: a new channel type is refused for
+ * anonymous callers until it is added here.
+ * Left out on purpose: private-accounts (imported accounts), private-processableTransactions and
+ * private-failedTransactions (only used by the owner's browser sync, the latter carries a full receipt),
+ * private-cache-users (user and billing data), private-sentry-pipeline.
+ */
+const ANONYMOUS_CHANNEL_TYPES = [
+    'private-blocks',
+    'private-transactions',
+    'private-contracts',
+    'private-contractLog',
+    'private-tokens',
+    'private-nft',
+    'private-cache-block-events'
+];
+
+/**
  * Parses a channel name against the allow-list.
  * @param {*} channelName - Channel name sent by the client
  * @returns {{ kind: 'workspace', type: string, workspaceId: string }
@@ -82,4 +101,11 @@ const parseChannel = (channelName) => {
         { kind: 'user', type, userId: values.id };
 };
 
-module.exports = { parseChannel };
+/**
+ * Tells whether an anonymous caller may be authorized for a parsed channel (before the workspace is checked).
+ * @param {{ kind: string, type: string }|null} parsed - Result of parseChannel
+ * @returns {boolean} True only for workspace channels of a type in the anonymous allow-list
+ */
+const isAnonymousChannel = (parsed) => !!parsed && parsed.kind == 'workspace' && ANONYMOUS_CHANNEL_TYPES.includes(parsed.type);
+
+module.exports = { parseChannel, isAnonymousChannel };

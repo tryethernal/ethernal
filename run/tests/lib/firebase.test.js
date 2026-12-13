@@ -4009,3 +4009,26 @@ describe('getFailedProcessableTransactions', () => {
             })
     });
 });
+
+describe('isWorkspacePublic', () => {
+    it('Should be true for a public workspace, read from the database', async () => {
+        Workspace.findByPk.mockResolvedValueOnce({ id: 1, public: true });
+
+        expect(await db.isWorkspacePublic(1)).toBe(true);
+        expect(Workspace.findByPk).toHaveBeenCalledWith(1, { attributes: ['id', 'public'] });
+    });
+
+    it.each([
+        ['private', { id: 1, public: false }],
+        ['public flag missing', { id: 1 }],
+        ['unknown', null]
+    ])('Should be false for a workspace that is %s', async (_label, row) => {
+        Workspace.findByPk.mockResolvedValueOnce(row);
+
+        expect(await db.isWorkspacePublic(1)).toBe(false);
+    });
+
+    it('Should throw without a workspace id', async () => {
+        await expect(db.isWorkspacePublic()).rejects.toThrow('Missing parameter');
+    });
+});

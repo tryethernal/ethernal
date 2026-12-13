@@ -109,8 +109,36 @@ router.get('/:id/privateKey', authMiddleware, async (req, res, next) => {
     }
 });
 
-router.post('/:id/drip', workspaceAuth, async (req, res, next) => {
-    const data = req.body.data;
+/**
+ * Tells whether a drip request carries credentials: a Bearer token, a Firebase token, a user id or a workspace name.
+ * Those requests are authorized by workspaceAuth, as before. Requests without any are public visitors claiming tokens.
+ * @param {Object} req - Express request
+ * @returns {boolean} True if the request carries credentials
+ */
+const hasCredentials = (req) => {
+    const data = req.body.data || {};
+    return !!(req.headers['authorization'] || req.body.firebaseAuthToken || data.firebaseAuthToken || data.firebaseUserId || data.workspace || req.query.workspace || req.query.firebaseUserId);
+};
+
+/**
+ * Authorization of the drip route. A request with credentials goes through workspaceAuth (the owner testing
+ * their faucet). A request without any is anonymous: it is never trusted to name a workspace, its workspace is
+ * resolved from the faucet itself in the handler, and it is never "authenticated".
+ * @param {Object} req - Express request
+ * @param {Object} res - Express response
+ * @param {Function} next - Express next callback
+ * @returns {void}
+ */
+const dripAuth = (req, res, next) => {
+    if (hasCredentials(req))
+        return workspaceAuth(req, res, next);
+
+    req.query.authenticated = false;
+    next();
+};
+
+router.post('/:id/drip', dripAuth, async (req, res, next) => {
+    const data = req.body.data || {};
     let lock, isLockAcquired;
 
     try {
@@ -120,8 +148,20 @@ router.post('/:id/drip', workspaceAuth, async (req, res, next) => {
         const faucet = await db.getFaucet(req.params.id)
         if (!faucet)
             return managedError(new Error('Could not find faucet'), req, res);
-        if (!faucet.active && !req.query.authenticated)
-            return managedError(new Error('Could not find faucet'), req, res);
+
+        let rpcServer;
+        if (hasCredentials(req)) {
+            if (!faucet.active && !req.query.authenticated)
+                return managedError(new Error('Could not find faucet'), req, res);
+            rpcServer = req.query.workspace.rpcServer;
+        }
+        else {
+            // Anonymous claim: only an active faucet of a public workspace, found through faucet -> explorer -> workspace
+            const workspace = faucet.explorer && faucet.explorer.workspace;
+            if (!faucet.active || !workspace || workspace.public !== true)
+                return managedError(new Error('Could not find faucet'), req, res);
+            rpcServer = workspace.rpcServer;
+        }
 
         let cooldown = await db.getFaucetCooldown(req.params.id, data.address);
         if (cooldown > 0)
@@ -139,7 +179,7 @@ router.post('/:id/drip', workspaceAuth, async (req, res, next) => {
         if (!privateKey)
             return managedError(new Error('Could not obtain faucet private key. Please retry.'), req, res);
 
-        const walletConnector = new WalletConnector(req.query.workspace.rpcServer, privateKey);
+        const walletConnector = new WalletConnector(rpcServer, privateKey);
 
         let tx;
         try {

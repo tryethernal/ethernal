@@ -140,7 +140,7 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
     it('Should throw an error if faucet does not exists', (done) => {
         jest.spyOn(db, 'getFaucet').mockResolvedValueOnce(null);
         request.post(`${BASE_URL}/1/drip`)
-            .send({ data: { address: '0x123' }})
+            .send({ data: { address: '0x123', firebaseUserId: '123', workspace: 'My Workspace' }})
             .expect(400)
             .then(({ text }) => {
                 expect(text).toEqual('Could not find faucet');
@@ -151,7 +151,7 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
     it('Should throw an error if faucet is not active', (done) => {
         jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: false });
         request.post(`${BASE_URL}/1/drip`)
-            .send({ data: { address: '0x123' }})
+            .send({ data: { address: '0x123', firebaseUserId: '123', workspace: 'My Workspace' }})
             .expect(400)
             .then(({ text }) => {
                 expect(text).toEqual('Could not find faucet');
@@ -163,7 +163,7 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
         jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ active: true });
         jest.spyOn(db, 'getFaucetCooldown').mockResolvedValueOnce(120);
         request.post(`${BASE_URL}/1/drip`)
-            .send({ data: { address: '0x123' }})
+            .send({ data: { address: '0x123', firebaseUserId: '123', workspace: 'My Workspace' }})
             .expect(400)
             .then(({ text }) => {
                 expect(text).toEqual('Too soon to claim more tokens for this address. Try again in 2 hours.');
@@ -178,7 +178,7 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
             acquire: jest.fn().mockResolvedValue(false)
         }));
         request.post(`${BASE_URL}/1/drip`)
-            .send({ data: { address: '0x123' }})
+            .send({ data: { address: '0x123', firebaseUserId: '123', workspace: 'My Workspace' }})
             .expect(400)
             .then(({ text }) => {
                 expect(text).toEqual('We are still processing a request for this address. Please try again in a few seconds.');
@@ -191,7 +191,7 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
         jest.spyOn(db, 'getFaucetCooldown').mockResolvedValueOnce(0);
         jest.spyOn(db, 'getFaucetPrivateKey').mockResolvedValueOnce(null);
         request.post(`${BASE_URL}/1/drip`)
-            .send({ data: { address: '0x123' }})
+            .send({ data: { address: '0x123', firebaseUserId: '123', workspace: 'My Workspace' }})
             .expect(400)
             .then(({ text }) => {
                 expect(text).toEqual('Could not obtain faucet private key. Please retry.');
@@ -207,7 +207,7 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
             send: jest.fn().mockRejectedValue({ code: 'INSUFFICIENT_FUNDS' })
         }));
         request.post(`${BASE_URL}/1/drip`)
-            .send({ data: { address: '0x123' }})
+            .send({ data: { address: '0x123', firebaseUserId: '123', workspace: 'My Workspace' }})
             .expect(400)
             .then(({ text }) => {
                 expect(text).toEqual('Insufficient funds. Refill the faucet and try again.');
@@ -223,7 +223,7 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
             send: jest.fn().mockResolvedValue({})
         }));
         request.post(`${BASE_URL}/1/drip`)
-            .send({ data: { address: '0x123' }})
+            .send({ data: { address: '0x123', firebaseUserId: '123', workspace: 'My Workspace' }})
             .expect(400)
             .then(({ text }) => {
                 expect(text).toEqual("Couldn't create transaction. Please retry.");
@@ -238,12 +238,84 @@ describe(`POST ${BASE_URL}/:id/drip`, () => {
             .mockResolvedValueOnce(120);
         jest.spyOn(db, 'getFaucetPrivateKey').mockResolvedValueOnce('0x123');
         request.post(`${BASE_URL}/1/drip`)
-            .send({ data: { address: '0x123' }})
+            .send({ data: { address: '0x123', firebaseUserId: '123', workspace: 'My Workspace' }})
             .expect(200)
             .then(({ body }) => {
                 expect(body).toEqual({ hash: '0x123', cooldown: 120 });
                 done();
             });
+    });
+});
+
+describe(`POST ${BASE_URL}/:id/drip without credentials (public explorer visitor)`, () => {
+    const publicFaucet = (overrides = {}, workspace = {}) => ({
+        id: 1,
+        active: true,
+        amount: '1000',
+        explorer: { id: 3, workspace: { id: 7, public: true, rpcServer: 'http://public-rpc', ...workspace } },
+        ...overrides
+    });
+
+    it('Should send tokens from the workspace of the faucet, without calling workspaceAuth', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce(publicFaucet());
+        jest.spyOn(db, 'getFaucetCooldown').mockResolvedValueOnce(0).mockResolvedValueOnce(120);
+        jest.spyOn(db, 'getFaucetPrivateKey').mockResolvedValueOnce('0xkey');
+
+        const { status, body } = await request.post(`${BASE_URL}/1/drip`).send({ data: { address: '0xabc' }});
+
+        expect(status).toEqual(200);
+        expect(body).toEqual({ hash: '0x123', cooldown: 120 });
+        expect(workspaceAuth).not.toHaveBeenCalled();
+        expect(WalletConnector).toHaveBeenCalledWith('http://public-rpc', '0xkey');
+        expect(db.createFaucetDrip).toHaveBeenCalledWith('1', '0xabc', '1000', '0x123');
+    });
+
+    it('Should refuse a faucet of a private workspace', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce(publicFaucet({}, { public: false }));
+
+        const { status, text } = await request.post(`${BASE_URL}/1/drip`).send({ data: { address: '0xabc' }});
+
+        expect(status).toEqual(400);
+        expect(text).toEqual('Could not find faucet');
+        expect(WalletConnector).not.toHaveBeenCalled();
+        expect(db.getFaucetPrivateKey).not.toHaveBeenCalled();
+    });
+
+    it('Should refuse a faucet that is not active, even when the request claims to be authenticated', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce(publicFaucet({ active: false }));
+
+        const { status, text } = await request.post(`${BASE_URL}/1/drip?authenticated=true`).send({ data: { address: '0xabc' }});
+
+        expect(status).toEqual(400);
+        expect(text).toEqual('Could not find faucet');
+        expect(WalletConnector).not.toHaveBeenCalled();
+    });
+
+    it('Should refuse a faucet whose explorer has no workspace information', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce({ id: 1, active: true, amount: '1000' });
+
+        const { status } = await request.post(`${BASE_URL}/1/drip`).send({ data: { address: '0xabc' }});
+
+        expect(status).toEqual(400);
+        expect(WalletConnector).not.toHaveBeenCalled();
+    });
+
+    it('Should keep enforcing the cooldown', async () => {
+        jest.spyOn(db, 'getFaucet').mockResolvedValueOnce(publicFaucet());
+        jest.spyOn(db, 'getFaucetCooldown').mockResolvedValueOnce(120);
+
+        const { status, text } = await request.post(`${BASE_URL}/1/drip`).send({ data: { address: '0xabc' }});
+
+        expect(status).toEqual(400);
+        expect(text).toEqual('Too soon to claim more tokens for this address. Try again in 2 hours.');
+        expect(WalletConnector).not.toHaveBeenCalled();
+    });
+
+    it('Should keep requiring an address', async () => {
+        const { status, text } = await request.post(`${BASE_URL}/1/drip`).send({ data: {}});
+
+        expect(status).toEqual(400);
+        expect(text).toEqual('Missing parameters');
     });
 });
 

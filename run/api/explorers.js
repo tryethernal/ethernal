@@ -45,6 +45,7 @@ const { bulkEnqueue } = require('../lib/queue');
 const PM2 = require('../lib/pm2');
 const db = require('../lib/firebase');
 const { isChainAllowed } = require('../lib/chains');
+const { SELF_SERVE_TRIAL_PLAN_SLUGS, SELF_SERVE_REFUSAL_MESSAGE, isSelfServePlan } = require('../lib/selfServePlans');
 const { getSupportedOpNetworks, isOpNetworkSupported } = require('../lib/opNetworks');
 const authMiddleware = require('../middlewares/auth');
 const stripeMiddleware = require('../middlewares/stripe');
@@ -666,6 +667,9 @@ router.post('/:id/startTrial', authMiddleware, async (req, res, next) => {
         if (!plan)
             return managedError(new Error('Could not find plan.'), req, res);
 
+        if (!isSelfServePlan(data.stripePlanSlug, SELF_SERVE_TRIAL_PLAN_SLUGS))
+            return managedError(new Error(SELF_SERVE_REFUSAL_MESSAGE), req, res, 403);
+
         const subscription = await stripe.subscriptions.create({
             customer: user.stripeCustomerId,
             items: [{ price: plan.stripePriceId }],
@@ -927,7 +931,13 @@ router.put('/:id/subscription', [authMiddleware, stripeMiddleware], async (req, 
             return managedError(new Error(`Revert plan cancelation before choosing a new plan.`), req, res);
 
         const stripePlan = await db.getStripePlan(data.newStripePlanSlug);
-        if (!stripePlan || !stripePlan.public)
+        if (!stripePlan)
+            return managedError(new Error(`Can't find plan.`), req, res);
+
+        if (!isSelfServePlan(data.newStripePlanSlug))
+            return managedError(new Error(SELF_SERVE_REFUSAL_MESSAGE), req, res, 403);
+
+        if (!stripePlan.public)
             return managedError(new Error(`Can't find plan.`), req, res);
 
         let subscription;
@@ -980,6 +990,9 @@ router.post('/:id/subscription', [authMiddleware, stripeMiddleware], async (req,
         const stripePlan = await db.getStripePlan(data.planSlug);
         if (!stripePlan)
             return managedError(new Error(`Can't find plan.`), req, res);
+
+        if (!isSelfServePlan(data.planSlug))
+            return managedError(new Error(SELF_SERVE_REFUSAL_MESSAGE), req, res, 403);
 
         if (!stripePlan.capabilities.skipBilling && stripePlan.price > 0)
             return managedError(new Error(`This plan cannot be used via the API at the moment. Start the subscription using the dashboard, or reach out to contact@tryethernal.com.`), req, res);
@@ -1035,7 +1048,13 @@ router.post('/:id/cryptoSubscription', [authMiddleware, stripeMiddleware], async
             return managedError(new Error(`Can't find explorer.`), req, res);
 
         const stripePlan = await db.getStripePlan(data.stripePlanSlug);
-        if (!stripePlan || !stripePlan.public)
+        if (!stripePlan)
+            return managedError(new Error(`Can't find plan.`), req, res);
+
+        if (!isSelfServePlan(data.stripePlanSlug))
+            return managedError(new Error(SELF_SERVE_REFUSAL_MESSAGE), req, res, 403);
+
+        if (!stripePlan.public)
             return managedError(new Error(`Can't find plan.`), req, res);
 
         await stripe.subscriptions.create({
@@ -1251,6 +1270,10 @@ router.post('/', authMiddleware, async (req, res, next) => {
             if (!stripePlan)
                 return managedError(new Error(`Can't find plan.`), req, res);
 
+            // Self-hosted instances (Stripe off) keep any plan name: billing plans mean nothing there.
+            if (!usingDefaultPlan && isStripeEnabled() && !isSelfServePlan(planSlug))
+                return managedError(new Error(SELF_SERVE_REFUSAL_MESSAGE), req, res, 403);
+
             if (usingDefaultPlan || stripePlan.capabilities.skipBilling) {
                 options['subscription'] = {
                     stripePlanId: stripePlan.id,
@@ -1383,7 +1406,9 @@ router.get('/search', async (req, res, next) => {
         if (!explorer)
             explorer = await db.getPublicExplorerParamsByDomain(data.domain); // This method will return null if the current explorer plan doesn't have the "customDomain" capability
 
-        if (!explorer)
+        // Only public workspaces are served. A private one answers exactly like an unknown explorer, before anything
+        // else is read from it, so nothing of its configuration (RPC address, functions...) can leak.
+        if (!explorer || !explorer.workspace || explorer.workspace.public !== true)
             return res.status(400).json({ error: "Couldn't find explorer.", mainDomain: getAppDomain() });
 
         // An explorer that stopped syncing (unpaid trial or cancelled plan) has no subscription but stays online,
@@ -1403,6 +1428,11 @@ router.get('/search', async (req, res, next) => {
         else
             capabilities = explorer.stripeSubscription.stripePlan.capabilities;
 
+        // This endpoint is unauthenticated: the admin user id and the workspace name identify the workspace in the
+        // authenticated API, so they are not served. The frontend reads public data through the request host instead.
+        const workspace = { ...explorer.workspace };
+        delete workspace.name;
+
         const fields = {
             id: explorer.id,
             chainId: explorer.chainId,
@@ -1411,8 +1441,7 @@ router.get('/search', async (req, res, next) => {
             name: explorer.name,
             rpcServer: explorer.rpcServer,
             slug: explorer.slug,
-            admin: explorer.admin,
-            workspace: explorer.workspace,
+            workspace,
             gasAnalyticsEnabled: explorer.gasAnalyticsEnabled,
             displayTopAccounts: explorer.displayTopAccounts,
             isDemo: explorer.isDemo,

@@ -261,6 +261,36 @@ describe('workspaceAuth backward compatibility', () => {
         expect(db.getPublicExplorerParamsBySlug).not.toHaveBeenCalled();
     });
 
+    // Caddy sets apx-incoming-host as a response header only, so a client can send it with any value
+    it('Invariant 4: should refuse an anonymous POST that spoofs the host headers of a public explorer', async () => {
+        const res = makeRes();
+        const next = jest.fn();
+        const req = makeReq({
+            method: 'POST',
+            headers: { host: 'app.ethernal.com', 'apx-incoming-host': 'mychain.ethernal.com', 'x-forwarded-host': 'mychain.ethernal.com' },
+            body: { socket_id: '1.2', channel_name: 'private-blocks;workspace=7' }
+        });
+
+        await workspaceAuth(req, res, next);
+
+        expect(res.status).toHaveBeenCalledWith(401);
+        expect(res.send).toHaveBeenCalledWith('Missing parameter');
+        expect(next).not.toHaveBeenCalled();
+        expect(req.query.workspace).toBeUndefined();
+        expect(db.getPublicExplorerParamsBySlug).not.toHaveBeenCalled();
+    });
+
+    it('Invariant 4: should not resolve a public explorer from an apx-incoming-host header, even on a GET', async () => {
+        const res = makeRes();
+        const next = jest.fn();
+
+        await workspaceAuth(makeReq({ headers: { host: 'app.ethernal.com', 'apx-incoming-host': 'mychain.ethernal.com' } }), res, next);
+
+        expect(res.status).toHaveBeenCalledWith(401);
+        expect(next).not.toHaveBeenCalled();
+        expect(db.getPublicExplorerParamsBySlug).not.toHaveBeenCalledWith('mychain');
+    });
+
     it('Invariant 3: should not use the fallback when the workspace is a non-empty falsy value', async () => {
         const res = makeRes();
         const next = jest.fn();

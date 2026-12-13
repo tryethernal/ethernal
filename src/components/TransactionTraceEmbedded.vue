@@ -35,7 +35,8 @@ export default {
                 this.$server.searchExplorer(window.location.host)
                 .then(({ data: { explorer }}) => {
                     this.explorerStore.updateExplorer(explorer);
-                    this.currentWorkspaceStore.updateCurrentWorkspace({ ...explorer.workspace, firebaseUserId: explorer.admin.firebaseUserId });
+                    this.explorerStore.markPublicPage();
+                    this.currentWorkspaceStore.updateCurrentWorkspace(explorer.workspace);
 
                     this.$server.getTransaction(hash)
                         .then(({ data: { traceSteps }}) => this.traceSteps = traceSteps || [])
