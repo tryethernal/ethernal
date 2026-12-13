@@ -209,7 +209,9 @@ function setupPublicExplorer(explorer) {
     if (currentPath == '/auth')
         return window.location.assign('/overview');
 
-        explorerStore.updateExplorer(explorer);
+    explorerStore.updateExplorer(explorer);
+    // Before initWorkspace: the Pusher client reads it to choose its credentials
+    explorerStore.markPublicPage();
     if (explorer.themes) {
         const lightTheme = explorer.themes.light || {};
         const font = explorer.themes.font;
@@ -266,10 +268,10 @@ function setupPublicExplorer(explorer) {
                 }
             });
     }
+    // The search endpoint serves neither the admin user id nor the workspace name: public data is requested without them
+    // and the API resolves the explorer from the request host.
     initWorkspace({
-        firebaseUserId: explorer.admin.firebaseUserId,
         public: explorer.workspace.public,
-        name: explorer.workspace.name,
         networkId: explorer.chainId,
         rpcServer: explorer.rpcServer,
         storageEnabled: explorer.workspace.storageEnabled,

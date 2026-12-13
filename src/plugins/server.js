@@ -27,6 +27,7 @@ const axios = setupCache(Axios, {
 const CACHE_TTL = 2000;
 
 import { sanitize } from '../lib/utils';
+import { isPublicExplorerPage, anonymizeWorkspaceRequest } from '@/lib/publicExplorer';
 import { parseTrace } from '../lib/trace';
 import { findPatterns, formatErc721Metadata } from '../lib/contract';
 import { ERC721Connector } from '../lib/rpc';
@@ -359,6 +360,10 @@ export default {
 
         axios.interceptors.request.use(
             config => {
+                // On a public explorer page, workspace requests go out anonymously whatever is stored in this origin
+                if (isPublicExplorerPage(explorerStore) && anonymizeWorkspaceRequest(config))
+                    return config;
+
                 const apiToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
                 if (apiToken)
                     config.headers['Authorization'] = `Bearer ${apiToken}`;

@@ -1406,7 +1406,9 @@ router.get('/search', async (req, res, next) => {
         if (!explorer)
             explorer = await db.getPublicExplorerParamsByDomain(data.domain); // This method will return null if the current explorer plan doesn't have the "customDomain" capability
 
-        if (!explorer)
+        // Only public workspaces are served. A private one answers exactly like an unknown explorer, before anything
+        // else is read from it, so nothing of its configuration (RPC address, functions...) can leak.
+        if (!explorer || !explorer.workspace || explorer.workspace.public !== true)
             return res.status(400).json({ error: "Couldn't find explorer.", mainDomain: getAppDomain() });
 
         // An explorer that stopped syncing (unpaid trial or cancelled plan) has no subscription but stays online,
@@ -1426,6 +1428,11 @@ router.get('/search', async (req, res, next) => {
         else
             capabilities = explorer.stripeSubscription.stripePlan.capabilities;
 
+        // This endpoint is unauthenticated: the admin user id and the workspace name identify the workspace in the
+        // authenticated API, so they are not served. The frontend reads public data through the request host instead.
+        const workspace = { ...explorer.workspace };
+        delete workspace.name;
+
         const fields = {
             id: explorer.id,
             chainId: explorer.chainId,
@@ -1434,8 +1441,7 @@ router.get('/search', async (req, res, next) => {
             name: explorer.name,
             rpcServer: explorer.rpcServer,
             slug: explorer.slug,
-            admin: explorer.admin,
-            workspace: explorer.workspace,
+            workspace,
             gasAnalyticsEnabled: explorer.gasAnalyticsEnabled,
             displayTopAccounts: explorer.displayTopAccounts,
             isDemo: explorer.isDemo,

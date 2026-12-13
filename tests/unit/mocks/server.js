@@ -25,6 +25,7 @@ export default {
     getWorkspaces: vi.fn().mockResolvedValue({ data: [] }),
     updateWorkspaceSettings: vi.fn().mockResolvedValue(),
     getTransaction: vi.fn().mockResolvedValue(),
+    searchExplorer: vi.fn(),
     getTransactions: vi.fn(),
     getTokenBalances: vi.fn(),
     getTransactionVolume: vi.fn(),

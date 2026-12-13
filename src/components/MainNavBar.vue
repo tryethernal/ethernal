@@ -18,7 +18,7 @@
                         </router-link>
                     </div>
                     <router-link v-else class="text-decoration-none text-h6 text-primary" :to="'/overview'">
-                        {{ currentWorkspaceStore.name || 'Ethernal' }}
+                        {{ currentWorkspaceStore.name || explorerStore.name || 'Ethernal' }}
                     </router-link>
                 </v-list-item>
 
@@ -241,7 +241,7 @@
                         </router-link>
                     </div>
                     <router-link v-else class="text-decoration-none text-h6 text-primary" :to="'/overview'">
-                        {{ currentWorkspaceStore.name || 'Ethernal' }}
+                        {{ currentWorkspaceStore.name || explorerStore.name || 'Ethernal' }}
                     </router-link>
                 </div>
 

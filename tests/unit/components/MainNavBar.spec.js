@@ -217,6 +217,31 @@ describe('MainNavBar.vue', () => {
         expect(wrapper.html()).toMatchSnapshot();
     });
 
+    it('Should show the explorer name when the workspace has no name', async () => {
+        const wrapper = mount(VApp, {
+            global: {
+                stubs,
+                plugins: [vuetify, router, createTestingPinia({
+                    initialState: {
+                        currentWorkspace: { name: null },
+                        explorer: { name: 'My Explorer' }
+                    }
+                })]
+            },
+            slots: {
+                default: {
+                    render: () => h(MainNavBar, {
+                        mobile: false
+                    })
+                }
+            }
+        });
+        await flushPromises();
+
+        const title = wrapper.find('a.text-h6');
+        expect(title.text()).toEqual('My Explorer');
+    });
+
     it('Should show bridge when explorer is demo', async () => {
         const wrapper = mount(VApp, {
             global: {
