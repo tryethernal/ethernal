@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Tests the wallet store, including its handling of an empty network id.
+ */
 import { setActivePinia, createPinia } from 'pinia';
 import { getBalance } from '@web3-onboard/wagmi';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';

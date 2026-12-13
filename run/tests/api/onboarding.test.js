@@ -168,6 +168,11 @@ describe(`POST ${BASE_URL}/setup`, () => {
     });
 
     describe('network id of a private workspace', () => {
+        /**
+         * Posts a private-workspace signup with the given extra fields.
+         * @param {Object} extra - Fields merged into the signup body
+         * @returns {Promise<Object>} The supertest response
+         */
         const signupPrivate = (extra) => {
             jest.spyOn(flags, 'isFirebaseAuthEnabled').mockReturnValueOnce(false);
             jest.spyOn(db, 'getUserByEmail').mockResolvedValueOnce(null);

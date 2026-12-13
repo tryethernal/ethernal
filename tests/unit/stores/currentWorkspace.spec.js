@@ -127,6 +127,21 @@ describe('currentWorkspace store refreshNetworkId', () => {
         expect(store.networkId).toBe(31337);
     });
 
+    it('Should drop the answer when the node changed while the request was in flight', async () => {
+        const store = privateWorkspace(1337);
+        vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url, { body }) => {
+            const { id } = JSON.parse(body);
+            store.$patch({ rpcServer: 'http://localhost:7545', networkId: 1337 });
+            return new Response(JSON.stringify({ jsonrpc: '2.0', id, result: '0x7a69' }), { headers: { 'Content-Type': 'application/json' }});
+        }));
+
+        const chainId = await store.refreshNetworkId($server);
+
+        expect(chainId).toBeNull();
+        expect($server.updateWorkspaceSettings).not.toHaveBeenCalled();
+        expect(store.networkId).toBe(1337);
+    });
+
     it('Should replace mainnet\'s id saved by mistake with the node\'s chain id (Anvil)', async () => {
         nodeWithChainId(31337);
         const store = privateWorkspace(1);

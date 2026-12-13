@@ -120,15 +120,22 @@ export const useCurrentWorkspaceStore = defineStore('currentWorkspace', {
             if (this.public || useExplorerStore().id || !this.rpcServer)
                 return null;
 
+            // The node can change while the request is in flight (Settings): drop a stale answer
+            const rpcServer = this.rpcServer;
+            const workspaceId = this.id;
+
             let chainId;
             try {
-                const transport = this.rpcServer.startsWith('http') ?
-                    http(this.rpcServer, { timeout: NETWORK_ID_TIMEOUT_MS, retryCount: 0 }) :
-                    webSocket(this.rpcServer, { timeout: NETWORK_ID_TIMEOUT_MS, retryCount: 0 });
+                const transport = rpcServer.startsWith('http') ?
+                    http(rpcServer, { timeout: NETWORK_ID_TIMEOUT_MS, retryCount: 0 }) :
+                    webSocket(rpcServer, { timeout: NETWORK_ID_TIMEOUT_MS, retryCount: 0 });
                 chainId = await createPublicClient({ transport }).getChainId();
             } catch {
                 return null;
             }
+
+            if (this.rpcServer !== rpcServer || this.id !== workspaceId)
+                return null;
 
             if (chainId === Number(this.networkId))
                 return chainId;

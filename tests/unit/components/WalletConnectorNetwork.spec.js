@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Tests the wallet connector with an empty or corrected workspace network id.
+ */
 import { createPinia, setActivePinia } from 'pinia';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 import { useEnvStore } from '@/stores/env';
