@@ -24,7 +24,7 @@ const processContractVerification = require('../lib/processContractVerification'
 const { holderHistory, circulatingSupply, holders, transfers } = require('./modules/tokens');
 const { managedError, unmanagedError } = require('../lib/errors');
 const verifierParamsFormatters = require('../lib/verifierParams');
-const { resolveExplorerParamsFallback } = require('../lib/publicExplorer');
+const { resolveContractApiExplorer, isPublicExplorer } = require('../lib/publicExplorer');
 
 router.get('/:address/holderHistory', workspaceAuthMiddleware, holderHistory);
 router.get('/:address/circulatingSupply', workspaceAuthMiddleware, circulatingSupply);
@@ -59,19 +59,7 @@ router.get('/getabi', async (req, res) => {
 
         const contractAddress = data.address.toLowerCase();
 
-        let explorer;
-        if (req.headers['apx-incoming-host']) {
-            explorer = await db.getPublicExplorerParamsByDomain(req.headers['apx-incoming-host'])
-        }
-        if (!explorer && req.headers['x-forwarded-host']) {
-            explorer = await db.getPublicExplorerParamsByDomain(req.headers['x-forwarded-host'])
-        }
-        if (!explorer && data['apikey']) {
-            explorer = await db.getPublicExplorerParamsBySlug(data['apikey']);
-        }
-
-        if (!explorer)
-            explorer = await resolveExplorerParamsFallback(req, data);
+        const explorer = await resolveContractApiExplorer(req, data);
 
         if (!explorer)
             throw new Error('Could not find explorer. If you are using the apiKey param, make sure it is correct.');
@@ -108,19 +96,7 @@ router.get('/sourceCode', async (req, res) => {
 
         const contractAddress = data.address.toLowerCase();
 
-        let explorer;
-        if (req.headers['apx-incoming-host']) {
-            explorer = await db.getPublicExplorerParamsByDomain(req.headers['apx-incoming-host'])
-        }
-        if (!explorer && req.headers['x-forwarded-host']) {
-            explorer = await db.getPublicExplorerParamsByDomain(req.headers['x-forwarded-host'])
-        }
-        if (!explorer && data['apikey']) {
-            explorer = await db.getPublicExplorerParamsBySlug(data['apikey']);
-        }
-
-        if (!explorer)
-            explorer = await resolveExplorerParamsFallback(req, data);
+        const explorer = await resolveContractApiExplorer(req, data);
 
         if (!explorer)
             throw new Error('Could not find explorer. If you are using the apiKey param, make sure it is correct.');
@@ -178,20 +154,7 @@ router.post('/verify', async (req, res) => {
 
         const contractAddress = data.contractaddress.toLowerCase();
 
-        let explorer;
-
-        if (req.headers['apx-incoming-host']) {
-            explorer = await db.getPublicExplorerParamsByDomain(req.headers['apx-incoming-host'])
-        }
-        if (!explorer && req.headers['x-forwarded-host']) {
-            explorer = await db.getPublicExplorerParamsByDomain(req.headers['x-forwarded-host'])
-        }
-        if (!explorer && data['apikey']) {
-            explorer = await db.getPublicExplorerParamsBySlug(data['apikey']);
-        }
-
-        if (!explorer)
-            explorer = await resolveExplorerParamsFallback(req, data);
+        const explorer = await resolveContractApiExplorer(req, data);
 
         if (!explorer)
             throw new Error('Could not find explorer. If you are using the apiKey param, make sure it is correct.');
@@ -427,9 +390,13 @@ router.post('/:address/verify', async (req, res, next) => {
          if (!data.explorerSlug || !data.compilerVersion || !data.code || !data.contractName)
             return managedError(new Error(`Missing parameter.`), req, res);
 
+        // Only a plain string may reach the lookup, an array or object would turn it into a multi-value query
+        if (typeof data.explorerSlug !== 'string')
+            return managedError(new Error('Could not find explorer, make sure you passed the correct slug.'), req, res);
+
         const explorer = await db.getPublicExplorerParamsBySlug(data.explorerSlug);
 
-        if (!explorer)
+        if (!isPublicExplorer(explorer))
             return managedError(new Error('Could not find explorer, make sure you passed the correct slug.'), req, res);
 
         const contract = await db.getContract(explorer.userId, explorer.workspaceId, address)

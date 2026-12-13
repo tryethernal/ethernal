@@ -74,7 +74,7 @@ export default {
                 this.getTransactions(this.currentOptions);
         }, this, this.address);
     },
-    destroyed() {
+    unmounted() {
         this.pusherUnsubscribe();
     },
     methods: {

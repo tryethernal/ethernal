@@ -192,7 +192,7 @@
                             </div>
                         </template>
                         <v-list-item-title class="text-body-2">
-                            <v-chip prepend-icon="mdi-fire" size="small" color="error" text-color="white" class="font-weight-medium mr-2" density="comfortable">
+                            <v-chip prepend-icon="mdi-fire" size="small" color="error" class="font-weight-medium mr-2" density="comfortable">
                                 {{ calculateBurntFees() }}
                             </v-chip>
                         </v-list-item-title>

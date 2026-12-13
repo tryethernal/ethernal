@@ -170,7 +170,7 @@ export default{
 
         this.initializeFaucet();
     },
-    destroyed() {
+    unmounted() {
         if (this.pusherUnsubscribe)
             this.pusherUnsubscribe();
     },

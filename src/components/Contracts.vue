@@ -129,7 +129,7 @@ export default {
         this.newContractPusherHandler = this.$pusher.onNewContract(() => this.getContracts(this.currentOptions), this);
         this.destroyedContractPusherHandler = this.$pusher.onDestroyedContract(() => this.getContracts(this.currentOptions), this);
     },
-    destroyed() {
+    unmounted() {
         this.newContractPusherHandler.unbind(null, null, this);
         this.destroyedContractPusherHandler.unbind(null, null, this);
     },

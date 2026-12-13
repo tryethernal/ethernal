@@ -76,4 +76,25 @@ describe('ExplorerFaucetSettings.vue', () => {
 
         expect(wrapper.html()).toMatchSnapshot();
     });
+
+    it('Should unsubscribe from new transactions when unmounted', async () => {
+        const unsubscribe = vi.fn();
+        vi.spyOn(pusher, 'onNewTransaction').mockReturnValueOnce(unsubscribe);
+        vi.spyOn(server, 'getExplorer').mockResolvedValueOnce({ data: { faucet: null }});
+
+        const wrapper = mount(ExplorerFaucetSettings, {
+            global: {
+                stubs
+            },
+            props: {
+                explorerId: 1
+            }
+        });
+        await flushPromises();
+        expect(unsubscribe).not.toHaveBeenCalled();
+
+        wrapper.unmount();
+
+        expect(unsubscribe).toHaveBeenCalledTimes(1);
+    });
 });

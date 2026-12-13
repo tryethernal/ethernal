@@ -240,9 +240,47 @@ const resolveExplorerParamsFallback = async (req, params) => {
     return explorer && explorer.id === resolved.explorerId ? explorer : null;
 };
 
+/**
+ * Tells whether an explorer (as returned by getPublicExplorerParamsBySlug/ByDomain) belongs to a public workspace.
+ * Fails closed: an explorer without workspace information is not public.
+ * @param {Object|null} explorer - Explorer params
+ * @returns {boolean} True only if the explorer's workspace is explicitly public
+ */
+const isPublicExplorer = (explorer) => !!explorer && !!explorer.workspace && explorer.workspace.public === true;
+
+/**
+ * Resolves the explorer addressed by the contract API endpoints (getabi, sourceCode, verify) and returns its
+ * full params. Tries, in this order: the `x-forwarded-host` domain, the `apikey` (slug) param, then the host/apikey
+ * fallback of resolveExplorerParamsFallback. Every step only accepts an explorer of a public workspace and is
+ * checked on its own, so a private match never hides the next step. The client-sendable `apx-incoming-host`
+ * header is never read.
+ * @param {Object} req - Express request
+ * @param {Object} params - The endpoint's merged request parameters
+ * @returns {Promise<Object|null>} Full explorer params, or null
+ */
+const resolveContractApiExplorer = async (req, params) => {
+    const host = req.headers['x-forwarded-host'];
+    if (host) {
+        const byDomain = await db.getPublicExplorerParamsByDomain(host);
+        if (isPublicExplorer(byDomain))
+            return byDomain;
+    }
+
+    // Only a plain string may reach the lookup: an array or object would become an IN / operator query
+    if (typeof params.apikey === 'string' && params.apikey) {
+        const bySlug = await db.getPublicExplorerParamsBySlug(params.apikey);
+        if (isPublicExplorer(bySlug))
+            return bySlug;
+    }
+
+    return resolveExplorerParamsFallback(req, params);
+};
+
 module.exports = {
     normaliseHost,
     resolvePublicExplorer,
     loadPublicWorkspace,
-    resolveExplorerParamsFallback
+    resolveExplorerParamsFallback,
+    isPublicExplorer,
+    resolveContractApiExplorer
 };

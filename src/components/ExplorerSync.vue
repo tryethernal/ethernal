@@ -47,12 +47,14 @@ export default {
         loading: false,
         syncStatus: null,
         errorMessage: null,
-        timeout: null
+        timeout: null,
+        isUnmounted: false
     }),
     mounted() {
         this.getSyncStatus();
     },
-    destroyed() {
+    unmounted() {
+        this.isUnmounted = true;
         if (this.timeout)
             clearTimeout(this.timeout);
     },
@@ -88,6 +90,7 @@ export default {
             // Starting/Stoppping sync will enqueue a process. So we need to fetch the status until we get what we expect
             this.$server.getExplorerSyncStatus(this.explorer.id)
                 .then(({ data: { status }}) => {
+                    if (this.isUnmounted) return;
                     this.syncStatus = status;
                     if (this.hasReachedTransactionQuota) {
                         this.loading = false;
@@ -98,7 +101,7 @@ export default {
                         else this.timeout = setTimeout(() => this.waitForStatus(newStatus), 1000);
                     }
                     else if (status != newStatus)
-                        setTimeout(() => this.waitForStatus(newStatus), 1000);
+                        this.timeout = setTimeout(() => this.waitForStatus(newStatus), 1000);
                     else {
                         this.loading = false;
                         this.errorMessage = null;

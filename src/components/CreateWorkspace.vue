@@ -65,8 +65,6 @@ const props = defineProps({
 
 const emit = defineEmits(['workspaceCreated', 'goToBilling', 'validatedWorkspaceSettings', 'back']);
 
-const { isOnboarding } = props;
-
 const envStore = useEnvStore();
 const userStore = useUserStore();
 
@@ -115,7 +113,7 @@ function detectNetwork() {
 }
 
 function initRpcServer(nameVal, rpcServerVal) {
-    if (isOnboarding) {
+    if (props.isOnboarding) {
         emit('workspaceCreated', {
             name: name.value,
             rpcServer: rpcServer.value,

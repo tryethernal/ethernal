@@ -3,6 +3,7 @@ import { vi } from "vitest";
 export default {
     processFailedTransactions: vi.fn,
     getRpcAccounts: vi.fn(),
+    searchFont: vi.fn().mockResolvedValue({ data: [] }),
     getAccounts: vi.fn().mockResolvedValue({ data: { items: [] }}),
     getAccountBalance: vi.fn().mockResolvedValue('10000'),
     getContract: vi.fn().mockResolvedValue({ data: {} }),

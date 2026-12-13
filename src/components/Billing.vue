@@ -173,7 +173,7 @@ export default {
             .catch(console.log)
             .finally(() => this.loading = false);
     },
-    destroyed() {
+    unmounted() {
         if (this.pusherUnsubscribe)
             this.pusherUnsubscribe();
     },
