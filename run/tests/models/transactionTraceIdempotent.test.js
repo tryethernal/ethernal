@@ -7,7 +7,7 @@
  *
  * The models are registered on an unconnected Sequelize instance. The data layer is replaced by
  * an in-memory fake: `TransactionTraceStep.bulkCreate` appends to an array, and
- * `Transaction.findByPk(..., { lock })` behaves like a row lock held until the surrounding
+ * `Transaction.findOne({ ..., lock })` behaves like a row lock held until the surrounding
  * database transaction ends, so a second caller waits for the first one to finish.
  */
 
@@ -44,7 +44,7 @@ const build = () => {
 
     const db = { steps: [], transfers: [], events: [] };
 
-    // Row lock emulation: held from findByPk(lock) until the transaction callback settles.
+    // Row lock emulation: held from findOne(lock) until the transaction callback settles.
     let rowLockTail = Promise.resolve();
     jest.spyOn(sequelize, 'transaction').mockImplementation(async callback => {
         const tx = { LOCK: { UPDATE: 'UPDATE' }, releaseLock: null };
@@ -54,7 +54,7 @@ const build = () => {
             if (tx.releaseLock) tx.releaseLock();
         }
     });
-    jest.spyOn(Transaction, 'findByPk').mockImplementation(async (id, options = {}) => {
+    jest.spyOn(Transaction, 'findOne').mockImplementation(async (options = {}) => {
         if (options.lock && options.transaction) {
             const previous = rowLockTail;
             let release;
@@ -62,7 +62,7 @@ const build = () => {
             options.transaction.releaseLock = release;
             await previous;
         }
-        return { id };
+        return { id: options.where && options.where.id };
     });
 
     jest.spyOn(TransactionTraceStep, 'findAll').mockImplementation(async () => {

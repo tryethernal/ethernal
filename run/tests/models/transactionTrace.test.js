@@ -30,7 +30,7 @@ describe('Transaction#safeCreateTransactionTrace', () => {
             TokenTransfer: { bulkCreate: tokenTransferBulkCreate },
             TokenTransferEvent: { bulkCreate: tokenTransferEventBulkCreate },
             Contract: { bulkCreate: jest.fn().mockResolvedValue([]) },
-            Transaction: { findByPk: jest.fn().mockResolvedValue({ id: 1 }) },
+            Transaction: { findOne: jest.fn().mockResolvedValue({ id: 1 }) },
             TransactionTraceStep: { bulkCreate: stepBulkCreate, findAll: jest.fn().mockResolvedValue([]) }
         };
         transaction = Transaction.build({ id: 1, workspaceId: 2, to: A, blockNumber: 10, timestamp: new Date() });

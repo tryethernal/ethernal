@@ -1120,7 +1120,8 @@ module.exports = (sequelize, DataTypes) => {
      */
     safeCreateTransactionTrace(steps) {
         return sequelize.transaction(async transaction => {
-            await sequelize.models.Transaction.findByPk(this.id, {
+            await sequelize.models.Transaction.findOne({
+                where: { id: this.id, workspaceId: this.workspaceId },
                 attributes: ['id'],
                 lock: transaction.LOCK.UPDATE,
                 transaction
