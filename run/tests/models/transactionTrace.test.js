@@ -35,6 +35,11 @@ describe('Transaction#safeCreateTransactionTrace', () => {
         transaction = Transaction.build({ id: 1, workspaceId: 2, to: A, blockNumber: 10, timestamp: new Date() });
     });
 
+    /**
+     * Builds a CALL trace step with the supplied value.
+     * @param {*} value - Amount in wei, in the format being tested
+     * @returns {Object} CALL trace step
+     */
     const step = value => ({ op: 'CALL', address: B, depth: 1, input: '0x', returnData: '0x', value });
 
     /**
