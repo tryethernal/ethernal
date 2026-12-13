@@ -27,19 +27,44 @@ const workspaceAuth = require('../middlewares/workspaceAuth');
 const { managedError, unmanagedError } = require('../lib/errors');
 
 /**
- * Loads a faucet and returns it only when it belongs to the workspace the request was authorized for.
- * A faucet of another workspace is indistinguishable from an unknown one.
+ * Tells whether the caller is the owner of a faucet. The owner is decided by who owns the faucet, not by which of
+ * their workspaces the request names: the caller must be really authenticated (workspaceAuth only sets
+ * `authenticated` when the token user owns the named workspace) and either the named workspace is the faucet's own
+ * or the faucet belongs to that same user. A merely claimed workspace never owns anything.
+ * @param {Object} req - Express request, after workspaceAuth
+ * @param {Object} faucet - Faucet with its explorer and workspace loaded
+ * @returns {Promise<boolean>} True if the authenticated caller owns the faucet
+ */
+const isFaucetOwner = async (req, faucet) => {
+    if (!req.query.authenticated || !req.query.firebaseUserId)
+        return false;
+
+    const faucetWorkspace = faucet.explorer && faucet.explorer.workspace;
+    const workspace = req.query.workspace;
+    if (faucetWorkspace && workspace && Number(faucetWorkspace.id) === Number(workspace.id))
+        return true;
+
+    return db.ownFaucet(req.query.firebaseUserId, faucet.id);
+};
+
+/**
+ * Loads a faucet and returns it only when it belongs to the workspace the request was authorized for, or when the
+ * authenticated caller owns it (e.g. an owner of several workspaces viewing a faucet of another one of theirs).
+ * A faucet that is neither is indistinguishable from an unknown one.
  * @param {Object} req - Express request, after workspaceAuth (`req.query.workspace` is set)
- * @returns {Promise<Object|null>} The faucet, or null if it does not exist or belongs to another workspace
+ * @returns {Promise<Object|null>} The faucet, or null if it does not exist or the caller may not see it
  */
 const getWorkspaceFaucet = async (req) => {
     const faucet = await db.getFaucet(req.params.id);
     const faucetWorkspace = faucet && faucet.explorer && faucet.explorer.workspace;
-    const workspace = req.query.workspace;
-    if (!faucetWorkspace || !workspace || Number(faucetWorkspace.id) !== Number(workspace.id))
+    if (!faucetWorkspace)
         return null;
 
-    return faucet;
+    const workspace = req.query.workspace;
+    if (workspace && Number(faucetWorkspace.id) === Number(workspace.id))
+        return faucet;
+
+    return await isFaucetOwner(req, faucet) ? faucet : null;
 };
 
 router.get('/:id/transactionHistory', workspaceAuth, async (req, res, next) => {
@@ -166,15 +191,14 @@ router.post('/:id/drip', dripAuth, async (req, res, next) => {
             return managedError(new Error('Could not find faucet'), req, res);
 
         // The RPC always comes from the faucet's own workspace, found through faucet -> explorer -> workspace.
-        // The workspace named by the request is never used to pick it: it only proves ownership when the caller
-        // is really authenticated and the named workspace is the faucet's own (the owner testing their faucet).
-        // Any other request is an anonymous claim: only an active faucet of a public workspace.
+        // The workspace named by the request is never used to pick it. The owner (a really authenticated caller who
+        // owns the faucet, whichever of their workspaces the request names) may test it. Any other request is an
+        // anonymous claim: only an active faucet of a public workspace.
         const faucetWorkspace = faucet.explorer && faucet.explorer.workspace;
         if (!faucetWorkspace)
             return managedError(new Error('Could not find faucet'), req, res);
 
-        const isOwner = hasCredentials(req) && !!req.query.authenticated && !!req.query.workspace &&
-            Number(req.query.workspace.id) === Number(faucetWorkspace.id);
+        const isOwner = hasCredentials(req) && await isFaucetOwner(req, faucet);
         if (!isOwner && (!faucet.active || faucetWorkspace.public !== true))
             return managedError(new Error('Could not find faucet'), req, res);
 

@@ -596,6 +596,18 @@ describe(`POST ${BASE_URL}/:address/verify`, () => {
             });
     });
 
+    it('Should refuse an explorerSlug that is not a string, without looking it up', async () => {
+        for (const explorerSlug of [['public', 'private'], { in: ['private'] }, 42]) {
+            const { status, text } = await request.post(`${BASE_URL}/0x123/verify`)
+                .send({ explorerSlug, compilerVersion: '0.8.0', code: {}, contractName: 'Ethernal' });
+
+            expect(status).toEqual(400);
+            expect(text).toEqual('Could not find explorer, make sure you passed the correct slug.');
+        }
+        expect(db.getPublicExplorerParamsBySlug).not.toHaveBeenCalled();
+        expect(processContractVerification).not.toHaveBeenCalled();
+    });
+
     it('Should return 400 if contract does not exist', (done) => {
         jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ userId: 1, workspaceId: 1, workspace: { id: 1, public: true } });
         request.post(`${BASE_URL}/0x123/verify`)

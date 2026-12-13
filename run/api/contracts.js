@@ -390,6 +390,10 @@ router.post('/:address/verify', async (req, res, next) => {
          if (!data.explorerSlug || !data.compilerVersion || !data.code || !data.contractName)
             return managedError(new Error(`Missing parameter.`), req, res);
 
+        // Only a plain string may reach the lookup, an array or object would turn it into a multi-value query
+        if (typeof data.explorerSlug !== 'string')
+            return managedError(new Error('Could not find explorer, make sure you passed the correct slug.'), req, res);
+
         const explorer = await db.getPublicExplorerParamsBySlug(data.explorerSlug);
 
         if (!isPublicExplorer(explorer))
