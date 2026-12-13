@@ -18,6 +18,7 @@ const authMiddleware = require('../middlewares/auth');
 const stripeMiddleware = require('../middlewares/stripe');
 const router = express.Router();
 const { managedError, unmanagedError } = require('../lib/errors');
+const { SELF_SERVE_REFUSAL_MESSAGE, isSelfServePlan } = require('../lib/selfServePlans');
 
 const EXPLORER_TRIAL_DAYS = 7;
 
@@ -62,7 +63,13 @@ router.post('/createExplorerCheckoutSession', [authMiddleware, stripeMiddleware]
             return managedError(new Error(`Couldn't find user. Check your auth token`), req, res);
 
         const selectedPlan = await db.getStripePlan(data.stripePlanSlug);
-        if (!selectedPlan || !selectedPlan.public)
+        if (!selectedPlan)
+            return managedError(new Error(`Couldn't find plan.`), req, res);
+
+        if (!isSelfServePlan(data.stripePlanSlug))
+            return managedError(new Error(SELF_SERVE_REFUSAL_MESSAGE), req, res, 403);
+
+        if (!selectedPlan.public)
             return managedError(new Error(`Couldn't find plan.`), req, res);
 
         const explorer = await db.getExplorerById(user.id, data.explorerId, true)

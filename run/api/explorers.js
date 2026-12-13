@@ -45,6 +45,7 @@ const { bulkEnqueue } = require('../lib/queue');
 const PM2 = require('../lib/pm2');
 const db = require('../lib/firebase');
 const { isChainAllowed } = require('../lib/chains');
+const { SELF_SERVE_TRIAL_PLAN_SLUGS, SELF_SERVE_REFUSAL_MESSAGE, isSelfServePlan } = require('../lib/selfServePlans');
 const { getSupportedOpNetworks, isOpNetworkSupported } = require('../lib/opNetworks');
 const authMiddleware = require('../middlewares/auth');
 const stripeMiddleware = require('../middlewares/stripe');
@@ -666,6 +667,9 @@ router.post('/:id/startTrial', authMiddleware, async (req, res, next) => {
         if (!plan)
             return managedError(new Error('Could not find plan.'), req, res);
 
+        if (!isSelfServePlan(data.stripePlanSlug, SELF_SERVE_TRIAL_PLAN_SLUGS))
+            return managedError(new Error(SELF_SERVE_REFUSAL_MESSAGE), req, res, 403);
+
         const subscription = await stripe.subscriptions.create({
             customer: user.stripeCustomerId,
             items: [{ price: plan.stripePriceId }],
@@ -927,7 +931,13 @@ router.put('/:id/subscription', [authMiddleware, stripeMiddleware], async (req, 
             return managedError(new Error(`Revert plan cancelation before choosing a new plan.`), req, res);
 
         const stripePlan = await db.getStripePlan(data.newStripePlanSlug);
-        if (!stripePlan || !stripePlan.public)
+        if (!stripePlan)
+            return managedError(new Error(`Can't find plan.`), req, res);
+
+        if (!isSelfServePlan(data.newStripePlanSlug))
+            return managedError(new Error(SELF_SERVE_REFUSAL_MESSAGE), req, res, 403);
+
+        if (!stripePlan.public)
             return managedError(new Error(`Can't find plan.`), req, res);
 
         let subscription;
@@ -980,6 +990,9 @@ router.post('/:id/subscription', [authMiddleware, stripeMiddleware], async (req,
         const stripePlan = await db.getStripePlan(data.planSlug);
         if (!stripePlan)
             return managedError(new Error(`Can't find plan.`), req, res);
+
+        if (!isSelfServePlan(data.planSlug))
+            return managedError(new Error(SELF_SERVE_REFUSAL_MESSAGE), req, res, 403);
 
         if (!stripePlan.capabilities.skipBilling && stripePlan.price > 0)
             return managedError(new Error(`This plan cannot be used via the API at the moment. Start the subscription using the dashboard, or reach out to contact@tryethernal.com.`), req, res);
@@ -1035,7 +1048,13 @@ router.post('/:id/cryptoSubscription', [authMiddleware, stripeMiddleware], async
             return managedError(new Error(`Can't find explorer.`), req, res);
 
         const stripePlan = await db.getStripePlan(data.stripePlanSlug);
-        if (!stripePlan || !stripePlan.public)
+        if (!stripePlan)
+            return managedError(new Error(`Can't find plan.`), req, res);
+
+        if (!isSelfServePlan(data.stripePlanSlug))
+            return managedError(new Error(SELF_SERVE_REFUSAL_MESSAGE), req, res, 403);
+
+        if (!stripePlan.public)
             return managedError(new Error(`Can't find plan.`), req, res);
 
         await stripe.subscriptions.create({
@@ -1250,6 +1269,10 @@ router.post('/', authMiddleware, async (req, res, next) => {
             stripePlan = await db.getStripePlan(planSlug);
             if (!stripePlan)
                 return managedError(new Error(`Can't find plan.`), req, res);
+
+            // Self-hosted instances (Stripe off) keep any plan name: billing plans mean nothing there.
+            if (!usingDefaultPlan && isStripeEnabled() && !isSelfServePlan(planSlug))
+                return managedError(new Error(SELF_SERVE_REFUSAL_MESSAGE), req, res, 403);
 
             if (usingDefaultPlan || stripePlan.capabilities.skipBilling) {
                 options['subscription'] = {

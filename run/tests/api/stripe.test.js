@@ -51,12 +51,24 @@ describe(`GET ${BASE_URL}/createExplorerCheckoutSession`, () => {
         jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 1, public: false });
 
         request.post(`${BASE_URL}/createExplorerCheckoutSession`)
-            .send({ data: { explorerId: 1, stripePlanSlug: 'slug' }})
+            .send({ data: { explorerId: 1, stripePlanSlug: 'explorer-150' }})
             .expect(400) 
             .then(({ text }) => {
                 expect(text).toEqual(`Couldn't find plan.`);
                 done();
             });
+    });
+
+    it('Should refuse a plan that is public but not self-serve with a 403 and open no checkout', async () => {
+        jest.spyOn(db, 'getUser').mockResolvedValueOnce({ uid: '123', stripeCustomerId: '1234' });
+        jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 1, slug: 'uzh', public: true, stripePriceId: 'priceId' });
+
+        const { status, text } = await request.post(`${BASE_URL}/createExplorerCheckoutSession`)
+            .send({ data: { explorerId: 1, stripePlanSlug: 'uzh' }});
+
+        expect(status).toEqual(403);
+        expect(text).toEqual(`This plan isn't available for self-serve. Reach out to contact@tryethernal.com to get it set up.`);
+        expect(mockSessionCreate).not.toHaveBeenCalled();
     });
 
     it('Should return an error if explorer does not exist', (done) => {
@@ -65,7 +77,7 @@ describe(`GET ${BASE_URL}/createExplorerCheckoutSession`, () => {
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce(null);
 
         request.post(`${BASE_URL}/createExplorerCheckoutSession`)
-            .send({ data: { explorerId: 1, stripePlanSlug: 'slug' }})
+            .send({ data: { explorerId: 1, stripePlanSlug: 'explorer-150' }})
             .expect(400) 
             .then(({ text }) => {
                 expect(text).toEqual(`Couldn't find explorer.`);
@@ -82,7 +94,7 @@ describe(`GET ${BASE_URL}/createExplorerCheckoutSession`, () => {
             .send({
                 data: {
                     explorerId: 1,
-                    stripePlanSlug: 'slug',
+                    stripePlanSlug: 'explorer-150',
                     successUrl: 'http://ethernal.com/explorers/1?status=success',
                     cancelUrl: 'http://ethernal.com/explorers/1'
                 }
@@ -118,7 +130,7 @@ describe(`GET ${BASE_URL}/createExplorerCheckoutSession`, () => {
         .send({
             data: {
                 explorerId: 1,
-                stripePlanSlug: 'slug',
+                stripePlanSlug: 'explorer-150',
                 successUrl: 'http://ethernal.com/explorers/1?status=success',
                 cancelUrl: 'http://ethernal.com/explorers/1'
             }
