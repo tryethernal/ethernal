@@ -4,6 +4,7 @@ require('../mocks/lib/env');
 require('../mocks/lib/flags');
 require('../mocks/lib/crypto');
 require('../mocks/lib/rpc');
+require('../mocks/lib/stripe');
 require('../mocks/lib/firebase');
 require('../mocks/middlewares/quicknode');
 
@@ -242,6 +243,27 @@ describe(`POST ${BASE_URL}/provision`, () => {
             .expect(200)
             .then(({ body }) => {
                 expect(body).toEqual({ status: 'success' });
+                done();
+            });
+    });
+
+    it('Should create the user with the quicknode signup context when there is no user yet', (done) => {
+        jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ slug: 'appchain' });
+        jest.spyOn(db, 'findQuicknodeUser')
+            .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce({ id: 1, explorers: [{}] });
+        jest.spyOn(db, 'findQuicknodeWorkspace').mockResolvedValueOnce(null);
+        jest.spyOn(db, 'createQuicknodeWorkspace').mockResolvedValueOnce({ id: 1 });
+
+        request.post(`${BASE_URL}/provision`)
+            .send(data)
+            .expect(200)
+            .then(() => {
+                expect(db.createUser).toHaveBeenCalledWith(
+                    expect.any(String),
+                    expect.objectContaining({ qnId: '123' }),
+                    { source: 'quicknode', flow: 'public' }
+                );
                 done();
             });
     });
