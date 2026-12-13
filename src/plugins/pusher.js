@@ -17,6 +17,23 @@ export default {
     install(app) {
         let envStore, currentWorkspaceStore, userStore, apiToken, pusher;
 
+        /**
+         * Builds the parameters sent with every channel authorization request.
+         * A logged-in user (API token present) sends their user id and the workspace name, next to the Bearer token.
+         * A visitor without an account sends only the id of the workspace being viewed: the server authorizes it
+         * for public workspaces and public-page channels only.
+         * @returns {Object} The authorization parameters, without empty values
+         */
+        const channelAuthorizationParams = () => {
+            if (apiToken)
+                return sanitize({
+                    firebaseUserId: storeToRefs(userStore).firebaseUserId.value,
+                    workspace: storeToRefs(currentWorkspaceStore).name.value
+                });
+
+            return sanitize({ workspaceId: storeToRefs(currentWorkspaceStore).id.value });
+        };
+
         const $pusher = {
             init() {
                 envStore = useEnvStore();
@@ -35,10 +52,7 @@ export default {
                         channelAuthorization: {
                             endpoint: `${envStore.apiRoot}/api/pusher/authorization`,
                             headersProvider: () => apiToken ? { 'Authorization': `Bearer ${apiToken}` } : {},
-                            params: sanitize({
-                                    firebaseUserId: storeToRefs(userStore).firebaseUserId.value,
-                                    workspace: storeToRefs(currentWorkspaceStore).name.value
-                            })
+                            params: channelAuthorizationParams()
                         }
                     }) : {
                         subscribe: () => ({ bind: () => {}, unbind: () => {} }),

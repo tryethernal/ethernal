@@ -4009,6 +4009,21 @@ const getWorkspaceById = async (workspaceId) => {
 };
 
 /**
+ * Tells whether a workspace is public right now. Always reads the database, never a cache.
+ * @param {number|string} workspaceId - The workspace ID
+ * @returns {Promise<boolean>} True only if the workspace exists and its public flag is true
+ * @throws {Error} If workspaceId is missing
+ */
+const isWorkspacePublic = async (workspaceId) => {
+    if (!workspaceId)
+        throw new Error('Missing parameter');
+
+    const workspace = await Workspace.findByPk(workspaceId, { attributes: ['id', 'public'] });
+
+    return !!workspace && workspace.public === true;
+};
+
+/**
  * Gets a contract by ID within a workspace.
  * @param {number} workspaceId - The workspace ID
  * @param {number} contractId - The contract ID
@@ -5529,6 +5544,7 @@ module.exports = {
     getWorkspaceContracts: getWorkspaceContracts,
     getWorkspaceContract: getWorkspaceContract,
     getWorkspaceById: getWorkspaceById,
+    isWorkspacePublic: isWorkspacePublic,
     getWorkspaceContractById: getWorkspaceContractById,
     getUserById: getUserById,
     getContract: getContract,
