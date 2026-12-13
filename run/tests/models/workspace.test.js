@@ -163,4 +163,10 @@ describe('Workspace#safeCreatePartialBlock wei amounts', () => {
 
         expect(row).toMatchObject({ value: '1000000000000000000', gasPrice: '1000000000', nonce: 7, type: 2 });
     });
+
+    it('Should store a zero gas price as "0" instead of falling back to the fee cap', async () => {
+        const row = await storedRow({ value: '0x0', gasPrice: '0x0', maxFeePerGas: '0x5' });
+
+        expect(row.gasPrice).toBe('0');
+    });
 });
