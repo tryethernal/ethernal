@@ -17,7 +17,8 @@ const onboardMock = vi.hoisted(() => ({
 vi.mock('@/stores/currentWorkspace', () => ({
     useCurrentWorkspaceStore: vi.fn().mockReturnValue({
         updateWagmiConfig: vi.fn(),
-        viemChainConfig: {},
+        networkId: 1,
+        viemChainConfig: { id: 1 },
         chain: { name: 'Ethereum', token: 'ETH' }
     })
 }));
@@ -55,6 +56,9 @@ vi.mock('@web3-onboard/frame', () => ({ default: vi.fn() }));
 vi.mock('@web3-onboard/walletconnect', () => ({ default: vi.fn() }));
 
 import WalletConnector from '@/components/WalletConnector.vue';
+import { init } from '@web3-onboard/vue';
+import { createConfig } from '@web3-onboard/wagmi';
+import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 
 describe('WalletConnector.vue when replaced by a new instance', () => {
     beforeEach(() => {
@@ -118,6 +122,24 @@ describe('WalletConnector.vue when replaced by a new instance', () => {
         onboardMock.subscribers.forEach(cb => cb([]));
 
         expect(walletStore.updateConnectedAddress).toHaveBeenCalledWith('0xabc');
+        newInstance.unmount();
+    });
+
+    it('Should configure the new instance with the corrected network id', async () => {
+        const pinia = createTestingPinia();
+        const workspace = useCurrentWorkspaceStore();
+        workspace.networkId = 1;
+        workspace.viemChainConfig = { id: 1 };
+
+        mountConnector(pinia).unmount();
+        workspace.networkId = 31337;
+        workspace.viemChainConfig = { id: 31337 };
+        init.mockClear();
+        createConfig.mockClear();
+        const newInstance = mountConnector(pinia);
+
+        expect(init.mock.calls[0][0].chains[0].id).toBe(31337);
+        expect(createConfig.mock.calls[0][0].chains[0].id).toBe(31337);
         newInstance.unmount();
     });
 });

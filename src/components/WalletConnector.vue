@@ -169,6 +169,9 @@ export default {
 
         // The 'connect' event is emitted by other components (contract calls, token balance, NFT transfer), so a
         // replaced instance must stop listening or a single click would connect through both of them.
+        /**
+         * Handles a 'connect' event from the bus by opening the wallet connection.
+         */
         const onConnectEvent = () => connect();
         onMounted(() => bus.on('connect', onConnectEvent));
         onBeforeUnmount(() => {

@@ -13,6 +13,11 @@ eventBus.on = (event, callback) => {
     eventBus.events[event].push(callback);
 };
 
+/**
+ * Removes a listener added with `on`.
+ * @param {string} event - The event name
+ * @param {Function} callback - The exact callback reference that was passed to `on`
+ */
 eventBus.off = (event, callback) => {
     if (eventBus.events[event])
         eventBus.events[event] = eventBus.events[event].filter(cb => cb !== callback);
