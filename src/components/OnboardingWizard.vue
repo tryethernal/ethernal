@@ -346,7 +346,7 @@
                         <h3 class="wizard-context-title">{{ selectedPath === 'public' ? 'Connect any EVM chain' : 'Connect your local node' }}</h3>
                         <p class="wizard-context-desc">{{ selectedPath === 'public'
                             ? 'Your explorer will start syncing blocks, transactions, and contracts from your chain in real-time.'
-                            : 'Connect to Hardhat, Anvil, or any local node. Transaction decoding and tracing work out of the box.' }}</p>
+                            : 'Connect to Hardhat or Anvil for local development.' }}</p>
                         <div class="wizard-context-features">
                             <div class="wizard-context-feature">
                                 <v-icon size="16" color="#3D95CE">mdi-check-circle</v-icon>
