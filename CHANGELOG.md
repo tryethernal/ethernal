@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - test: pin frontend suite timezone to Europe/Paris (#1461)
 
 
+## [5.19.30] - 2026-12-14
+### Changed
+- Developer and local-explorer pages no longer say Ethernal doesn't record Anvil call traces
+
 ## [5.19.29] - 2026-12-13
 ### Changed
 - Anvil landing page no longer says Ethernal doesn't record call traces
