@@ -46,7 +46,7 @@
                 compact
                 icon="mdi-bug"
                 title="Debug Failed Transactions"
-                description="When a transaction reverts, see the full call trace with the exact revert reason, on chains whose node supports debug tracing. Call traces are not recorded yet for local Anvil chains."
+                description="When a transaction reverts, open its call trace to see the nested calls Ethernal recorded. Tracing needs a node that supports debug tracing and can fail independently of transaction sync, so a trace can be missing or incomplete, and it may not include the revert reason."
                 :reverse="true"
             >
                 <template #visual>

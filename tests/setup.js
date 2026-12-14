@@ -13,6 +13,21 @@ import FromWei from '@/filters/FromWei';
 import dt from '@/filters/dt';
 import { vi } from 'vitest';
 
+// Node 25+ ships its own `localStorage` global (undefined without --localstorage-file), which shadows jsdom's.
+// Point the globals back at jsdom's storages.
+for (const name of ['localStorage', 'sessionStorage']) {
+    if (typeof globalThis[name]?.getItem !== 'function' && globalThis.jsdom) {
+        Object.defineProperty(globalThis, name, {
+            value: globalThis.jsdom.window[name],
+            configurable: true,
+            writable: true
+        });
+    }
+}
+if (globalThis.jsdom && globalThis.Storage !== globalThis.jsdom.window.Storage) {
+    globalThis.Storage = globalThis.jsdom.window.Storage;
+}
+
 // Mock toLocaleString methods to use consistent en-US locale for snapshot testing
 const originalNumberToLocaleString = Number.prototype.toLocaleString;
 Number.prototype.toLocaleString = function(locales, options) {
