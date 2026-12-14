@@ -162,13 +162,13 @@ const detectReason = ref(null);
 const availableChains = ref([]);
 
 const permissionMessages = {
-    permission_denied: 'Your browser is blocking Ethernal from reaching your local network. Open Site settings for this page (lock icon in the address bar), set Local network and Loopback network to Allow, then edit the URL above to try again.',
+    permission_denied: 'Your browser is blocking Ethernal from reaching your local network. Open Site settings for this page (click the icon at the left of the address bar), set Local network and Loopback network to Allow, then edit the URL above to try again.',
     permission_not_granted: 'Your browser asked to let Ethernal connect to your local network and it wasn\'t allowed. Edit the URL above to be asked again, and choose Allow.'
 };
 
 // Detect Networks has no URL to edit: the retry is clicking Detect Networks again.
 const detectMessages = {
-    permission_denied: 'Your browser is blocking Ethernal from reaching your local network. Open Site settings for this page (lock icon in the address bar), set Local network and Loopback network to Allow, then click Detect Networks again.',
+    permission_denied: 'Your browser is blocking Ethernal from reaching your local network. Open Site settings for this page (click the icon at the left of the address bar), set Local network and Loopback network to Allow, then click Detect Networks again.',
     permission_not_granted: 'Your browser asked to let Ethernal connect to your local network and it wasn\'t allowed. Click Detect Networks again to be asked again, and choose Allow.'
 };
 

@@ -76,6 +76,8 @@ describe('LocalNetworkAccessNotice.vue', () => {
         expect(notice.attributes('role')).toBe('status');
         expect(notice.text()).toContain('Your browser is blocking Ethernal from reaching your local network');
         expect(notice.text()).toContain('Site settings');
+        expect(notice.text()).toContain('icon at the left of the address bar');
+        expect(notice.text()).not.toMatch(/padlock|lock icon/);
         expect(notice.text()).toContain('Local network and Loopback network to Allow');
         expect(query).toHaveBeenCalledWith({ name: 'loopback-network' });
     });
@@ -89,6 +91,8 @@ describe('LocalNetworkAccessNotice.vue', () => {
         expect(notice.exists()).toBe(true);
         expect(notice.text()).toContain('hasn\'t allowed Ethernal to connect to nodes on your computer yet');
         expect(notice.text()).toContain('Choose Allow in the prompt');
+        expect(notice.text()).toContain('icon at the left of the address bar');
+        expect(notice.text()).not.toMatch(/padlock|lock icon/);
         expect(notice.text()).toContain('Local network and Loopback network to Allow');
     });
 

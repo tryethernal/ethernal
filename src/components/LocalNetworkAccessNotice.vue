@@ -35,8 +35,8 @@ import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 import { getAddressSpace, watchLnaPermission, requestLnaPermission } from '@/lib/localNetworkAccess';
 
 const messages = {
-    denied: 'Your browser is blocking Ethernal from reaching your local network, so blocks from your node can\'t be synced and this dashboard stays empty. Open Site settings for this page (lock icon in the address bar), set Local network and Loopback network to Allow, then reload the page.',
-    prompt: 'Your browser hasn\'t allowed Ethernal to connect to nodes on your computer yet, so blocks can\'t be synced and this dashboard stays empty. Choose Allow in the prompt near the address bar. If there is no prompt, open Site settings for this page (lock icon in the address bar), set Local network and Loopback network to Allow, then reload the page.'
+    denied: 'Your browser is blocking Ethernal from reaching your local network, so blocks from your node can\'t be synced and this dashboard stays empty. Open Site settings for this page (click the icon at the left of the address bar), set Local network and Loopback network to Allow, then reload the page.',
+    prompt: 'Your browser hasn\'t allowed Ethernal to connect to nodes on your computer yet, so blocks can\'t be synced and this dashboard stays empty. Choose Allow in the prompt near the address bar. If there is no prompt, open Site settings for this page (click the icon at the left of the address bar), set Local network and Loopback network to Allow, then reload the page.'
 };
 
 const currentWorkspaceStore = useCurrentWorkspaceStore();
