@@ -97,6 +97,8 @@ describe('OnboardingWorkspaceSetup.vue', () => {
         const message = wrapper.find('#rpc-failure').text();
         expect(message).toContain('blocking');
         expect(message).toContain('Site settings');
+        expect(message).toContain('icon at the left of the address bar');
+        expect(message).not.toMatch(/padlock|lock icon/);
         expect(message).toContain('ethernal listen');
         expect(wrapper.text()).toContain('Continue Anyway');
         expect(rpcCheckEvents()).toEqual([['onboarding:rpc_check', expect.objectContaining({
@@ -186,6 +188,8 @@ describe('OnboardingWorkspaceSetup.vue', () => {
         expect(wrapper.find('.no-networks').text()).toContain('blocking');
         expect(wrapper.find('.no-networks').text()).not.toContain('No networks detected');
         expect(wrapper.find('.no-networks').text()).toContain('click Detect Networks again');
+        expect(wrapper.find('.no-networks').text()).toContain('icon at the left of the address bar');
+        expect(wrapper.find('.no-networks').text()).not.toMatch(/padlock|lock icon/);
         expect(wrapper.find('.no-networks').text()).not.toContain('edit the URL');
         expect(window.posthog.capture).toHaveBeenCalledWith('onboarding:rpc_detect', expect.objectContaining({ found: 0, reason: 'permission_denied' }));
     });

@@ -76,6 +76,8 @@ describe('LocalNetworkAccessNotice.vue', () => {
         expect(notice.attributes('role')).toBe('status');
         expect(notice.text()).toContain('Your browser is blocking Ethernal from reaching your local network');
         expect(notice.text()).toContain('Site settings');
+        expect(notice.text()).toContain('icon at the left of the address bar');
+        expect(notice.text()).not.toMatch(/padlock|lock icon/);
         expect(notice.text()).toContain('Local network and Loopback network to Allow');
         expect(query).toHaveBeenCalledWith({ name: 'loopback-network' });
     });
@@ -89,7 +91,72 @@ describe('LocalNetworkAccessNotice.vue', () => {
         expect(notice.exists()).toBe(true);
         expect(notice.text()).toContain('hasn\'t allowed Ethernal to connect to nodes on your computer yet');
         expect(notice.text()).toContain('Choose Allow in the prompt');
+        expect(notice.text()).toContain('icon at the left of the address bar');
+        expect(notice.text()).not.toMatch(/padlock|lock icon/);
         expect(notice.text()).toContain('Local network and Loopback network to Allow');
+    });
+
+    it('Should read as reason, then steps, then "Syncing resumes on its own." when the permission is denied', async () => {
+        stubPermission('denied');
+        const wrapper = mountNotice();
+        await flushPromises();
+
+        expect(wrapper.find('#lna-sync-notice').text()).toContain(
+            'Your browser is blocking Ethernal from reaching your local network, so blocks from your node can\'t be synced and this dashboard stays empty. ' +
+            'Open Site settings for this page (click the icon at the left of the address bar) and set Local network and Loopback network to Allow. ' +
+            'Syncing resumes on its own.'
+        );
+        expect(wrapper.find('#lna-sync-notice').text()).not.toMatch(/reload|try again/i);
+    });
+
+    it('Should read as reason, then steps, then "Syncing resumes on its own." when the permission has not been granted yet', async () => {
+        stubPermission('prompt');
+        const wrapper = mountNotice();
+        await flushPromises();
+
+        expect(wrapper.find('#lna-sync-notice').text()).toContain(
+            'Your browser hasn\'t allowed Ethernal to connect to nodes on your computer yet, so blocks can\'t be synced and this dashboard stays empty. ' +
+            'Choose Allow in the prompt near the address bar. If there is no prompt, open Site settings for this page (click the icon at the left of the address bar) and set Local network and Loopback network to Allow. ' +
+            'Syncing resumes on its own.'
+        );
+        expect(wrapper.find('#lna-sync-notice').text()).not.toMatch(/reload|try again/i);
+    });
+
+    describe('Syncing resumes on its own', () => {
+        it('Should restart browser sync, once, when the permission is allowed in Site settings', async () => {
+            const permission = stubPermission('denied');
+            mountNotice();
+            await flushPromises();
+            const store = useCurrentWorkspaceStore();
+
+            permission.set('granted');
+            await flushPromises();
+
+            expect(store.stopBrowserSync).toHaveBeenCalledTimes(1);
+            expect(store.startBrowserSync).toHaveBeenCalledTimes(1);
+        });
+
+        it('Should not restart browser sync when the permission was already granted', async () => {
+            stubPermission('granted');
+            mountNotice();
+            await flushPromises();
+            const store = useCurrentWorkspaceStore();
+
+            expect(store.stopBrowserSync).not.toHaveBeenCalled();
+            expect(store.startBrowserSync).not.toHaveBeenCalled();
+        });
+
+        it('Should not restart browser sync when access is blocked', async () => {
+            const permission = stubPermission('prompt');
+            mountNotice();
+            await flushPromises();
+            const store = useCurrentWorkspaceStore();
+
+            permission.set('denied');
+            await flushPromises();
+
+            expect(store.startBrowserSync).not.toHaveBeenCalled();
+        });
     });
 
     describe('Connect to local node button', () => {
