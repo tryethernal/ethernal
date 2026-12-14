@@ -23,7 +23,7 @@
     </div>
 </template>
 <script>
-import { ref } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { init, useOnboard } from '@web3-onboard/vue'
 import wagmi from '@web3-onboard/wagmi'
@@ -94,17 +94,22 @@ export default {
             walletStore.updateIsConnectorLoading(false);
         }
 
+        // Same problem on unmount: this instance gets replaced when the network id changes, and the old one must stop
+        // updating the shared wallet store. Unsubscribing is attempted too, but we can't rely on it.
+        let isUnmounted = false;
+
         let fetchingWallets = ref(false);
         walletStore.updateIsConnectorLoading(false);
         const wallets = onboard.state.select('wallets');
-        wallets.subscribe(update => {
-            if (deactivatedWalletSubscription) return;
+        const walletsSubscription = wallets.subscribe(update => {
+            if (deactivatedWalletSubscription || isUnmounted) return;
             fetchingWallets.value = !update.length;
             walletStore.updateIsConnectorLoading(fetchingWallets.value || connectingWallet.value);
         });
 
         const state = onboard.state.select()
-        state.subscribe(() => {
+        const stateSubscription = state.subscribe(() => {
+            if (isUnmounted) return;
             const activeWallet = connectedWallet.value;
             if (activeWallet) {
                 const { wagmiConnector } = activeWallet;
@@ -162,6 +167,17 @@ export default {
             });
         }
 
+        // The 'connect' event is emitted by other components (contract calls, token balance, NFT transfer), so a
+        // replaced instance must stop listening or a single click would connect through both of them.
+        const onConnectEvent = () => connect();
+        onMounted(() => bus.on('connect', onConnectEvent));
+        onBeforeUnmount(() => {
+            isUnmounted = true;
+            bus.off('connect', onConnectEvent);
+            walletsSubscription?.unsubscribe?.();
+            stateSubscription?.unsubscribe?.();
+        });
+
         return {
             connect,
             disconnect,
@@ -178,11 +194,6 @@ export default {
             expectedNetworkId,
             switchNetwork
         }
-    },
-    mounted() {
-        bus.on('connect', () => {
-            this.connect();
-        });
     }
 }
 </script>
