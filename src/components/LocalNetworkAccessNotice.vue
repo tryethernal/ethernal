@@ -34,9 +34,20 @@ import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 import { getAddressSpace, watchLnaPermission, requestLnaPermission } from '@/lib/localNetworkAccess';
 
+// Each message reads as reason, steps, ending. The ending is true because the permission is watched: see the
+// watch on `permission` below, which restarts browser sync as soon as access is allowed.
+const ENDING = 'Syncing resumes on its own.';
 const messages = {
-    denied: 'Your browser is blocking Ethernal from reaching your local network, so blocks from your node can\'t be synced and this dashboard stays empty. Open Site settings for this page (click the icon at the left of the address bar), set Local network and Loopback network to Allow, then reload the page.',
-    prompt: 'Your browser hasn\'t allowed Ethernal to connect to nodes on your computer yet, so blocks can\'t be synced and this dashboard stays empty. Choose Allow in the prompt near the address bar. If there is no prompt, open Site settings for this page (click the icon at the left of the address bar), set Local network and Loopback network to Allow, then reload the page.'
+    denied: [
+        'Your browser is blocking Ethernal from reaching your local network, so blocks from your node can\'t be synced and this dashboard stays empty.',
+        'Open Site settings for this page (click the icon at the left of the address bar) and set Local network and Loopback network to Allow.',
+        ENDING
+    ].join(' '),
+    prompt: [
+        'Your browser hasn\'t allowed Ethernal to connect to nodes on your computer yet, so blocks can\'t be synced and this dashboard stays empty.',
+        'Choose Allow in the prompt near the address bar. If there is no prompt, open Site settings for this page (click the icon at the left of the address bar) and set Local network and Loopback network to Allow.',
+        ENDING
+    ].join(' ')
 };
 
 const currentWorkspaceStore = useCurrentWorkspaceStore();
@@ -75,11 +86,20 @@ watch(
     { immediate: true }
 );
 
+// Once access goes from blocked or not-yet-allowed to granted, however it happens (the Connect button, the browser's
+// prompt, Site settings), restart browser sync: its worker started before the permission existed, and its
+// requests may have been refused. Reading 'granted' right after the notice was set up is not a change: sync is
+// already running with access.
+watch(permission, (state, previous) => {
+    if (state !== 'granted' || (previous !== 'denied' && previous !== 'prompt')) return;
+    currentWorkspaceStore.stopBrowserSync();
+    currentWorkspaceStore.startBrowserSync();
+});
+
 /**
  * Click handler of the "Connect to local node" button (only shown while the permission is 'prompt').
  * Requests the local RPC from the page, in response to the click, so the browser shows its permission prompt.
- * Once access is granted, restarts browser sync: its worker started before the permission existed, and its
- * requests may have been refused.
+ * Browser sync is restarted by the watch on `permission` once access is granted.
  */
 async function connect() {
     const id = watchId;
@@ -89,10 +109,6 @@ async function connect() {
         // Workspace or sync setting changed meanwhile: this answer is stale
         if (id !== watchId) return;
         permission.value = state;
-        if (state === 'granted') {
-            currentWorkspaceStore.stopBrowserSync();
-            currentWorkspaceStore.startBrowserSync();
-        }
     } finally {
         connecting.value = false;
     }
