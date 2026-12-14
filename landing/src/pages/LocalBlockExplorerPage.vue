@@ -3,8 +3,9 @@
     Primary query: "local block explorer". Page type: comparison + setup.
     Every competitor fact below comes from the project's own docs, fetched 2026-12-11 (see the Sources list on the page).
     Open items before publishing (not rendered):
-      - Call traces: tested 2026-12-11 on Anvil 1.8.5. Ethernal's local trace path (CLI structLog parser, browser sync has none) gets no trace,
-        so the page says so. Restore trace copy only after @dev switches the CLI to the callTracer and it is re-tested.
+      - Call traces: the page makes no Anvil trace claim, positive or negative (#48). The earlier "no traces" test (2026-12-11) predates browser
+        tracing and is retired. Add a positive claim only after a stored nested call is verified after reload in a fresh private workspace,
+        separately for browser sync and CLI-only, and the user approves it.
       - Confirm behaviour when Anvil restarts (chain reset) with browser sync. Not claimed on this page.
       - Hardhat 3: the hardhat-ethernal plugin declares Hardhat ^2.17.1 as a peer dependency. Do not claim Hardhat 3 support until verified.
       - Pricing and plan limits: check the Premium price and free-plan limits again on the publish date.
@@ -48,7 +49,7 @@
                     <li><strong>Otterscan</strong> if your chain data must stay on your machine and your node is Erigon or Anvil. It has the fewest moving parts of the four: the node and one app.</li>
                     <li><strong>Blockscout</strong> if you want a full-featured explorer for your contracts and you are comfortable running Docker Compose with a Postgres database.</li>
                     <li><strong>The ethui explorer</strong> if you want nothing to install, nothing leaving the browser, and the ability to simulate calls or send them through a connected wallet.</li>
-                    <li><strong>Ethernal</strong> if you want decoded transactions and contract interaction with a history that outlives your terminal session, without running Docker or a database, and you accept that synced blocks and transactions are stored on Ethernal's servers (or you self-host Ethernal). It does not record call traces for Anvil transactions today.</li>
+                    <li><strong>Ethernal</strong> if you want decoded transactions and contract interaction with a history that outlives your terminal session, without running Docker or a database, and you accept that synced blocks and transactions are stored on Ethernal's servers (or you self-host Ethernal).</li>
                 </ul>
             </section>
 
@@ -119,7 +120,6 @@
                 <h2 id="limits-heading" class="section-title">Limits to know before you start</h2>
                 <ul class="who-list">
                     <li><strong>Free plan limits.</strong> 1 workspace, 10 synced contracts and 7 days of data retention. The Premium plan costs $20 per month and removes all three limits.</li>
-                    <li><strong>No call traces for Anvil yet.</strong> Ethernal does not record call traces for Anvil transactions today. Otterscan can show traces through the Otterscan API that Anvil implements, and <code class="code-inline">cast run</code> prints a trace in your terminal.</li>
                     <li><strong>Your data is hosted.</strong> Blocks and transactions you sync are stored on Ethernal's servers, in a workspace only your account can open. If that is a problem, use Otterscan or the ethui explorer, or <router-link to="/guides/self-host-block-explorer">self-host Ethernal</router-link>.</li>
                     <li><strong>Browser sync is not a background service.</strong> It stops when you close the tab. The CLI does not have that limit.</li>
                     <li><strong>Hardhat plugin.</strong> The <code class="code-inline">hardhat-ethernal</code> plugin lists Hardhat <code class="code-inline">^2.17.1</code> as its peer dependency. Its setup is on the <router-link to="/hardhat-block-explorer">Hardhat page</router-link>.</li>
@@ -222,7 +222,7 @@ const rows = [
         runs: 'Hosted by Ethernal at app.tryethernal.com. Self-hostable',
         setup: 'Create a private workspace and paste your RPC URL. Browser sync, or the CLI for background sync',
         data: "On Ethernal's servers, in your private workspace. 7 days on the free plan",
-        anvil: 'Connects to any JSON-RPC node, including Anvil. No call traces for Anvil transactions yet',
+        anvil: 'Connects to any JSON-RPC node, including Anvil',
         price: 'Free: 1 workspace, 10 synced contracts. Premium: $20 per month'
     }
 ];
