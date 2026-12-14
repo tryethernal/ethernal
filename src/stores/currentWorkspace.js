@@ -111,7 +111,8 @@ export const useCurrentWorkspaceStore = defineStore('currentWorkspace', {
          * one, when the node couldn't be reached at signup, and nothing else ever corrects it.
          * Does nothing for public workspaces and explorers. Never throws: when the node can't be reached nothing is
          * changed (a contract write that needs the id then fails on its own). Failing to save the id is reported to
-         * Sentry and the id is kept for this session; the next call saves it again.
+         * Sentry and the id is kept for this session; it is saved again on the next page load, when the stored id
+         * still differs from the node's (a later call in the same session sees the id as already correct).
          *
          * @param {object} $server - The $server plugin, used to save the id with updateWorkspaceSettings
          * @returns {Promise<number|null>} The node's chain id, or null if the node couldn't be reached

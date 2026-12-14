@@ -2,7 +2,8 @@ import MainNavBar from '@/components/MainNavBar.vue';
 import { createVuetify } from 'vuetify';
 import { createRouter, createWebHistory } from 'vue-router';
 import { VApp, VLayout } from 'vuetify/components';
-import { h } from 'vue';
+import { defineComponent, h } from 'vue';
+import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 
 describe('MainNavBar.vue', () => {
     const stubs = ['WalletConnector'];
@@ -158,6 +159,43 @@ describe('MainNavBar.vue', () => {
         await flushPromises();
 
         expect(wrapper.findComponent({ name: 'WalletConnector' }).exists()).toBe(shown);
+    });
+
+    it('Should mount the wallet connector again when the browser corrects the workspace network id', async () => {
+        // The connector builds its chain list and wagmi config when it mounts, so a corrected id needs a new mount
+        const mounted = [];
+        const WalletConnectorSpy = defineComponent({
+            name: 'WalletConnector',
+            setup() {
+                mounted.push(useCurrentWorkspaceStore().networkId);
+                return () => h('div');
+            }
+        });
+        const pinia = createTestingPinia({
+            initialState: {
+                currentWorkspace: { id: 1, name: 'anvil', networkId: 1 }
+            }
+        });
+        const wrapper = mount(VApp, {
+            global: {
+                stubs: { WalletConnector: WalletConnectorSpy },
+                plugins: [vuetify, router, pinia]
+            },
+            slots: {
+                default: {
+                    render: () => h(MainNavBar, {
+                        mobile: false
+                    })
+                }
+            }
+        });
+        await flushPromises();
+
+        useCurrentWorkspaceStore(pinia).networkId = 31337;
+        await flushPromises();
+
+        expect(mounted).toEqual([1, 31337]);
+        wrapper.unmount();
     });
 
     it('Should emit drawer update event when drawer model value changes', async () => {
