@@ -4,6 +4,10 @@ module.exports = {
         node: true,
         jest: true
     },
+    parserOptions: {
+        ecmaVersion: 2022,
+        sourceType: 'module'
+    },
     globals: {
         mount: 'readonly',
         createTestingPinia: 'readonly',
