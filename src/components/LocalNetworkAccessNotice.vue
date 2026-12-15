@@ -30,12 +30,13 @@
  * @component LocalNetworkAccessNotice
  */
 <script setup>
-import { ref, computed, watch, onBeforeUnmount, inject } from 'vue';
+import { ref, computed } from 'vue';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
-import { getAddressSpace, watchLnaPermission, requestLnaPermission } from '@/lib/localNetworkAccess';
+import { requestLnaPermission } from '@/lib/localNetworkAccess';
+import { useLocalNetworkPermission } from '@/composables/useLocalNetworkPermission';
 
-// Each message reads as reason, steps, ending. The ending is true because the permission is watched: see the
-// watch on `permission` below, which restarts browser sync as soon as access is allowed.
+// Each message reads as reason, steps, ending. The ending is true because browser sync restarts as soon as access
+// is allowed: see the permission watch in RpcConnector.
 const ENDING = 'Syncing resumes on its own.';
 const messages = {
     denied: [
@@ -50,74 +51,31 @@ const messages = {
     ].join(' ')
 };
 
-const $server = inject('$server');
 const currentWorkspaceStore = useCurrentWorkspaceStore();
 
-const permission = ref('unsupported');
+// Restarting browser sync when access is allowed is not done here: this notice only lives on the dashboard, so it
+// would miss access allowed from another page. RpcConnector, which stays mounted, does it.
+const { permission, getWatchId } = useLocalNetworkPermission();
 const connecting = ref(false);
 const message = computed(() => messages[permission.value]);
-
-let stopWatching = null;
-let watchId = 0;
-
-/**
- * Removes the permission listener, clears the notice, and invalidates pending permission reads.
- */
-function stop() {
-    watchId++;
-    if (stopWatching) stopWatching();
-    stopWatching = null;
-    permission.value = 'unsupported';
-}
-
-watch(
-    () => [currentWorkspaceStore.public, currentWorkspaceStore.browserSyncEnabled, currentWorkspaceStore.rpcServer],
-    async ([isPublic, browserSyncEnabled, rpcServer]) => {
-        stop();
-        if (isPublic || browserSyncEnabled !== true || !rpcServer) return;
-
-        const id = watchId;
-        const unsubscribe = await watchLnaPermission(getAddressSpace(rpcServer), state => {
-            if (id === watchId) permission.value = state;
-        });
-        // Conditions changed while the permission was being read: drop this watcher
-        if (id !== watchId) return unsubscribe();
-        stopWatching = unsubscribe;
-    },
-    { immediate: true }
-);
-
-// Once access goes from blocked or not-yet-allowed to granted, however it happens (the Connect button, the browser's
-// prompt, Site settings), restart browser sync: its worker started before the permission existed, and its
-// requests may have been refused. Reading 'granted' right after the notice was set up is not a change: sync is
-// already running with access.
-watch(permission, (state, previous) => {
-    if (state !== 'granted' || (previous !== 'denied' && previous !== 'prompt')) return;
-    currentWorkspaceStore.stopBrowserSync();
-    currentWorkspaceStore.startBrowserSync();
-    // The node can be read now: correct the network id saved while it couldn't be
-    currentWorkspaceStore.refreshNetworkId($server);
-});
 
 /**
  * Click handler of the "Connect to local node" button (only shown while the permission is 'prompt').
  * Requests the local RPC from the page, in response to the click, so the browser shows its permission prompt.
- * Browser sync is restarted by the watch on `permission` once access is granted.
+ * Browser sync is restarted by RpcConnector once access is granted.
  */
 async function connect() {
-    const id = watchId;
+    const id = getWatchId();
     connecting.value = true;
     try {
         const state = await requestLnaPermission(currentWorkspaceStore.rpcServer);
         // Workspace or sync setting changed meanwhile: this answer is stale
-        if (id !== watchId) return;
+        if (id !== getWatchId()) return;
         permission.value = state;
     } finally {
         connecting.value = false;
     }
 }
-
-onBeforeUnmount(stop);
 </script>
 
 <style scoped>
