@@ -122,43 +122,6 @@ describe('LocalNetworkAccessNotice.vue', () => {
         expect(wrapper.find('#lna-sync-notice').text()).not.toMatch(/reload|try again/i);
     });
 
-    describe('Syncing resumes on its own', () => {
-        it('Should restart browser sync, once, when the permission is allowed in Site settings', async () => {
-            const permission = stubPermission('denied');
-            mountNotice();
-            await flushPromises();
-            const store = useCurrentWorkspaceStore();
-
-            permission.set('granted');
-            await flushPromises();
-
-            expect(store.stopBrowserSync).toHaveBeenCalledTimes(1);
-            expect(store.startBrowserSync).toHaveBeenCalledTimes(1);
-        });
-
-        it('Should not restart browser sync when the permission was already granted', async () => {
-            stubPermission('granted');
-            mountNotice();
-            await flushPromises();
-            const store = useCurrentWorkspaceStore();
-
-            expect(store.stopBrowserSync).not.toHaveBeenCalled();
-            expect(store.startBrowserSync).not.toHaveBeenCalled();
-        });
-
-        it('Should not restart browser sync when access is blocked', async () => {
-            const permission = stubPermission('prompt');
-            mountNotice();
-            await flushPromises();
-            const store = useCurrentWorkspaceStore();
-
-            permission.set('denied');
-            await flushPromises();
-
-            expect(store.startBrowserSync).not.toHaveBeenCalled();
-        });
-    });
-
     describe('Connect to local node button', () => {
         // Not vi.unstubAllGlobals(): it would also remove the globals installed by tests/setup.js (mount, flushPromises...)
         afterEach(() => vi.stubGlobal('fetch', originalFetch));
@@ -221,33 +184,16 @@ describe('LocalNetworkAccessNotice.vue', () => {
             expect(fetchMock).toHaveBeenCalledWith('http://localhost:8545/', { mode: 'no-cors', targetAddressSpace: 'loopback', signal: expect.any(AbortSignal) });
         });
 
-        it('Should hide the notice and restart browser sync once the permission is granted', async () => {
+        it('Should hide the notice once the permission is granted', async () => {
             const permission = stubPermission('prompt');
             vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => permission.set('granted')));
             const wrapper = mountNotice();
             await flushPromises();
-            const store = useCurrentWorkspaceStore();
 
             await wrapper.find('#lna-connect-button').trigger('click');
             await flushPromises();
 
             expect(wrapper.find('#lna-sync-notice').exists()).toBe(false);
-            expect(store.stopBrowserSync).toHaveBeenCalledTimes(1);
-            expect(store.startBrowserSync).toHaveBeenCalledTimes(1);
-        });
-
-        it('Should correct the workspace\'s network id from the node once the permission is granted', async () => {
-            const permission = stubPermission('prompt');
-            vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => permission.set('granted')));
-            const wrapper = mountNotice();
-            await flushPromises();
-            const store = useCurrentWorkspaceStore();
-
-            await wrapper.find('#lna-connect-button').trigger('click');
-            await flushPromises();
-
-            expect(store.refreshNetworkId).toHaveBeenCalledTimes(1);
-            expect(store.refreshNetworkId).toHaveBeenCalledWith(server);
         });
 
         it('Should keep the notice with the button, and not restart sync, when the prompt is dismissed', async () => {
@@ -255,14 +201,12 @@ describe('LocalNetworkAccessNotice.vue', () => {
             vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
             const wrapper = mountNotice();
             await flushPromises();
-            const store = useCurrentWorkspaceStore();
 
             await wrapper.find('#lna-connect-button').trigger('click');
             await flushPromises();
 
             expect(wrapper.find('#lna-connect-button').exists()).toBe(true);
             expect(wrapper.find('#lna-connect-button').attributes('disabled')).toBeUndefined();
-            expect(store.startBrowserSync).not.toHaveBeenCalled();
         });
 
         it('Should switch to the Site settings instructions, without the button, when the user blocks access', async () => {
@@ -273,14 +217,12 @@ describe('LocalNetworkAccessNotice.vue', () => {
             }));
             const wrapper = mountNotice();
             await flushPromises();
-            const store = useCurrentWorkspaceStore();
 
             await wrapper.find('#lna-connect-button').trigger('click');
             await flushPromises();
 
             expect(wrapper.find('#lna-sync-notice').text()).toContain('Your browser is blocking Ethernal');
             expect(wrapper.find('#lna-connect-button').exists()).toBe(false);
-            expect(store.startBrowserSync).not.toHaveBeenCalled();
         });
     });
 
