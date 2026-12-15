@@ -45,7 +45,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, inject } from 'vue';
+import { ref, onMounted, computed, inject, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { utils as ethersUtils } from 'ethers';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
@@ -53,6 +53,7 @@ import { useExplorerStore } from '../stores/explorer';
 import { useEnvStore } from '../stores/env';
 import { useUserStore } from '../stores/user';
 import { shortRpcUrl } from '@/lib/utils';
+import { useLocalNetworkPermission } from '@/composables/useLocalNetworkPermission';
 import SearchBar from './SearchBar.vue';
 import ThemeToggle from './ThemeToggle.vue';
 
@@ -82,6 +83,20 @@ const userStore = useUserStore();
 
 // Route instance
 const route = useRoute();
+
+// Once access to the local node goes from blocked or not-yet-allowed to granted, however it happens (the dashboard
+// notice's Connect button, the browser's prompt, Site settings), restart browser sync: its worker started before the
+// permission existed, and its requests may have been refused. This lives here, not in the dashboard notice, because
+// this component stays mounted on every page: access can be allowed while on another one. Reading 'granted' right
+// after the watch is set up is not a change: sync is already running with access.
+const { permission } = useLocalNetworkPermission();
+watch(permission, (state, previous) => {
+    if (state !== 'granted' || (previous !== 'denied' && previous !== 'prompt')) return;
+    currentWorkspaceStore.stopBrowserSync();
+    currentWorkspaceStore.startBrowserSync();
+    // The node can be read now: correct the network id saved while it couldn't be
+    currentWorkspaceStore.refreshNetworkId($server);
+});
 
 // Reactive state
 const processingContracts = ref(false);
