@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.36] - 2026-12-19
+### Fixed
+- The Anvil page now says internal calls are recorded and shown under Internal Transactions
+
 ## [5.19.35] - 2026-12-15
 ### Fixed
 - Syncing resumes when local-network access is allowed, whichever page you're on
