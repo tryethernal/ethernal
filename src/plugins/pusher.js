@@ -44,9 +44,14 @@ export default {
                 // A public explorer page is always read anonymously, even if this origin holds a saved token
                 apiToken = isPublicExplorerPage(useExplorerStore()) ? null : localStorage.getItem('apiToken');
 
+                // Soketi sits behind the same proxy as the app, so use the page's port unless VITE_SOKETI_PORT is set
+                const soketiPort = Number(envStore.soketiPort || window.location.port);
+
                 pusher = envStore.soketiKey ?
                     new Pusher(envStore.soketiKey, {
                         wsHost: window.location.hostname,
+                        wsPort: soketiPort || 80,
+                        wssPort: soketiPort || 443,
                         forceTLS: window.location.protocol === 'https:',
                         enabledTransports: ['ws', 'wss'],
                         userAuthentication: {
