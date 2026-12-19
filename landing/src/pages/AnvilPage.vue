@@ -5,7 +5,7 @@
                 <div class="text-overline mb-1" style="letter-spacing: 0.1em; color: #5DAAE0; font-size: 11px;">INTEGRATION</div>
                 <h1 class="font-heading text-white mb-2" style="font-weight: 700; font-size: clamp(1.5rem, 3vw, 2.2rem); letter-spacing: -0.02em;">Anvil Block Explorer</h1>
                 <p style="color: var(--text-secondary); max-width: 600px; line-height: 1.6; font-size: 0.95rem;">
-                    Ethernal is a free private block explorer for Foundry's Anvil. Point it at http://127.0.0.1:8545 and it lists the blocks, transactions and contracts your local node produces, with decoded function calls and events, in a web UI.
+                    Ethernal is a free private block explorer for Foundry's Anvil. Point it at http://127.0.0.1:8545 and it lists the blocks, transactions and contracts your local node produces, with decoded function calls and events, and the internal calls each transaction makes, in a web UI.
                 </p>
                 <div class="hero-cta">
                     <v-btn
@@ -94,6 +94,7 @@
                 <h2 id="good-to-know-heading" class="good-to-know-title">Good to know before you start</h2>
                 <ul class="good-to-know-list">
                     <li><strong>Restarting Anvil.</strong> A restarted Anvil node starts a new chain from block 0, while your workspace still holds the blocks of the previous run. Reset the workspace from its settings page, or with <code>ethernal reset</code>, to start clean.</li>
+                    <li><strong>Internal calls.</strong> New private workspaces record them by default, for both browser sync and the CLI, and list them under Internal Transactions on the transaction page. A workspace created earlier may have tracing switched off: check Transactions Tracing in its settings.</li>
                     <li><strong>Your data is hosted.</strong> Synced blocks and transactions are stored on Ethernal's servers. If they must stay on your machine, Otterscan or the ethui explorer are a better fit, or you can run Ethernal yourself: it is <a href="https://github.com/tryethernal/ethernal" target="_blank" rel="noopener noreferrer">open source</a>.</li>
                 </ul>
             </section>
@@ -131,10 +132,10 @@ function trackHeroCta() {
 useHead({
     title: 'Anvil Block Explorer for Foundry | Ethernal',
     meta: [
-        { name: 'description', content: 'Free private block explorer for Foundry Anvil. Paste your RPC URL to see decoded transactions, events and contracts from your local chain. CLI for continuous sync.' },
+        { name: 'description', content: 'Free private block explorer for Foundry Anvil. Paste your RPC URL to see decoded transactions, events, internal calls and contracts from your local chain. CLI for continuous sync.' },
         { property: 'og:type', content: 'website' },
         { property: 'og:title', content: 'Anvil Block Explorer for Foundry | Ethernal' },
-        { property: 'og:description', content: 'Free private block explorer for Foundry Anvil. Paste your RPC URL to see decoded transactions, events and contracts from your local chain. CLI for continuous sync.' },
+        { property: 'og:description', content: 'Free private block explorer for Foundry Anvil. Paste your RPC URL to see decoded transactions, events, internal calls and contracts from your local chain. CLI for continuous sync.' },
         { property: 'og:url', content: 'https://tryethernal.com/anvil-block-explorer' },
         { property: 'og:image', content: 'https://tryethernal.com/images/og-image.png' },
         { name: 'twitter:card', content: 'summary_large_image' },
