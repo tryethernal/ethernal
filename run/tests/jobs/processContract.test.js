@@ -887,11 +887,16 @@ describe('processContract', () => {
             expect(writes[1]).toEqual(expect.objectContaining({ bytecode: '0x1234' }));
         });
 
-        it('Should lock the contract before checking for a verification', async () => {
+        it('Should lock the contract before checking for a verification, and store in the same transaction', async () => {
+            const transaction = { id: 'transaction' };
+            models.sequelize.transaction.mockImplementationOnce(callback => callback(transaction));
+
             await run({ verified: false });
 
             // The first call is the job's initial read
-            expect(Contract.findByPk).toHaveBeenNthCalledWith(2, 2, expect.objectContaining({ lock: true }));
+            expect(Contract.findByPk).toHaveBeenNthCalledWith(2, 2, expect.objectContaining({ lock: true, transaction }));
+            expect(models.ContractVerification.findOne).toHaveBeenCalledWith(expect.objectContaining({ transaction }));
+            expect(db.storeContractData.mock.calls[0][4]).toBe(transaction);
             expect(Contract.findByPk.mock.invocationCallOrder[1]).toBeLessThan(models.ContractVerification.findOne.mock.invocationCallOrder[0]);
         });
 
