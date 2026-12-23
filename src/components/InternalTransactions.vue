@@ -8,6 +8,7 @@
                     :loading="loading"
                     :items="items"
                     :total-items="totalItems"
+                    :no-data-text="errorMessage"
                     :dense="dense"
                     @update:options="fetchWorkspaceTraceSteps" />
             </v-card-text>
@@ -19,6 +20,7 @@
 import { ref } from 'vue';
 import { inject } from 'vue';
 import TraceStepsTable from './TraceStepsTable.vue';
+import { timeoutMessage } from '@/lib/utils';
 
 defineProps({
     dense: Boolean,
@@ -28,10 +30,12 @@ defineProps({
 const loading = ref(false);
 const items = ref([]);
 const totalItems = ref(0);
+const errorMessage = ref();
 const $server = inject('$server');
 
 const fetchWorkspaceTraceSteps = async ({ page, itemsPerPage }) => {
     loading.value = true;
+    errorMessage.value = undefined;
     try {
         const { data } = await $server.getWorkspaceTransactionTraceSteps({ page, itemsPerPage });
         items.value = data.items;
@@ -40,6 +44,9 @@ const fetchWorkspaceTraceSteps = async ({ page, itemsPerPage }) => {
             page * itemsPerPage;
     } catch (error) {
         console.error('Error fetching trace steps:', error);
+        errorMessage.value = timeoutMessage(error);
+        if (errorMessage.value)
+            items.value = [];
     } finally {
         loading.value = false;
     }

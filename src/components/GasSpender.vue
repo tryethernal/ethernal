@@ -15,6 +15,7 @@
                 :items="gasSpenders"
                 :headers="headers"
                 :loading="loading"
+                :no-data-text="errorMessage"
                 :must-sort="true"
                 :sort-by="[{ key: 'percentUsed', order: 'desc' }]"
                 :items-per-page-options="[
@@ -46,7 +47,7 @@ import { inject, ref, onMounted, watch, computed } from 'vue';
 import { useTheme } from 'vuetify';
 import { ethers } from 'ethers';
 
-import { getBestContrastingColor } from '../lib/utils';
+import { getBestContrastingColor, timeoutMessage } from '../lib/utils';
 
 import HashLink from './HashLink.vue';
 
@@ -58,6 +59,7 @@ const fromWei = inject('$fromWei');
 const intervalInHours = ref("24");
 const gasSpenders = ref([]);
 const loading = ref(true);
+const errorMessage = ref();
 const headers = [
     { title: 'Address', key: 'from' },
     {
@@ -71,8 +73,15 @@ const headers = [
 
 const getLatestGasSpenders = () => {
     loading.value = true;
+    errorMessage.value = undefined;
     server.getLatestGasSpenders(intervalInHours.value)
         .then(response => gasSpenders.value = response.data)
+        .catch(error => {
+            errorMessage.value = timeoutMessage(error);
+            if (!errorMessage.value)
+                throw error;
+            gasSpenders.value = [];
+        })
         .finally(() => loading.value = false);
 }
 

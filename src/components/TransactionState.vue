@@ -14,7 +14,7 @@
                     />
                     <div v-else-if="!loading" class="text-center pa-4">
                         <v-icon color="grey-lighten-1" size="24" class="mb-2">mdi-swap-horizontal-off</v-icon>
-                        <div class="text-body-2 text-grey-darken-1">No balance changes found for this transaction</div>
+                        <div class="text-body-2 text-grey-darken-1">{{ errorMessage || 'No balance changes found for this transaction' }}</div>
                     </div>
                 </div>
                 <div class="d-flex justify-center mt-4" v-if="totalPages > 1">
@@ -36,6 +36,7 @@
 <script setup>
 import { ref, computed, inject, watch, onMounted } from 'vue';
 import TokensBalanceDiff from './TokensBalanceDiff.vue';
+import { timeoutMessage } from '@/lib/utils';
 
 const props = defineProps({
   transaction: {
@@ -52,6 +53,7 @@ const loading = ref(true);
 const currentPage = ref(1);
 const itemsPerPage = ref(10);
 const balanceChanges = ref([]);
+const errorMessage = ref();
 
 // Compute total pages from transaction.tokenBalanceChangeCount
 const totalPages = computed(() => Math.ceil((props.transaction.tokenBalanceChangeCount || 0) / itemsPerPage.value));
@@ -59,6 +61,7 @@ const totalPages = computed(() => Math.ceil((props.transaction.tokenBalanceChang
 // Fetch balance changes
 const fetchBalanceChanges = async () => {
     loading.value = true;
+    errorMessage.value = undefined;
     try {
         const { data } = await $server.getTransactionTokenBalanceChanges(
             props.transaction.hash,
@@ -70,6 +73,7 @@ const fetchBalanceChanges = async () => {
         balanceChanges.value = data || [];
     } catch (error) {
         console.error('Error fetching balance changes:', error);
+        errorMessage.value = timeoutMessage(error);
         balanceChanges.value = [];
     } finally {
         loading.value = false;

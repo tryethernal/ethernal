@@ -23,7 +23,7 @@ exports[`InternalTransactions.vue > Should handle dense prop 1`] = `
     <!---->
     <!---->
     <div class="v-card-text">
-      <trace-steps-table-stub items="" totalitems="0" dense="true" highlightaddress="" loading="false" sortby="[object Object]"></trace-steps-table-stub>
+      <trace-steps-table-stub items="" totalitems="0" dense="true" highlightaddress="" loading="false" nodatatext="No internal transactions indexed yet" sortby="[object Object]"></trace-steps-table-stub>
     </div>
     <!---->
     <!----><span class="v-card__underlay"></span>
@@ -54,7 +54,7 @@ exports[`InternalTransactions.vue > Should handle error when fetching data 1`] =
     <!---->
     <!---->
     <div class="v-card-text">
-      <trace-steps-table-stub items="" totalitems="0" dense="false" highlightaddress="" loading="false" sortby="[object Object]"></trace-steps-table-stub>
+      <trace-steps-table-stub items="" totalitems="0" dense="false" highlightaddress="" loading="false" nodatatext="No internal transactions indexed yet" sortby="[object Object]"></trace-steps-table-stub>
     </div>
     <!---->
     <!----><span class="v-card__underlay"></span>
@@ -85,7 +85,7 @@ exports[`InternalTransactions.vue > Should show the component in loading state 1
     <!---->
     <!---->
     <div class="v-card-text">
-      <trace-steps-table-stub items="" totalitems="0" dense="false" highlightaddress="" loading="false" sortby="[object Object]"></trace-steps-table-stub>
+      <trace-steps-table-stub items="" totalitems="0" dense="false" highlightaddress="" loading="false" nodatatext="No internal transactions indexed yet" sortby="[object Object]"></trace-steps-table-stub>
     </div>
     <!---->
     <!----><span class="v-card__underlay"></span>
@@ -116,7 +116,7 @@ exports[`InternalTransactions.vue > Should show the component with data 1`] = `
     <!---->
     <!---->
     <div class="v-card-text">
-      <trace-steps-table-stub items="" totalitems="0" dense="false" highlightaddress="" loading="false" sortby="[object Object]"></trace-steps-table-stub>
+      <trace-steps-table-stub items="" totalitems="0" dense="false" highlightaddress="" loading="false" nodatatext="No internal transactions indexed yet" sortby="[object Object]"></trace-steps-table-stub>
     </div>
     <!---->
     <!----><span class="v-card__underlay"></span>

@@ -10,7 +10,7 @@
         :headers="headers"
         :hide-default-footer="dense"
         :hide-default-header="dense"
-        no-data-text="No internal transactions indexed yet"
+        :no-data-text="noDataText"
         last-icon=""
         first-icon=""
         :items-per-page-options="[
@@ -97,6 +97,10 @@ defineProps({
     totalItems: {
         type: Number,
         required: true
+    },
+    noDataText: {
+        type: String,
+        default: 'No internal transactions indexed yet'
     },
     sortBy: {
         type: Array,

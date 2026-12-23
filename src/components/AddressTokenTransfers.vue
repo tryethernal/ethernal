@@ -22,6 +22,7 @@
         :sort-by="[{ key: currentOptions.orderBy, order: currentOptions.order }]"
         :count="transferCount"
         :withCount="false"
+        :noDataText="errorMessage"
         :address="address"
         @update:options="getTransfers" />
 </template>
@@ -41,6 +42,7 @@
 import { ref, onMounted, inject, watch } from 'vue';
 import TokenTransfers from './TokenTransfers.vue';
 import BaseChipGroup from './base/BaseChipGroup.vue';
+import { timeoutMessage } from '@/lib/utils';
 
 const props = defineProps({
     address: {
@@ -65,6 +67,7 @@ const loading = ref(true);
 const transfers = ref([]);
 const transferCount = ref(0);
 const tokenTypes = ref([]);
+const errorMessage = ref();
 
 const $server = inject('$server');
 
@@ -93,6 +96,7 @@ const getTransfers = ({ page, itemsPerPage, sortBy } = {}) => {
         return loading.value = false;
 
     currentOptions.value = { page, itemsPerPage, sortBy };
+    errorMessage.value = undefined;
 
     $server.getAddressTokenTransfers(props.address, { page, itemsPerPage, orderBy: sortBy[0].key, order: sortBy[0].order, tokenTypes: tokenTypes.value, withCount: false })
         .then(({ data }) => {
@@ -105,7 +109,12 @@ const getTransfers = ({ page, itemsPerPage, sortBy } = {}) => {
                     (page * data.items.length) + 1 :
                     page * data.items.length;
         })
-        .catch(console.log)
+        .catch(error => {
+            console.log(error);
+            errorMessage.value = timeoutMessage(error);
+            if (errorMessage.value)
+                transfers.value = [];
+        })
         .finally(() => loading.value = false);
 };
 

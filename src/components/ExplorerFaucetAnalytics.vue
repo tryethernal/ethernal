@@ -9,10 +9,10 @@
             </v-row>
             <v-row>
                 <v-col>
-                    <Line-Chart :title="'Request Volume'" :xLabels="charts['requestVolume'].xLabels" :data="charts['requestVolume'].data" :tooltipUnit="'request'" :index="0" />
+                    <Line-Chart :title="'Request Volume'" :xLabels="charts['requestVolume'].xLabels" :data="charts['requestVolume'].data" :errorMessage="charts['requestVolume'].errorMessage" :tooltipUnit="'request'" :index="0" />
                 </v-col>
                 <v-col>
-                    <Line-Chart :title="'Token Volume'" :xLabels="charts['tokenVolume'].xLabels" :data="charts['tokenVolume'].data" :tooltipUnit="explorerStore.token || 'ETH'" :floating="true" :index="1" />
+                    <Line-Chart :title="'Token Volume'" :xLabels="charts['tokenVolume'].xLabels" :data="charts['tokenVolume'].data" :errorMessage="charts['tokenVolume'].errorMessage" :tooltipUnit="explorerStore.token || 'ETH'" :floating="true" :index="1" />
                 </v-col>
             </v-row>
         </v-card-text>
@@ -26,6 +26,7 @@ import { mapStores } from 'pinia';
 import { useExplorerStore } from '../stores/explorer';
 
 import LineChart from './LineChart.vue';
+import { timeoutMessage } from '@/lib/utils';
 
 export default {
     name: 'ExplorerFaucetAnalytics',
@@ -49,6 +50,17 @@ export default {
        this.initAllCharts();
     },
     methods: {
+        /**
+         * Shows the timeout message in place of a chart.
+         * @param {string} chart - Chart name
+         * @param {Object} error - Error of the API call
+         */
+        showError(chart, error) {
+            console.log(error);
+            const errorMessage = timeoutMessage(error);
+            if (errorMessage)
+                this.charts[chart] = { errorMessage };
+        },
         moment,
         initAllCharts() {
             this.getRequestVolume();
@@ -62,7 +74,7 @@ export default {
                         data: data.map(t => parseInt(t.count))
                     };
                 })
-                .catch(console.log);
+                .catch(error => this.showError('requestVolume', error));
         },
         getTokenVolume() {
             this.$server.getFaucetTokenVolume(this.id, this.from, this.to)
@@ -72,7 +84,7 @@ export default {
                         data: data.map(t => parseFloat(ethers.utils.formatUnits(t.amount)))
                     };
                 })
-                .catch(console.log);
+                .catch(error => this.showError('tokenVolume', error));
         }
     },
     computed: {

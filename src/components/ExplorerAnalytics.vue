@@ -5,56 +5,56 @@
                 <DateRangeSelector @rangeUpdated="rangeUpdated" />
                 <v-row>
                     <v-col cols="12" md="6">
-                        <Line-Chart :title="'Transaction Volume'" :xLabels="charts['transactionVolume'].xLabels" :data="charts['transactionVolume'].data" :tooltipUnit="'transaction'" :index="0" />
+                        <Line-Chart :title="'Transaction Volume'" :xLabels="charts['transactionVolume'].xLabels" :data="charts['transactionVolume'].data" :errorMessage="charts['transactionVolume'].errorMessage" :tooltipUnit="'transaction'" :index="0" />
                     </v-col>
 
                     <v-col cols="12" md="6">
-                        <Line-Chart :title="'ERC20 Transfer Volume'" :xLabels="charts['erc20TransferVolume'].xLabels" :data="charts['erc20TransferVolume'].data" :tooltipUnit="'transfer'" :index="1" />
+                        <Line-Chart :title="'ERC20 Transfer Volume'" :xLabels="charts['erc20TransferVolume'].xLabels" :data="charts['erc20TransferVolume'].data" :errorMessage="charts['erc20TransferVolume'].errorMessage" :tooltipUnit="'transfer'" :index="1" />
                     </v-col>
 
                     <v-col cols="12" md="6">
-                        <Line-Chart :title="'Average Gas Price'" :xLabels="charts['averageGasPrice'].xLabels" :data="charts['averageGasPrice'].data" :tokenSymbol="'gwei'" :floating="true" :index="2" />
+                        <Line-Chart :title="'Average Gas Price'" :xLabels="charts['averageGasPrice'].xLabels" :data="charts['averageGasPrice'].data" :errorMessage="charts['averageGasPrice'].errorMessage" :tokenSymbol="'gwei'" :floating="true" :index="2" />
                     </v-col>
 
                     <v-col cols="12" md="6">
-                        <Line-Chart :title="'Transaction Fees'" :xLabels="charts['transactionFees'].xLabels" :data="charts['transactionFees'].data" :tokenSymbol="currentWorkspaceStore.chain.token || 'ETH'" :floating="true" :index="3" />
+                        <Line-Chart :title="'Transaction Fees'" :xLabels="charts['transactionFees'].xLabels" :data="charts['transactionFees'].data" :errorMessage="charts['transactionFees'].errorMessage" :tokenSymbol="currentWorkspaceStore.chain.token || 'ETH'" :floating="true" :index="3" />
                     </v-col>
 
                     <v-col cols="12" md="6">
-                        <Line-Chart :title="'Average Transaction Fee'" :xLabels="charts['averageTransactionFee'].xLabels" :data="charts['averageTransactionFee'].data" :tokenSymbol="currentWorkspaceStore.chain.token || 'ETH'" :floating="true" :index="3" />
+                        <Line-Chart :title="'Average Transaction Fee'" :xLabels="charts['averageTransactionFee'].xLabels" :data="charts['averageTransactionFee'].data" :errorMessage="charts['averageTransactionFee'].errorMessage" :tokenSymbol="currentWorkspaceStore.chain.token || 'ETH'" :floating="true" :index="3" />
                     </v-col>
 
                     <v-col cols="12" md="6">
-                        <Line-Chart :title="'Active Wallets Count'" :xLabels="charts['uniqueWalletCount'].xLabels" :data="charts['uniqueWalletCount'].data" :tooltipUnit="'wallet'" :index="4" />
+                        <Line-Chart :title="'Active Wallets Count'" :xLabels="charts['uniqueWalletCount'].xLabels" :data="charts['uniqueWalletCount'].data" :errorMessage="charts['uniqueWalletCount'].errorMessage" :tooltipUnit="'wallet'" :index="4" />
                     </v-col>
 
                     <v-col cols="12" md="6">
-                        <Line-Chart :title="'Deployed Contracts Count'" :xLabels="charts['deployedContractCount'].xLabels" :data="charts['deployedContractCount'].data" :tooltipUnit="'contract'" :index="6" />
+                        <Line-Chart :title="'Deployed Contracts Count'" :xLabels="charts['deployedContractCount'].xLabels" :data="charts['deployedContractCount'].data" :errorMessage="charts['deployedContractCount'].errorMessage" :tooltipUnit="'contract'" :index="6" />
                     </v-col>
 
                     <v-col cols="12" md="6">
-                        <Line-Chart :title="'Cumulative Deployed Contracts Count'" :xLabels="charts['cumulativeDeployedContractCount'].xLabels" :data="charts['cumulativeDeployedContractCount'].data" :tooltipUnit="'contract'" :index="6" />
+                        <Line-Chart :title="'Cumulative Deployed Contracts Count'" :xLabels="charts['cumulativeDeployedContractCount'].xLabels" :data="charts['cumulativeDeployedContractCount'].data" :errorMessage="charts['cumulativeDeployedContractCount'].errorMessage" :tooltipUnit="'contract'" :index="6" />
                     </v-col>
 
                     <template v-if="explorerStore.gasAnalyticsEnabled">
                         <v-col cols="12" md="6">
-                            <MultiLineChart :title="'Gas Price'" :xLabels="charts['gasPrice'].xLabels" :data="charts['gasPrice'].data" tokenSymbol="gwei" :floating="true" />
+                            <MultiLineChart :title="'Gas Price'" :xLabels="charts['gasPrice'].xLabels" :data="charts['gasPrice'].data" :errorMessage="charts['gasPrice'].errorMessage" tokenSymbol="gwei" :floating="true" />
                         </v-col>
 
                         <v-col cols="12" md="6">
-                            <Line-Chart :title="'Average Gas Limit'" :xLabels="charts['gasLimit'].xLabels" :data="charts['gasLimit'].data" :tooltipUnit="'gas unit'" :index="7" />
+                            <Line-Chart :title="'Average Gas Limit'" :xLabels="charts['gasLimit'].xLabels" :data="charts['gasLimit'].data" :errorMessage="charts['gasLimit'].errorMessage" :tooltipUnit="'gas unit'" :index="7" />
                         </v-col>
 
                         <v-col cols="12" md="6">
-                            <Line-Chart :title="'Gas Utilization Ratio'" :xLabels="charts['gasUtilizationRatio'].xLabels" :data="charts['gasUtilizationRatio'].data" tokenSymbol="%" :yAxisSymbol="'%'" :floating="true" :index="8" />
+                            <Line-Chart :title="'Gas Utilization Ratio'" :xLabels="charts['gasUtilizationRatio'].xLabels" :data="charts['gasUtilizationRatio'].data" :errorMessage="charts['gasUtilizationRatio'].errorMessage" tokenSymbol="%" :yAxisSymbol="'%'" :floating="true" :index="8" />
                         </v-col>
 
                         <v-col cols="12" md="6">
-                            <Line-Chart :title="'Average Block Time'" :xLabels="charts['blockTime'].xLabels" :data="charts['blockTime'].data" tooltipUnit="second" :floating="true" :index="9" />
+                            <Line-Chart :title="'Average Block Time'" :xLabels="charts['blockTime'].xLabels" :data="charts['blockTime'].data" :errorMessage="charts['blockTime'].errorMessage" tooltipUnit="second" :floating="true" :index="9" />
                         </v-col>
 
                         <v-col cols="12" md="6">
-                            <Line-Chart :title="'Average Block Size'" :xLabels="charts['blockSize'].xLabels" :data="charts['blockSize'].data" tooltipUnit="transaction" :floating="true" :index="10" />
+                            <Line-Chart :title="'Average Block Size'" :xLabels="charts['blockSize'].xLabels" :data="charts['blockSize'].data" :errorMessage="charts['blockSize'].errorMessage" tooltipUnit="transaction" :floating="true" :index="10" />
                         </v-col>
                     </template>
                 </v-row>
@@ -71,7 +71,7 @@ import { formatGwei, formatEther } from 'viem';
 import { mapStores } from 'pinia';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 import { useExplorerStore } from '@/stores/explorer';
-import { getBestContrastingColor } from '@/lib/utils';
+import { getBestContrastingColor, timeoutMessage } from '@/lib/utils';
 import LineChart from './LineChart.vue';
 import MultiLineChart from './MultiLineChart.vue';
 import DateRangeSelector from './DateRangeSelector.vue';
@@ -105,6 +105,17 @@ export default {
         to: null
     }),
     methods: {
+        /**
+         * Shows the timeout message in place of a chart.
+         * @param {string} chart - Chart name
+         * @param {Object} error - Error of the API call
+         */
+        showError(chart, error) {
+            console.log(error);
+            const errorMessage = timeoutMessage(error);
+            if (errorMessage)
+                this.charts[chart] = { errorMessage };
+        },
         moment,
         rangeUpdated(range) {
             this.from = range.from;
@@ -151,7 +162,7 @@ export default {
                         data: data.map(t => t.transactionFees ? formatEther(Number(t.transactionFees)) : null),
                     };
                 })
-                .catch(console.log);
+                .catch(error => this.showError('transactionFees', error));
         },
         getBlockSizeHistory() {
             this.$server.getBlockSizeHistory(this.from, this.to)
@@ -161,7 +172,7 @@ export default {
                         data: data.map(t => t.size ? Number(t.size) : null),
                     };
                 })
-                .catch(console.log);
+                .catch(error => this.showError('blockSize', error));
         },
         getBlockTimeHistory() {
             this.$server.getBlockTimeHistory(this.from, this.to)
@@ -171,7 +182,7 @@ export default {
                         data: data.map(t => t.blockTime ? Number(t.blockTime) : null),
                     };
                 })
-                .catch(console.log);
+                .catch(error => this.showError('blockTime', error));
         },
         getGasUtilizationRatioHistory() {
             this.$server.getGasUtilizationRatioHistory(this.from, this.to)
@@ -181,7 +192,7 @@ export default {
                         data: data.map(t => t.gasUtilizationRatio ? Number(t.gasUtilizationRatio) : null),
                     };
                 })
-                .catch(console.log);
+                .catch(error => this.showError('gasUtilizationRatio', error));
         },
         getGasLimitHistory() {
             this.$server.getGasLimitHistory(this.from, this.to)
@@ -191,7 +202,7 @@ export default {
                         data: data.map(t => t.gasLimit ? Number(t.gasLimit) : null),
                     };
                 })
-                .catch(console.log);
+                .catch(error => this.showError('gasLimit', error));
         },
         getGasPriceHistory() {
             this.$server.getGasPriceHistory(this.from, this.to)
@@ -223,7 +234,7 @@ export default {
                         ]
                     };
                 })
-                .catch(console.log);
+                .catch(error => this.showError('gasPrice', error));
         },
         getTransactionVolume() {
             this.$server.getTransactionVolume(this.from, this.to)
@@ -233,7 +244,7 @@ export default {
                         data: data.map(t => parseInt(t.count))
                     };
                 })
-                .catch(console.log);
+                .catch(error => this.showError('transactionVolume', error));
         },
         getErc20TransferVolume() {
             this.$server.getTokenTransferVolume(this.from, this.to, null, 'erc20')
@@ -243,7 +254,7 @@ export default {
                         data: data.map(t => parseInt(t.count))
                     };
                 })
-                .catch(console.log);
+                .catch(error => this.showError('erc20TransferVolume', error));
         },
         getAverageGasPrice() {
             this.$server.getAverageGasPrice(this.from, this.to)
@@ -253,7 +264,7 @@ export default {
                         data: data.map(t => parseFloat(ethers.utils.formatUnits(ethers.BigNumber.from(t.avg), 'gwei')))
                     };
                 })
-                .catch(console.log);
+                .catch(error => this.showError('averageGasPrice', error));
         },
         getAverageTransactionFee() {
             this.$server.getAverageTransactionFee(this.from, this.to)
@@ -263,7 +274,7 @@ export default {
                         data: data.map(t => parseFloat(ethers.utils.formatUnits(ethers.BigNumber.from(t.avg), 'ether')))
                     };
                 })
-                .catch(console.log);
+                .catch(error => this.showError('averageTransactionFee', error));
         },
         getUniqueWalletCount() {
             this.$server.getUniqueWalletCount(this.from, this.to)
@@ -273,7 +284,7 @@ export default {
                         data: data.map(t => parseInt(t.count))
                     };
                 })
-                .catch(console.log);
+                .catch(error => this.showError('uniqueWalletCount', error));
         },
         getDeployedContractCount() {
             this.$server.getDeployedContractCount(this.from, this.to)
@@ -283,7 +294,7 @@ export default {
                         data: data.map(t => parseInt(t.count))
                     };
                 })
-                .catch(console.log);
+                .catch(error => this.showError('deployedContractCount', error));
         },
         getCumulativeDeployedContractCount() {
             this.$server.getCumulativeDeployedContractCount(this.from, this.to)
@@ -293,7 +304,7 @@ export default {
                         data: data.map(t => parseInt(t.count))
                     };
                 })
-                .catch(console.log);
+                .catch(error => this.showError('cumulativeDeployedContractCount', error));
         }
     },
     watch: {

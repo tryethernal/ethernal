@@ -276,3 +276,10 @@ export const formatNumber = (number, options = {}) => {
         return ethers.utils.commify(formatUnits(BigNumber.from(number), decimals).split('.')[0]);
     }
 };
+
+/**
+ * Message for a read that ran past the server's time limit, which answers 503.
+ * @param {Object} error - Error of an API call
+ * @returns {string|undefined} The message to show, undefined for any other error so that defaults apply
+ */
+export const timeoutMessage = error => error?.response?.status === 503 ? 'This took too long. Please try again.' : undefined;

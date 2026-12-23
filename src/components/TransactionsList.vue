@@ -11,7 +11,7 @@
         :hide-default-footer="dense"
         :hide-default-header="dense"
         :row-props="rowClasses"
-        no-data-text="No transactions indexed yet"
+        :no-data-text="errorMessage || 'No transactions indexed yet'"
         last-icon=""
         first-icon=""
         :items-per-page-options="[
@@ -94,7 +94,7 @@ import HashLink from './HashLink.vue';
 import MethodDetailsChip from './MethodDetailsChip.vue';
 
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
-import { getGasPriceFromTransaction } from '@/lib/utils';
+import { getGasPriceFromTransaction, timeoutMessage } from '@/lib/utils';
 
 const props = defineProps({
     currentAddress: String,
@@ -116,6 +116,7 @@ const currentOptions = ref({ page: 1, itemsPerPage: 10, sortBy: [{ key: 'timesta
 const transactions = shallowRef([]);
 const transactionCount = ref(0);
 const loading = ref(false);
+const errorMessage = ref();
 const lastUpdatedAt = ref(0);
 let pusherUnsubscribe = ref(null);
 const headers = shallowRef([]);
@@ -133,6 +134,7 @@ const getTransactions = ({ page, itemsPerPage, sortBy }) => {
 
     currentOptions.value = { page, itemsPerPage, sortBy };
 
+    errorMessage.value = undefined;
     const query = getQuery(page, itemsPerPage, sortBy);
 
     query.then(({ data }) => {
@@ -146,7 +148,12 @@ const getTransactions = ({ page, itemsPerPage, sortBy }) => {
 
         emit('listUpdated');
     })
-    .catch(console.log)
+    .catch(error => {
+        console.log(error);
+        errorMessage.value = timeoutMessage(error);
+        if (errorMessage.value)
+            transactions.value = [];
+    })
     .finally(() => loading.value = false);
 };
 

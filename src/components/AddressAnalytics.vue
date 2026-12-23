@@ -13,6 +13,7 @@
                     <LineChart
                         v-else
                         title="Transactions"
+                        :errorMessage="transactionHistory.errorMessage"
                         :data="transactionHistory.data"
                         :xLabels="transactionHistory.xLabels"
                         tooltipUnit="Transaction"
@@ -23,6 +24,7 @@
                     <LineChart
                         v-else
                         title="Transaction Fees"
+                        :errorMessage="transactionFees.errorMessage"
                         :data="transactionFees.data"
                         :xLabels="transactionFees.xLabels"
                         :tokenSymbol="currentWorkspaceStore.chain.token || 'ETH'"
@@ -35,6 +37,7 @@
                     <MultiLineChart
                         v-else
                         title="Token Transfers"
+                        :errorMessage="tokenTransfers.errorMessage"
                         :data="tokenTransfers.data"
                         :xLabels="tokenTransfers.xLabels"
                         tooltipUnit="transfer"
@@ -60,6 +63,7 @@ import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import DateRangeSelector from './DateRangeSelector.vue';
 import LineChart from './LineChart.vue';
 import MultiLineChart from './MultiLineChart.vue';
+import { timeoutMessage } from '@/lib/utils';
 const props = defineProps({
     address: {
         type: String,
@@ -83,6 +87,18 @@ const transactionHistoryLoading = ref(true);
 const transactionFeesLoading = ref(true);
 const tokenTransfersLoading = ref(true);
 
+/**
+ * Shows the timeout message in place of a chart. Any other error is left unhandled.
+ * @param {Object} chart - Ref of the chart
+ * @returns {Function} Rejection handler
+ */
+const showTimeout = chart => error => {
+    const errorMessage = timeoutMessage(error);
+    if (!errorMessage)
+        throw error;
+    chart.value = { errorMessage };
+};
+
 // Functions to fetch data for each chart
 const fetchTransactionHistory = (from, to) => {
     transactionHistoryLoading.value = true;
@@ -93,6 +109,7 @@ const fetchTransactionHistory = (from, to) => {
                 data: data.map(t => t.count ? Number(t.count) : null),
             };
         })
+        .catch(showTimeout(transactionHistory))
         .finally(() => transactionHistoryLoading.value = false);
 };
 
@@ -105,6 +122,7 @@ const fetchTransactionFees = (from, to) => {
                 data: data.map(t => parseFloat(ethers.utils.formatUnits(ethers.BigNumber.from(t.transaction_fees), 'ether'))),
             };
         })
+        .catch(showTimeout(transactionFees))
         .finally(() => transactionFeesLoading.value = false);
 };
 
@@ -128,6 +146,7 @@ const fetchTokenTransfers = (from, to) => {
                 ],
             };
         })
+        .catch(showTimeout(tokenTransfers))
         .finally(() => tokenTransfersLoading.value = false);
 };
 
