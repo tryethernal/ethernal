@@ -10,7 +10,8 @@ const { processRawRpcObject } = require('../lib/utils');
 const { enqueue } = require('../lib/queue');
 const RateLimiter = require('../lib/rateLimiter');
 const logger = require('../lib/logger');
-const { classifyRpcError, planRetry, reportRpcFailure, resetRpcFailures } = require('../lib/syncHelpers');
+const { classifyRpcError, reportRpcFailure, resetRpcFailures } = require('../lib/syncHelpers');
+const { callSlowAware, HELD_BACK_DELAY } = require('../lib/slowRpc');
 const {
     isTransactionDepositedEvent,
     isDisputeGameCreatedEvent,
@@ -161,7 +162,8 @@ module.exports = async job => {
     try {
         let receipt;
         try {
-            receipt = await providerConnector.fetchTransactionReceipt(transaction.hash);
+            receipt = await callSlowAware(data.workspaceId, 'receipt',
+                () => providerConnector.fetchTransactionReceipt(transaction.hash));
         } catch(error) {
             const priority = job.opts.priority || (data.source == 'cli-light' ? 1 : 10);
             // Build job data, preserving cached workspace if available
@@ -188,12 +190,8 @@ module.exports = async job => {
             if (classifyRpcError(error) === 'failure' && error.code !== 'TRANSIENT_RPC_ERROR')
                 throw error;
 
-            const { giveUp, carry } = await planRetry(job, data.workspaceId);
-            if (giveUp)
-                return giveUp;
-
             return enqueue('receiptSync', `receiptSync-${data.workspaceId}-${transaction.hash}-${Date.now()}`,
-                { ...requeueData, ...carry }, priority, null, rateLimitInterval || 5000, !!data.rateLimited);
+                requeueData, priority, null, error.heldBack ? HELD_BACK_DELAY : rateLimitInterval || 5000, !!data.rateLimited);
         }
 
         if (!hasCachedWorkspace)

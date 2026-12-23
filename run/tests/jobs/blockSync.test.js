@@ -16,6 +16,7 @@ const { getDefaultPlanSlug } = require('../../lib/env');
 
 const quota = require('../../lib/quota');
 const blockSync = require('../../jobs/blockSync');
+const redis = require('../../lib/redis');
 const hasReachedTransactionQuota = jest.fn().mockResolvedValue(false);
 
 beforeEach(() => {
@@ -186,8 +187,7 @@ describe('blockSync', () => {
                     workspaceId: 1,
                     blockNumber: 1,
                     source: 'cli-light',
-                    rateLimited: false,
-                    firstQueuedAt: 1609459200000
+                    rateLimited: false
                 }, 1, null, 5000, false);
                 done();
             });
@@ -221,8 +221,7 @@ describe('blockSync', () => {
                     workspaceId: 1,
                     blockNumber: 1,
                     source: 'cli-light',
-                    rateLimited: true,
-                    firstQueuedAt: 1609459200000
+                    rateLimited: true
                 }, 1, null, 5000, true);
                 done();
             });
@@ -987,33 +986,27 @@ describe('blockSync transaction quota', () => {
         expect(Explorer.update).toHaveBeenCalledWith({ syncFailedAttempts: 0 }, { where: expect.objectContaining({ id: 9 }) });
     });
 
-    describe('retry limits', () => {
-        const rateLimited = () => {
-            jest.spyOn(Workspace, 'findByPk').mockResolvedValueOnce(failingWorkspace({}));
-            ProviderConnector.mockImplementationOnce(() => ({
-                fetchRawBlockWithTransactions: jest.fn().mockRejectedValueOnce({ message: 'Rate limited' })
-            }));
-        };
-        const job = data => ({ opts: { priority: 1 }, data: { workspaceId: 1, blockNumber: 1, ...data } });
+    describe('slow or limiting RPC', () => {
+        const fetchBlock = jest.fn();
+        const run = data => blockSync({ timestamp: 0, opts: { priority: 1 }, data: { workspaceId: 1, blockNumber: 1, ...data } });
         const window = { id: 7, windowPass: 3 };
+        const open = { status: 'pending', pass: 4, windowPass: 3, windowEnd: 10 };
+        const unreachable = { isReachable: false, workspace: { rpcHealthCheckEnabled: true } };
 
         beforeEach(() => {
-            jest.spyOn(Date, 'now').mockImplementation(() => 1609459200000);
-            RpcHealthCheck.findOne.mockResolvedValue(null);
+            fetchBlock.mockReset().mockRejectedValue({ message: 'Rate limited' });
+            ProviderConnector.mockImplementationOnce(() => ({ fetchRawBlockWithTransactions: fetchBlock }));
+            jest.spyOn(Workspace, 'findByPk').mockResolvedValueOnce(failingWorkspace({}));
+            RpcHealthCheck.findOne.mockReset().mockResolvedValue(null);
+            BlockBackfill.findOne.mockReset().mockResolvedValue(open);
         });
+        afterEach(() => ProviderConnector.mockReset());
 
-        it('Should stop while the RPC is marked unreachable', async () => {
-            RpcHealthCheck.findOne.mockResolvedValue({ isReachable: false, workspace: { rpcHealthCheckEnabled: true } });
-            rateLimited();
+        it('Should not call the RPC for a backfill job while it is marked unreachable', async () => {
+            RpcHealthCheck.findOne.mockResolvedValue(unreachable);
 
-            expect(await blockSync(job())).toEqual('RPC is not reachable');
-            expect(enqueue).not.toHaveBeenCalled();
-        });
-
-        it('Should stop an hour after the job was first queued', async () => {
-            rateLimited();
-
-            expect(await blockSync(job({ firstQueuedAt: 1609459200000 - 60 * 60 * 1000 }))).toEqual('Gave up retrying');
+            expect(await run({ backfill: window })).toEqual('RPC is not reachable');
+            expect(fetchBlock).not.toHaveBeenCalled();
             expect(enqueue).not.toHaveBeenCalled();
         });
 
@@ -1022,25 +1015,46 @@ describe('blockSync transaction quota', () => {
             ['a newer window was queued', { status: 'pending', pass: 6, windowPass: 5, windowEnd: 10 }],
             ['the range is settled', { status: 'incomplete', pass: 5, windowPass: 3, windowEnd: null }],
             ['the row is gone', null]
-        ])('Should stop a backfill job once %s', async (_, row) => {
-            BlockBackfill.findOne.mockResolvedValueOnce(row);
-            rateLimited();
+        ])('Should not call the RPC for a backfill job once %s', async (_, row) => {
+            BlockBackfill.findOne.mockResolvedValue(row);
 
-            expect(await blockSync(job({ backfill: window }))).toEqual('Superseded by the backfill');
+            expect(await run({ backfill: window })).toEqual('Superseded by the backfill');
+            expect(fetchBlock).not.toHaveBeenCalled();
             expect(enqueue).not.toHaveBeenCalled();
         });
 
         it.each([
-            ['its window is open', { status: 'pending', pass: 4, windowPass: 3, windowEnd: 10 }],
+            ['its window is open', open],
             ['the row has not recorded its window yet', { status: 'pending', pass: 3, windowPass: 1, windowEnd: null }]
         ])('Should keep retrying a backfill job while %s', async (_, row) => {
-            BlockBackfill.findOne.mockResolvedValueOnce(row);
-            rateLimited();
+            BlockBackfill.findOne.mockResolvedValue(row);
 
-            await blockSync(job({ backfill: window, firstQueuedAt: 1609459200000 - 1000 }));
+            await run({ backfill: window });
 
             expect(enqueue).toHaveBeenCalledWith('blockSync', expect.anything(),
-                expect.objectContaining({ backfill: window, firstQueuedAt: 1609459200000 - 1000 }), 1, null, 5000, false);
+                expect.objectContaining({ backfill: window }), 1, null, 5000, false);
+        });
+
+        it.each([
+            ['live', { source: 'cli-light' }],
+            ['catch-up', { source: 'resume', rateLimited: true }]
+        ])('Should keep retrying an old %s job, without reading the health check again', async (_, data) => {
+            RpcHealthCheck.findOne.mockResolvedValue(unreachable);
+
+            await run(data);
+
+            expect(fetchBlock).toHaveBeenCalled();
+            expect(enqueue).toHaveBeenCalled();
+        });
+
+        it('Should not call an RPC that another job is trying, and queue the block again', async () => {
+            redis.get.mockResolvedValueOnce('1');
+            redis.set.mockResolvedValueOnce(null);
+
+            await run();
+
+            expect(fetchBlock).not.toHaveBeenCalled();
+            expect(enqueue).toHaveBeenCalledWith('blockSync', expect.anything(), expect.anything(), 1, null, 15000, false);
         });
     });
 });

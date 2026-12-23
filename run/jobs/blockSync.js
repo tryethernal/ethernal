@@ -14,7 +14,9 @@ const { enqueue, bulkEnqueue } = require('../lib/queue');
 const RateLimiter = require('../lib/rateLimiter');
 const constants = require('../constants/orbit');
 const { isBatchTransaction } = require('../lib/opBatches');
-const { classifyRpcError, planRetry, reportRpcFailure, resetRpcFailures } = require('../lib/syncHelpers');
+const { classifyRpcError, reportRpcFailure, resetRpcFailures } = require('../lib/syncHelpers');
+const { callSlowAware, HELD_BACK_DELAY } = require('../lib/slowRpc');
+const { getBackfillStopReason } = require('../lib/backfill');
 const { isPermanentDataError, unrecoverableError } = require('../lib/errors');
 const quota = require('../lib/quota');
 
@@ -47,6 +49,13 @@ module.exports = async job => {
 
     if (data.blockNumber === undefined || data.blockNumber === null)
         throw new Error('Missing blockNumber');
+
+    // Only backfill jobs are ever given up on: nothing else would queue a live or catch-up block again
+    if (data.backfill) {
+        const stopReason = await getBackfillStopReason(data.backfill, data.workspaceId);
+        if (stopReason)
+            return stopReason;
+    }
 
     let workspace;
     let quotaExplorer = null;
@@ -296,7 +305,8 @@ module.exports = async job => {
 
     try {
         try {
-            block = await providerConnector.fetchRawBlockWithTransactions(data.blockNumber);
+            block = await callSlowAware(workspace.id, 'block',
+                () => providerConnector.fetchRawBlockWithTransactions(data.blockNumber));
         } catch(error) {
             const priority = job.opts.priority || (data.source == 'cli-light' ? 1 : 10);
 
@@ -313,10 +323,6 @@ module.exports = async job => {
             if (!retryable)
                 throw error;
 
-            const { giveUp, carry } = await planRetry(job, workspace.id);
-            if (giveUp)
-                return giveUp;
-
             return enqueue('blockSync', `blockSync-${workspace.id}-${data.blockNumber}-${Date.now()}`, {
                 workspaceId: workspace.id,
                 blockNumber: data.blockNumber,
@@ -324,8 +330,8 @@ module.exports = async job => {
                 rateLimited: !!data.rateLimited,
                 // Preserve cached workspace data to avoid N+1 query on retry
                 cachedWorkspace: data.cachedWorkspace,
-                ...carry
-            }, priority, null, workspace.rateLimitInterval || 5000, !!data.rateLimited);
+                ...(data.backfill && { backfill: data.backfill })
+            }, priority, null, error.heldBack ? HELD_BACK_DELAY : workspace.rateLimitInterval || 5000, !!data.rateLimited);
         }
 
         await resetRpcFailures(quotaExplorer || workspace.explorer);
