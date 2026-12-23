@@ -12,6 +12,7 @@ const { sanitize, withTimeout } = require('../lib/utils');
 const router = express.Router();
 const { managedError, unmanagedError } = require('../lib/errors');
 const redis = require('../lib/redis');
+const { getLatestBackfill } = require('../lib/backfill');
 
 /**
  * @route GET /health - Public infrastructure health endpoint
@@ -108,7 +109,8 @@ router.get('/', workspaceAuthMiddleware, async (req, res, next) => {
             latestCheckedAt: integrityCheck.updatedAt,
             startingBlock: workspace.integrityCheckStartBlockNumber,
             isRpcReachable: rpcHealthCheck.isReachable,
-            rpcHealthCheckedAt: rpcHealthCheck.updatedAt
+            rpcHealthCheckedAt: rpcHealthCheck.updatedAt,
+            backfill: await getLatestBackfill(workspace.id)
         });
 
         res.status(200).json(result);

@@ -17,9 +17,13 @@ const workspaceAuthMiddleware = require('../middlewares/workspaceAuth');
 const authMiddleware = require('../middlewares/auth');
 const browserSyncMiddleware = require('../middlewares/browserSync');
 const { enqueue } = require('../lib/queue');
+const { createBackfill } = require('../lib/backfill');
 const { managedError, unmanagedError } = require('../lib/errors');
 
 const router = express.Router();
+
+/** Largest number the block columns can hold */
+const MAX_BLOCK_NUMBER = 2147483647;
 
 router.get('/:number/transactions', workspaceAuthMiddleware, async (req, res, next) => {
     const data = { ...req.query, ...req.params };
@@ -51,12 +55,20 @@ router.post('/syncRange', authMiddleware, async (req, res, next) => {
         if (!workspace.public)
             return managedError(new Error(`You are not allowed to use server side sync. If you'd like to, please reach out at contact@tryethernal.com`), req, res);
 
+        const [from, to] = [data.from, data.to].map(value => /^\d+$/.test(String(value)) ? Number(value) : NaN);
+        if (!(from <= to && to <= MAX_BLOCK_NUMBER))
+            return managedError(new Error('Invalid block range.'), req, res);
+
+        const backfill = await createBackfill(workspace.id, from, to);
+
         await enqueue('batchBlockSync', `batchBlockSync-${data.uid}-${data.workspace}-${data.from}-${data.to}`, {
             userId: data.uid,
             workspace: data.workspace,
             workspaceId: workspace.id,
             from: data.from,
             to: data.to,
+            backfillId: backfill.id,
+            pass: backfill.pass,
         });
 
         res.sendStatus(200);

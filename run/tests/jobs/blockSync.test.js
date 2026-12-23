@@ -951,4 +951,37 @@ describe('blockSync transaction quota', () => {
             expect(mockSafeCreatePartialBlock).toHaveBeenCalledWith(expect.anything(), { quotaSubscriptionId: null });
         });
     });
+
+    const failingWorkspace = explorer => ({
+        id: 1,
+        rpcServer: 'http://localhost:8545',
+        explorer: { hasReachedTransactionQuota, stripeSubscription: {}, shouldSync: true, ...explorer },
+        safeCreatePartialBlock: jest.fn().mockResolvedValue({ transactions: [] })
+    });
+
+    it.each([
+        ['Rate limited', { message: 'Rate limited' }],
+        ['on an ethers timeout', { message: 'timeout', code: 'TIMEOUT' }]
+    ])('Should re-enqueue after 5s without counting a failure: %s', async (_, error) => {
+        jest.spyOn(Date, 'now').mockImplementation(() => 1609459200000);
+        const incrementSyncFailures = jest.fn();
+        jest.spyOn(Workspace, 'findByPk').mockResolvedValueOnce(failingWorkspace({ incrementSyncFailures }));
+        ProviderConnector.mockImplementationOnce(() => ({
+            fetchRawBlockWithTransactions: jest.fn().mockRejectedValueOnce(error)
+        }));
+
+        await blockSync({ opts: { priority: 1 }, data: { workspaceId: 1, blockNumber: 1 }});
+
+        expect(enqueue).toHaveBeenCalledWith('blockSync', 'blockSync-1-1-1609459200000', expect.anything(), 1, null, 5000, false);
+        expect(incrementSyncFailures).not.toHaveBeenCalled();
+    });
+
+    it('Should reset the failure count after a successful fetch', async () => {
+        Explorer.update = jest.fn();
+        jest.spyOn(Workspace, 'findByPk').mockResolvedValueOnce(failingWorkspace({ id: 9, syncFailedAttempts: 2 }));
+
+        await blockSync({ opts: { priority: 1 }, data: { workspaceId: 1, blockNumber: 1 }});
+
+        expect(Explorer.update).toHaveBeenCalledWith({ syncFailedAttempts: 0 }, { where: expect.objectContaining({ id: 9 }) });
+    });
 });

@@ -91,6 +91,7 @@ const enqueue = async (queueName, jobName, data, priority = 1, repeat, delay, un
  * @param {Array<Object>} jobData - Array of job objects
  * @param {string} jobData[].name - Job name (also used as jobId)
  * @param {Object} jobData[].data - Job payload
+ * @param {number} [jobData[].delay] - Delay in milliseconds before this job is processed
  * @param {number} [priority=10] - Priority for all jobs
  * @param {number} [maxBatchSize=2000] - Maximum jobs per batch
  * @returns {Promise<Object>} Object with {attempted, accepted, dropped} counts.
@@ -172,7 +173,7 @@ const bulkEnqueue = async (queueName, jobData, priority = 10, maxBatchSize = MAX
         const jobs = batchedJobs[i].map(job => sanitize({
             name: job.name,
             data: job.data,
-            opts: sanitize({ priority, jobId: job.name })
+            opts: sanitize({ priority, jobId: job.name, delay: job.delay })
         }));
         promises.push(queues[queueName].addBulk(jobs));
     }

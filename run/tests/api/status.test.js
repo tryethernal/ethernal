@@ -1,5 +1,5 @@
 require('../mocks/lib/logger');
-require('../mocks/models');
+const { BlockBackfill, Explorer } = require('../mocks/models');
 require('../mocks/lib/queue');
 require('../mocks/middlewares/workspaceAuth');
 
@@ -125,5 +125,26 @@ describe(`GET /`, () => {
                 });
                 done();
             });
+    });
+
+    const row = { fromBlock: 1, toBlock: 3000, nextBlock: 1001, missingBlocks: 1, status: 'pending' };
+    const workspaceWithHealthCheck = (req, res, next) => {
+        req.query.workspace = { id: 1, statusPageEnabled: true, rpcHealthCheckEnabled: true };
+        next();
+    };
+
+    it.each([
+        ['pending', true, 'pending'],
+        ['pending', false, 'paused'],
+        ['incomplete', false, 'incomplete']
+    ])('Should return the latest requested range (%s, syncing: %s) as %s', async (status, shouldSync, expected) => {
+        workspaceAuthMiddleware.mockImplementationOnce(workspaceWithHealthCheck);
+        BlockBackfill.findOne.mockResolvedValueOnce({ ...row, status });
+        Explorer.findOne = jest.fn().mockResolvedValue({ shouldSync });
+
+        const { body } = await request.get(BASE_URL).expect(200);
+
+        expect(body.backfill).toEqual({ from: 1, to: 3000, nextBlock: 1001, missingBlocks: 1, status: expected });
+        expect(BlockBackfill.findOne).toHaveBeenCalledWith(expect.objectContaining({ where: { workspaceId: 1 } }));
     });
 });
