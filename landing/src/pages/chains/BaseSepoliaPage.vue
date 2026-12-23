@@ -62,7 +62,7 @@
                                     </div>
                                     <div class="mock-field">
                                         <div class="mock-field-label">Batch Inbox Address</div>
-                                        <div class="mock-field-input">0xFF00000000000000000000000000000084532</div>
+                                        <div class="mock-field-input">0xfF00000000000000000000000000000000084532</div>
                                     </div>
                                     <div class="mock-settings-btn">Create Configuration</div>
                                 </div>

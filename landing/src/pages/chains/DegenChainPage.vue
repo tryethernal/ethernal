@@ -58,11 +58,11 @@
                                     </div>
                                     <div class="mock-field">
                                         <div class="mock-field-label">Rollup Contract Address</div>
-                                        <div class="mock-field-input">0xD34F3a11F89452e1F16061FB55Ea6E4a3Fa71810</div>
+                                        <div class="mock-field-input">0xD34F3a11F10DB069173b32d84F02eDA578709143</div>
                                     </div>
                                     <div class="mock-field">
                                         <div class="mock-field-label">Inbox Contract Address</div>
-                                        <div class="mock-field-input">0xFF55fB76F5671dD9eB6215eCFfEe267153e648d0</div>
+                                        <div class="mock-field-input">0x21A1e2BFC61F30F2E81E0b08cd37c1FC7ef776E7</div>
                                     </div>
                                     <div class="mock-settings-btn">Create Configuration</div>
                                 </div>

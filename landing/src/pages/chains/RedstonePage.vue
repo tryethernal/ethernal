@@ -58,11 +58,11 @@
                                     </div>
                                     <div class="mock-field">
                                         <div class="mock-field-label">OptimismPortal Address</div>
-                                        <div class="mock-field-input">0xC7bCb0e73685C1F2A7e85D2Afb5a2E4512bF2Bac</div>
+                                        <div class="mock-field-input">0xC7bCb0e8839a28A1cFadd1CF716de9016CdA51ae</div>
                                     </div>
                                     <div class="mock-field">
                                         <div class="mock-field-label">Batch Inbox Address</div>
-                                        <div class="mock-field-input">0x7bB41C3008B3f03FE483B28b8DB90e19Cf076770</div>
+                                        <div class="mock-field-input">0xff00000000000000000000000000000000000690</div>
                                     </div>
                                     <div class="mock-settings-btn">Create Configuration</div>
                                 </div>
