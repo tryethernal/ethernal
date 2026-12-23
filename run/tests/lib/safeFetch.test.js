@@ -279,7 +279,8 @@ describe('safeFetch', () => {
             ...["'", '"', ';', '`', '{', '}', '%7b'].map(character => `http://127.0.0.1${character}.example.com/a`),
             'http://redis;.example.com/a',
             'http://priv.example.test;.example.com/a',
-            'http:///pub.example.com/a'
+            'http:///pub.example.com/a',
+            'http:///8.8.8.8/a'
         ];
 
         it.each(urls)('Should not connect for %s', async (url) => {

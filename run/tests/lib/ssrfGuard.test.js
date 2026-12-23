@@ -289,6 +289,20 @@ describe('self-hosted installs', () => {
     });
 });
 
+describe('both readings of a URL', () => {
+    beforeEach(() => { process.env.NODE_ENV = 'production'; });
+
+    it.each([['hosted', undefined], ['self-hosted', 'true']])('Should refuse a URL without a legacy host (%s)', (_, selfHosted) => {
+        if (selfHosted) process.env.SELF_HOSTED = selfHosted;
+
+        expect(() => guardRpcUrl('http:///pub.example.com/')).toThrow('no host');
+    });
+
+    it('Should apply the internal name rule to the legacy host on hosted installs', () => {
+        expect(() => guardRpcUrl('http://redis;.example.com/')).toThrow('internal hostname');
+    });
+});
+
 describe('requests made with ethers', () => {
     let server, port, connections, connectSpy;
 
@@ -346,7 +360,9 @@ describe('requests made with ethers', () => {
         });
 
         it.each(urls)('Should not connect for %s', async (url) => {
-            await expect(request(url)).rejects.toThrow();
+            const error = await request(url).then(() => null, e => e);
+            // Refused by the guard, either at once or by ethers reporting what the DNS check answered
+            expect(error && (error.serverError || error)).toBeInstanceOf(BlockedRpcUrlError);
             const dialled = connectSpy.mock.calls.map(([first]) => (Array.isArray(first) ? first[0] : first).host);
             expect(dialled.filter(host => net.isIP(host))).toEqual([]);
             expect(connections).toEqual(0);
