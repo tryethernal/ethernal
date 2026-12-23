@@ -31,6 +31,25 @@ jest.mock('solc/linker', () => ({
 }));
 const linker = require('solc/linker');
 
+// The compiler runs in another process (see solcCompiler.test.js): here it is replaced by the solc mock above
+jest.mock('../../lib/solcCompiler', () => ({
+    compile: jest.fn(({ version, input, imports }) => new Promise((resolve, reject) => {
+        require('solc').loadRemoteVersion(version, (error, compiler) => {
+            if (error)
+                return reject(error);
+            const missingImports = [];
+            const output = compiler.compile(input, { import: path => {
+                if (!imports[path]) {
+                    missingImports.push(path);
+                    return { content: null };
+                }
+                return imports[path];
+            } });
+            resolve({ output, missingImports });
+        });
+    }))
+}));
+
 const processContractVerification = require('../../lib/processContractVerification');
 
 afterEach(() => jest.clearAllMocks()); 
@@ -49,6 +68,7 @@ const metadata = (fill) => withLength('a2' + ipfsEntry(fill) + solcEntry);
 describe('processContractVerification', () => {
     jest.spyOn(db, 'getWorkspaceById').mockResolvedValue({ id: 1, userId: 1, name: 'test' });
     jest.spyOn(db, 'getUserById').mockResolvedValue({ id: 1, firebaseUserId: '123' });
+    jest.spyOn(db, 'storeContractVerificationData').mockResolvedValue({ id: 1 });
 
     it('Should rethrow compiler errors', async () => {
         jest.spyOn(solc, 'loadRemoteVersion').mockImplementationOnce((compiler, cb) => {
@@ -121,7 +141,9 @@ describe('processContractVerification', () => {
             evmVersion: 'cancun',
             sources: message.code.sources,
             libraries: undefined,
-            runs: undefined
+            runs: undefined,
+            exactMatch: expect.any(Boolean),
+            contractData: expect.objectContaining({ name: 'MyContract' })
         });
     });
 
@@ -271,12 +293,7 @@ describe('processContractVerification', () => {
         };
 
         await processContractVerification(db, message);
-        expect(db.storeContractData).toHaveBeenCalledWith(
-            '123',
-            'test',
-            '0x123',
-            expect.anything()
-        );
+        expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({ contractData: expect.objectContaining({ name: 'MyContract' }) }));
         expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', {
             compilerVersion: '1',
             constructorArguments: '',
@@ -284,7 +301,9 @@ describe('processContractVerification', () => {
             evmVersion: 'berlin',
             sources: message.code.sources,
             libraries: { MyLibrary: '0xabcd' },
-            runs: 200
+            runs: 200,
+            exactMatch: expect.any(Boolean),
+            contractData: expect.objectContaining({ name: 'MyContract' })
         });
     });
 
@@ -309,12 +328,7 @@ describe('processContractVerification', () => {
         };
 
         await processContractVerification(db, message);
-        expect(db.storeContractData).toHaveBeenCalledWith(
-            '123',
-            'test',
-            '0x123',
-            expect.anything()
-        );
+        expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({ contractData: expect.objectContaining({ name: 'MyContract' }) }));
         expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', {
             compilerVersion: '1',
             constructorArguments: '00abcd',
@@ -322,7 +336,9 @@ describe('processContractVerification', () => {
             evmVersion: 'berlin',
             sources: message.code.sources,
             libraries: undefined,
-            runs: 200
+            runs: 200,
+            exactMatch: expect.any(Boolean),
+            contractData: expect.objectContaining({ name: 'MyContract' })
         });
     });
 
@@ -614,9 +630,11 @@ describe('processContractVerification', () => {
                 evmVersion: 'cancun',
                 sources: { source: 'source' },
                 libraries: undefined,
-                runs: undefined
+                runs: undefined,
+                exactMatch: false,
+                contractData: expect.objectContaining({ name: 'MyContract' })
             });
-            expect(db.storeContractData).toHaveBeenCalledWith('123', 'test', ADDRESS, { name: 'MyContract', abi: [] });
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, ADDRESS, expect.objectContaining({ contractData: { name: 'MyContract', abi: [] } }));
         });
 
         it('Should ignore the value of immutables when comparing with the on-chain code', async () => {
@@ -778,5 +796,55 @@ describe('processContractVerification', () => {
         });
         expect(getProvider).not.toHaveBeenCalled();
         expect(db.storeContractVerificationData).toHaveBeenCalled();
+    });
+
+    describe('a contract that is already verified', () => {
+        const CREATION = '60806040' + metadata('11');
+        const message = () => ({
+            compilerVersion: '1',
+            code: { sources: { source: 'source' } },
+            publicExplorerParams: { userId: 1, workspaceId: 1 },
+            contractAddress: '0x123',
+            contractName: 'MyContract'
+        });
+        const verifiedAs = (exactMatch) => jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValueOnce({ verification: { exactMatch } });
+        const deployed = (data) => jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x' + data });
+        const compiled = () => jest.spyOn(solc, 'loadRemoteVersion').mockImplementationOnce((_version, cb) => cb(null, {
+            compile: jest.fn().mockReturnValue(JSON.stringify({ contracts: { source: { MyContract: { abi: [], evm: { bytecode: { object: CREATION } } } } } }))
+        }));
+
+        it('Should refuse before compiling when the stored verification is exact', async () => {
+            verifiedAs(true);
+
+            await expect(processContractVerification(db, message())).rejects.toMatchObject({ alreadyVerified: true });
+            expect(solc.loadRemoteVersion).not.toHaveBeenCalled();
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+
+        it.each([[false], [null]])('Should refuse a non exact result when the stored one is not exact (%s)', async (stored) => {
+            compiled();
+            verifiedAs(stored);
+            deployed('60806040' + metadata('22'));
+
+            await expect(processContractVerification(db, message())).rejects.toMatchObject({ alreadyVerified: true });
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+
+        it('Should replace a non exact verification with an exact one', async () => {
+            compiled();
+            verifiedAs(false);
+            deployed(CREATION);
+
+            await expect(processContractVerification(db, message())).resolves.toEqual({ verificationSucceded: true });
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({ exactMatch: true, contractData: { name: 'MyContract', abi: [] } }));
+        });
+
+        it('Should report a refusal when nothing could be stored', async () => {
+            compiled();
+            deployed(CREATION);
+            db.storeContractVerificationData.mockResolvedValueOnce({ id: null });
+
+            await expect(processContractVerification(db, message())).rejects.toMatchObject({ alreadyVerified: true });
+        });
     });
 });

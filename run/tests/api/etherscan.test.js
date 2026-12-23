@@ -120,7 +120,8 @@ describe('Etherscan dispatcher', () => {
 
     it('Should still route contract/checkverifystatus', async () => {
         const { body } = await request.get('/api').query({ module: 'contract', action: 'checkverifystatus', guid: '1' }).expect(200);
-        expect(body).toEqual(OK('Pass - Verified'));
+        // Answered by the status route: this ID was never issued
+        expect(body).toEqual(NOTOK('Unknown verification ID'));
     });
 
     it('Should still route contract/getabi to the legacy handler', async () => {

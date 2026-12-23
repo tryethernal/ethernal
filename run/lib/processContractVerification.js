@@ -6,6 +6,7 @@
 const ethers = require('ethers');
 const { getProvider } = require('./rpc');
 const { withTimeout } = require('./utils');
+const solcCompiler = require('./solcCompiler');
 
 /** Maximum time (ms) to wait for the RPC server when reading the code of a contract. */
 const GET_CODE_TIMEOUT = 10 * 1000;
@@ -218,9 +219,33 @@ const maskImmutableReferences = (bytecode, immutableReferences) => {
 };
 
 /**
+ * @returns {Error} Refusal to replace an existing verification, flagged for the API routes
+ * @private
+ */
+const alreadyVerifiedError = () => Object.assign(new Error('This contract is already verified.'), { alreadyVerified: true });
+
+/**
+ * Keeps the files the compiled contract was built from, as listed in its compiler metadata.
+ * Very old compilers give no metadata: every submitted file is kept then.
+ * @param {string} [metadata] - Contract metadata returned by solc (JSON)
+ * @param {Object} sources - Submitted sources, by path
+ * @param {Object} imports - Contents of imported files that are not part of the sources, by path
+ * @returns {Object} Sources to store, by path
+ * @private
+ */
+const getUsedSources = (metadata, sources, imports) => {
+    if (!metadata)
+        return sources;
+    return Object.fromEntries(Object.keys(JSON.parse(metadata).sources)
+        .map(file => [file, sources[file] || { content: imports[file].contents }]));
+};
+
+/**
  * Verifies a smart contract by compiling source code and comparing bytecode.
  * When no deployment transaction is indexed for the address (e.g. the contract was created by another contract,
  * such as a token factory), the compiled runtime bytecode is compared with the code read from the explorer's RPC server instead.
+ * A verified contract is only verified again when the new result is an exact match (creation code including the compiler's
+ * metadata hash equals the deployment data) and the stored one is not.
  * @param {Object} db - Database interface (firebase.js)
  * @param {Object} payload - Verification payload
  * @param {Object} payload.code - Source code object with sources and optional libraries
@@ -233,12 +258,13 @@ const maskImmutableReferences = (bytecode, immutableReferences) => {
  * @param {number} [payload.runs] - Number of optimizer runs
  * @param {string} [payload.evmVersion] - Target EVM version
  * @param {boolean} [payload.viaIR] - Whether IR compilation pipeline was used
+ * @param {Object} [options]
+ * @param {AbortSignal} [options.signal] - Cancels the compilation
  * @returns {Promise<{verificationSucceded: boolean}>} Verification result
  * @throws {Error} If verification fails for any reason
  */
-module.exports = async function(db, payload) {
+module.exports = async function(db, payload, { signal } = {}) {
     const VALID_EVM_VERSIONS = ['homestead', 'tangerineWhistle', 'spuriousDragon', 'byzantium', 'constantinople', 'petersburg', 'istanbul', 'berlin', 'london', 'paris', 'shanghai', 'cancun'];
-    const solc = require('solc');
     const linker = require('solc/linker');
     const code = payload.code;
 
@@ -271,20 +297,17 @@ module.exports = async function(db, payload) {
     if (optimizer && parseInt(runs) < 0)
         throw new Error('"runs" must be greater than 0.')
 
-    const compiler = await new Promise((resolve, reject) => {
-        solc.loadRemoteVersion(compilerVersion, (err, solc) => {
-            if (err)
-                reject(err);
-            resolve(solc);
-        });
-    });
+    const existing = await db.getContractByWorkspaceId(publicExplorerParams.workspaceId, contractAddress);
+    const previousVerification = existing && existing.verification;
+    if (previousVerification && previousVerification.exactMatch)
+        throw alreadyVerifiedError();
 
     const inputs = {
         language: 'Solidity',
         sources: code.sources,
         settings: {
             outputSelection: {
-                '*': { '*': ['abi', 'evm.bytecode.object', 'evm.deployedBytecode.object', 'evm.deployedBytecode.immutableReferences'] }
+                '*': { '*': ['abi', 'evm.bytecode.object', 'evm.deployedBytecode.object', 'evm.deployedBytecode.immutableReferences', 'metadata'] }
             },
             optimizer: {
                 enabled: optimizer,
@@ -298,16 +321,9 @@ module.exports = async function(db, payload) {
     if (viaIR === true)
         inputs['settings']['viaIR'] = true;
 
-    const missingImports = [];
-
-    const compiledCode = compiler.compile(JSON.stringify(inputs), { import : function(path) {
-        if (!imports[path]) {
-            missingImports.push(path);
-            return { content: null };
-        }
-        else
-            return imports[path];
-    }});
+    const { output: compiledCode, missingImports } = await solcCompiler.compile({
+        version: compilerVersion, input: JSON.stringify(inputs), imports, signal
+    });
 
     if (missingImports.length)
         throw new Error(`Missing following imports: ${missingImports.join(', ')}`);
@@ -326,7 +342,8 @@ module.exports = async function(db, payload) {
     else {
         const files = Object.keys(code.sources);
         files.forEach(f => {
-            if (parsedCompiledCode.contracts[f][payload.contractName]) {
+            // solc lists no entry for a file without contracts (only constants or structs, for instance)
+            if (parsedCompiledCode.contracts[f]?.[payload.contractName]) {
                 contractFile = f;
                 return;
             }
@@ -364,15 +381,22 @@ module.exports = async function(db, payload) {
      * @returns {Promise<{verificationSucceded: boolean}>} Verification result
      * @private
      */
-    const storeVerifiedContract = async (verifiedConstructorArguments) => {
+    const storeVerifiedContract = async (verifiedConstructorArguments, exactMatch) => {
+        if (previousVerification && !exactMatch)
+            throw alreadyVerifiedError();
+
         const verificationData = {
             compilerVersion, constructorArguments: verifiedConstructorArguments, runs, contractName,
             evmVersion: evmVersion || VALID_EVM_VERSIONS[VALID_EVM_VERSIONS.length - 1],
-            sources: code.sources,
-            libraries: code.libraries
+            sources: getUsedSources(parsedCompiledCode.contracts[contractFile][contractName].metadata, code.sources, imports),
+            libraries: code.libraries,
+            exactMatch,
+            contractData: { name: contractName, abi: abi }
         };
-        await db.storeContractVerificationData(publicExplorerParams.workspaceId, contractAddress, verificationData);
-        await db.storeContractData(user.firebaseUserId, workspace.name, contractAddress, { name: contractName, abi: abi });
+        const stored = await db.storeContractVerificationData(publicExplorerParams.workspaceId, contractAddress, verificationData);
+        // Another verification was stored in the meantime: nothing was written
+        if (!stored.id)
+            throw alreadyVerifiedError();
         return { verificationSucceded: true };
     };
 
@@ -416,7 +440,7 @@ module.exports = async function(db, payload) {
 
         // Constructor arguments are not part of the runtime code, so they cannot be checked here: any provided arguments
         // are not recorded (an empty string is stored), so nothing unverified is stored as verified.
-        return storeVerifiedContract('');
+        return storeVerifiedContract('', false);
     }
 
     const deploymentData = deploymentTx.data.toLowerCase().replace(/^0x/, '');
@@ -433,7 +457,7 @@ module.exports = async function(db, payload) {
         compiledRuntimeBytecodeWithoutMetadata = '0x' + compiledRuntimeBytecodeWithoutMetadata;
 
     if (compiledRuntimeBytecodeWithoutMetadata === deployedRuntimeBytecodeWithoutMetadata)
-        return storeVerifiedContract(constructorArguments);
+        return storeVerifiedContract(constructorArguments, `${bytecode}${constructorArguments}`.toLowerCase() === deploymentTx.data.toLowerCase());
     else
         throw new Error(MISMATCH_ERROR);
 }

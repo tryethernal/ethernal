@@ -71,7 +71,9 @@ module.exports = (sequelize, DataTypes) => {
     }
 
     /**
-     * Creates contract verification with source files.
+     * Creates contract verification with source files, and names the contract in the same transaction.
+     * Nothing is written if the contract already has a verification, unless the new one is an exact match and
+     * the stored one is not, in which case it replaces it.
      * @param {Object} verificationData - Verification parameters
      * @param {string} verificationData.compilerVersion - Solidity compiler version
      * @param {string} [verificationData.evmVersion='Default'] - EVM version
@@ -80,15 +82,26 @@ module.exports = (sequelize, DataTypes) => {
      * @param {Object} [verificationData.libraries] - Library addresses
      * @param {string} [verificationData.constructorArguments] - Constructor args
      * @param {string} [verificationData.contractName] - Contract name
-     * @returns {Promise<ContractVerification>} Created verification
+     * @param {boolean} [verificationData.exactMatch] - Whether the creation code matched including the metadata hash
+     * @param {{name: string, abi: Object}} [verificationData.contractData] - Contract fields to store with the verification
+     * @returns {Promise<ContractVerification>} Created verification, without id if nothing was stored
      */
     safeCreateVerification(verificationData) {
-        const { compilerVersion, evmVersion = 'Default', runs, sources, libraries, constructorArguments, contractName } = verificationData;
+        const { compilerVersion, evmVersion = 'Default', runs, sources, libraries, constructorArguments, contractName, exactMatch, contractData } = verificationData;
 
         if (!compilerVersion || !sources)
             throw new Error('Missing parameter');
 
         return sequelize.transaction(async transaction => {
+            if (exactMatch) {
+                // Locked so that two replacements cannot both delete and insert
+                const previous = await sequelize.models.ContractVerification.findOne({ where: { contractId: this.id }, transaction, lock: true });
+                if (previous && !previous.exactMatch) {
+                    await sequelize.models.ContractSource.destroy({ where: { contractVerificationId: previous.id }, transaction });
+                    await previous.destroy({ transaction });
+                }
+            }
+
             const [contractVerification] = await sequelize.models.ContractVerification.bulkCreate(
                 [
                     {
@@ -106,7 +119,8 @@ module.exports = (sequelize, DataTypes) => {
                                 return null;
                             }
                         })() : libraries) : null, 
-                        contractName
+                        contractName,
+                        exactMatch
                     }
                 ],
                 {
@@ -129,6 +143,9 @@ module.exports = (sequelize, DataTypes) => {
                     content: source
                 }, { transaction });
             }
+
+            if (contractData)
+                await this.update(sanitize(contractData), { transaction });
 
             return contractVerification;
         });
@@ -643,17 +660,23 @@ module.exports = (sequelize, DataTypes) => {
             return afterRootCommit(options.transaction, afterCreateFn);
         },
 
-        async afterSave(contract) {
-            if (contract._changed.has('abi'))
-                await enqueue('processContract', `processContract-${contract.id}`, { contractId: contract.id });
+        afterSave(contract, options) {
+            // Read now: the change list is reset once the save is over
+            const abiChanged = contract._changed.has('abi');
+            const afterSaveFn = async () => {
+                if (abiChanged)
+                    await enqueue('processContract', `processContract-${contract.id}`, { contractId: contract.id });
 
-            trigger(`private-contracts;workspace=${contract.workspaceId}`, 'new', null);
-            trigger(`private-transactions;workspace=${contract.workspaceId};address=${contract.address}`, 'new', null);
+                trigger(`private-contracts;workspace=${contract.workspaceId}`, 'new', null);
+                trigger(`private-transactions;workspace=${contract.workspaceId};address=${contract.address}`, 'new', null);
 
-            if (contract.patterns.indexOf('erc20') > -1)
-                trigger(`private-tokens;workspace=${contract.workspaceId}`, 'new', null);
-            else if (contract.patterns.indexOf('erc721') > -1)
-                trigger(`private-nft;workspace=${contract.workspaceId}`, 'new', null);
+                if (contract.patterns.indexOf('erc20') > -1)
+                    trigger(`private-tokens;workspace=${contract.workspaceId}`, 'new', null);
+                else if (contract.patterns.indexOf('erc721') > -1)
+                    trigger(`private-nft;workspace=${contract.workspaceId}`, 'new', null);
+            };
+            // The job must not run before the new ABI is committed
+            return afterRootCommit(options && options.transaction, afterSaveFn);
         }
     },
     sequelize,

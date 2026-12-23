@@ -114,3 +114,80 @@ describe('Contract processContract hooks', () => {
         });
     });
 });
+
+describe('Contract safeCreateVerification', () => {
+    const transaction = {};
+    let models, contract, previous;
+    const data = (overrides) => ({
+        compilerVersion: 'v1', sources: { 'A.sol': { content: 'a' } }, contractName: 'A',
+        contractData: { name: 'A', abi: [{ type: 'function' }] }, ...overrides
+    });
+
+    beforeEach(() => {
+        previous = null;
+        models = {
+            ContractVerification: {
+                findOne: jest.fn(async () => previous),
+                bulkCreate: jest.fn().mockResolvedValue([{ id: 2 }])
+            },
+            ContractSource: { destroy: jest.fn() }
+        };
+        Object.assign(sequelize.models, models);
+        jest.spyOn(sequelize, 'transaction').mockImplementation(fn => fn(transaction));
+        contract = Contract.build({ id: 12, workspaceId: 1, address: '0xa1', patterns: [] });
+        contract.createSource = jest.fn();
+        jest.spyOn(contract, 'update').mockResolvedValue();
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('Should store sources, name and ABI in the same transaction', async () => {
+        await contract.safeCreateVerification(data());
+
+        expect(contract.createSource).toHaveBeenCalledWith(expect.objectContaining({ contractVerificationId: 2, fileName: 'A.sol' }), { transaction });
+        expect(contract.update).toHaveBeenCalledWith({ name: 'A', abi: [{ type: 'function' }] }, { transaction });
+    });
+
+    it('Should not touch name or ABI if no new verification was stored', async () => {
+        models.ContractVerification.bulkCreate.mockResolvedValueOnce([{ id: null }]);
+
+        await contract.safeCreateVerification(data());
+
+        expect(contract.createSource).not.toHaveBeenCalled();
+        expect(contract.update).not.toHaveBeenCalled();
+    });
+
+    it('Should remove a non exact verification when the new one is exact', async () => {
+        previous = { id: 1, exactMatch: null, destroy: jest.fn() };
+
+        await contract.safeCreateVerification(data({ exactMatch: true }));
+
+        expect(models.ContractSource.destroy).toHaveBeenCalledWith({ where: { contractVerificationId: 1 }, transaction });
+        expect(previous.destroy).toHaveBeenCalledWith({ transaction });
+    });
+
+    it.each([[true, true], [false, false]])('Should keep the stored verification (stored exact: %s, new exact: %s)', async (stored, incoming) => {
+        previous = { id: 1, exactMatch: stored, destroy: jest.fn() };
+
+        await contract.safeCreateVerification(data({ exactMatch: incoming }));
+
+        expect(previous.destroy).not.toHaveBeenCalled();
+    });
+});
+
+describe('Contract afterSave hook', () => {
+    beforeEach(() => jest.clearAllMocks());
+    afterEach(() => jest.restoreAllMocks());
+
+    it('Should enqueue a changed ABI only once the transaction commits', async () => {
+        const { root } = buildTransactions();
+        const contract = Contract.build({ id: 12, workspaceId: 1, address: '0xa1', patterns: [] });
+        contract.set('abi', [{ type: 'function' }]);
+
+        await Contract.runHooks('afterSave', contract, { transaction: root });
+        expect(enqueue).not.toHaveBeenCalled();
+
+        await root.commit();
+        expect(enqueue).toHaveBeenCalledWith('processContract', 'processContract-12', { contractId: 12 });
+    });
+});
