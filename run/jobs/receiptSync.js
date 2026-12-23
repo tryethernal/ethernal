@@ -10,7 +10,7 @@ const { processRawRpcObject } = require('../lib/utils');
 const { enqueue } = require('../lib/queue');
 const RateLimiter = require('../lib/rateLimiter');
 const logger = require('../lib/logger');
-const { reportRpcFailure } = require('../lib/syncHelpers');
+const { classifyRpcError, reportRpcFailure, resetRpcFailures } = require('../lib/syncHelpers');
 const {
     isTransactionDepositedEvent,
     isDisputeGameCreatedEvent,
@@ -67,7 +67,7 @@ module.exports = async job => {
                 {
                     model: Explorer,
                     as: 'explorer',
-                    attributes: ['id', 'shouldSync'],
+                    attributes: ['id', 'shouldSync', 'syncFailedAttempts'],
                     include: {
                         model: StripeSubscription,
                         as: 'stripeSubscription',
@@ -185,17 +185,16 @@ module.exports = async job => {
                 }
             }
 
-            if (error.message == 'Rate limited') {
-                return enqueue('receiptSync', `receiptSync-${data.workspaceId}-${transaction.hash}-${Date.now()}`,
-                    requeueData, priority, null, rateLimitInterval, !!data.rateLimited);
-            }
-            else if (error.message.startsWith('Timed out after') || error.code === 'TRANSIENT_RPC_ERROR') {
+            if (classifyRpcError(error) !== 'failure' || error.code === 'TRANSIENT_RPC_ERROR') {
                 return enqueue('receiptSync', `receiptSync-${data.workspaceId}-${transaction.hash}-${Date.now()}`,
                     requeueData, priority, null, rateLimitInterval || 5000, !!data.rateLimited);
             }
             else
                 throw error;
         }
+
+        if (!hasCachedWorkspace)
+            await resetRpcFailures(transaction.workspace.explorer);
 
         if (!receipt)
             return 'Receipt not available';

@@ -41,6 +41,7 @@ module.exports = (sequelize, DataTypes) => {
   class Workspace extends Model {
     static associate(models) {
       Workspace.belongsTo(models.User, { foreignKey: 'userId', as: 'user' });
+      Workspace.hasMany(models.BlockBackfill, { foreignKey: 'workspaceId', as: 'blockBackfills' });
       Workspace.hasOne(models.IntegrityCheck, { foreignKey: 'workspaceId', as: 'integrityCheck' });
       Workspace.hasOne(models.RpcHealthCheck, { foreignKey: 'workspaceId', as: 'rpcHealthCheck' });
       Workspace.hasOne(models.Explorer, { foreignKey: 'workspaceId', as: 'explorer' });
@@ -3910,6 +3911,7 @@ module.exports = (sequelize, DataTypes) => {
         const destroyAll = async transaction => {
             await this.safeDestroyIntegrityCheck(transaction);
             await this.safeDestroyRpcHealthCheck(transaction);
+            await sequelize.models.BlockBackfill.destroy({ ...filter, transaction });
 
             const contracts = await sequelize.models.Contract.findAll(filter);
             for (let i = 0; i < contracts.length; i++)

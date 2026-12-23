@@ -14,7 +14,7 @@ const { enqueue, bulkEnqueue } = require('../lib/queue');
 const RateLimiter = require('../lib/rateLimiter');
 const constants = require('../constants/orbit');
 const { isBatchTransaction } = require('../lib/opBatches');
-const { reportRpcFailure } = require('../lib/syncHelpers');
+const { classifyRpcError, reportRpcFailure, resetRpcFailures } = require('../lib/syncHelpers');
 const { isPermanentDataError, unrecoverableError } = require('../lib/errors');
 const quota = require('../lib/quota');
 
@@ -92,7 +92,7 @@ module.exports = async job => {
             // may have ended since: already-queued chunks must stop). Single query, no per-association lazy loading.
             quotaExplorer = await Explorer.findOne({
                 where: { workspaceId: data.workspaceId },
-                attributes: ['id', 'shouldSync', 'shouldEnforceQuota'],
+                attributes: ['id', 'shouldSync', 'shouldEnforceQuota', 'syncFailedAttempts'],
                 include: quotaSubscriptionInclude()
             });
 
@@ -160,7 +160,7 @@ module.exports = async job => {
                 {
                     model: Explorer,
                     as: 'explorer',
-                    attributes: ['id', 'shouldSync', 'shouldEnforceQuota'],
+                    attributes: ['id', 'shouldSync', 'shouldEnforceQuota', 'syncFailedAttempts'],
                     include: quotaSubscriptionInclude()
                 },
                 {
@@ -306,17 +306,7 @@ module.exports = async job => {
                 return failureResult.message;
             }
 
-            if (error.message == 'Rate limited') {
-                return enqueue('blockSync', `blockSync-${workspace.id}-${data.blockNumber}-${Date.now()}`, {
-                    workspaceId: workspace.id,
-                    blockNumber: data.blockNumber,
-                    source: data.source,
-                    rateLimited: !!data.rateLimited,
-                    // Preserve cached workspace data to avoid N+1 query on retry
-                    cachedWorkspace: data.cachedWorkspace
-                }, priority, null, workspace.rateLimitInterval, !!data.rateLimited);
-            }
-            else if (error.message.startsWith('Timed out after')) {
+            if (classifyRpcError(error) !== 'failure') {
                 return enqueue('blockSync', `blockSync-${workspace.id}-${data.blockNumber}-${Date.now()}`, {
                     workspaceId: workspace.id,
                     blockNumber: data.blockNumber,
@@ -341,6 +331,8 @@ module.exports = async job => {
             else
                 throw error;
         }
+
+        await resetRpcFailures(quotaExplorer || workspace.explorer);
 
         if (!block)
             return "Couldn't fetch block from provider";
