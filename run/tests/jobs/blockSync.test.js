@@ -6,7 +6,7 @@ require('../mocks/lib/transactions');
 require('../mocks/lib/logger');
 require('../mocks/lib/flags');
 require('../mocks/lib/env');
-const { Workspace, Explorer, StripeSubscription, OrbitChainConfig, OpChainConfig } = require('../mocks/models');
+const { Workspace, Explorer, StripeSubscription, OrbitChainConfig, OpChainConfig, BlockBackfill, RpcHealthCheck } = require('../mocks/models');
 
 const db = require('../../lib/firebase');
 const { enqueue, bulkEnqueue } = require('../../lib/queue');
@@ -186,7 +186,8 @@ describe('blockSync', () => {
                     workspaceId: 1,
                     blockNumber: 1,
                     source: 'cli-light',
-                    rateLimited: false
+                    rateLimited: false,
+                    firstQueuedAt: 1609459200000
                 }, 1, null, 5000, false);
                 done();
             });
@@ -220,7 +221,8 @@ describe('blockSync', () => {
                     workspaceId: 1,
                     blockNumber: 1,
                     source: 'cli-light',
-                    rateLimited: true
+                    rateLimited: true,
+                    firstQueuedAt: 1609459200000
                 }, 1, null, 5000, true);
                 done();
             });
@@ -983,5 +985,62 @@ describe('blockSync transaction quota', () => {
         await blockSync({ opts: { priority: 1 }, data: { workspaceId: 1, blockNumber: 1 }});
 
         expect(Explorer.update).toHaveBeenCalledWith({ syncFailedAttempts: 0 }, { where: expect.objectContaining({ id: 9 }) });
+    });
+
+    describe('retry limits', () => {
+        const rateLimited = () => {
+            jest.spyOn(Workspace, 'findByPk').mockResolvedValueOnce(failingWorkspace({}));
+            ProviderConnector.mockImplementationOnce(() => ({
+                fetchRawBlockWithTransactions: jest.fn().mockRejectedValueOnce({ message: 'Rate limited' })
+            }));
+        };
+        const job = data => ({ opts: { priority: 1 }, data: { workspaceId: 1, blockNumber: 1, ...data } });
+        const window = { id: 7, windowPass: 3 };
+
+        beforeEach(() => {
+            jest.spyOn(Date, 'now').mockImplementation(() => 1609459200000);
+            RpcHealthCheck.findOne.mockResolvedValue(null);
+        });
+
+        it('Should stop while the RPC is marked unreachable', async () => {
+            RpcHealthCheck.findOne.mockResolvedValue({ isReachable: false, workspace: { rpcHealthCheckEnabled: true } });
+            rateLimited();
+
+            expect(await blockSync(job())).toEqual('RPC is not reachable');
+            expect(enqueue).not.toHaveBeenCalled();
+        });
+
+        it('Should stop an hour after the job was first queued', async () => {
+            rateLimited();
+
+            expect(await blockSync(job({ firstQueuedAt: 1609459200000 - 60 * 60 * 1000 }))).toEqual('Gave up retrying');
+            expect(enqueue).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['the window was dropped', { status: 'pending', pass: 5, windowPass: 3, windowEnd: null }],
+            ['a newer window was queued', { status: 'pending', pass: 6, windowPass: 5, windowEnd: 10 }],
+            ['the range is settled', { status: 'incomplete', pass: 5, windowPass: 3, windowEnd: null }],
+            ['the row is gone', null]
+        ])('Should stop a backfill job once %s', async (_, row) => {
+            BlockBackfill.findOne.mockResolvedValueOnce(row);
+            rateLimited();
+
+            expect(await blockSync(job({ backfill: window }))).toEqual('Superseded by the backfill');
+            expect(enqueue).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['its window is open', { status: 'pending', pass: 4, windowPass: 3, windowEnd: 10 }],
+            ['the row has not recorded its window yet', { status: 'pending', pass: 3, windowPass: 1, windowEnd: null }]
+        ])('Should keep retrying a backfill job while %s', async (_, row) => {
+            BlockBackfill.findOne.mockResolvedValueOnce(row);
+            rateLimited();
+
+            await blockSync(job({ backfill: window, firstQueuedAt: 1609459200000 - 1000 }));
+
+            expect(enqueue).toHaveBeenCalledWith('blockSync', expect.anything(),
+                expect.objectContaining({ backfill: window, firstQueuedAt: 1609459200000 - 1000 }), 1, null, 5000, false);
+        });
     });
 });

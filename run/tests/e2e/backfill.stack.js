@@ -1,7 +1,8 @@
 /**
- * @fileoverview Acceptance A-D of docs/specs/2026-12-23-fix-design-backfill-loss.md on real Postgres,
- * Redis and BullMQ, through the API. Run from run/ on a throwaway database. Waits are skipped by
- * moving the row's timestamps into the past.
+ * @fileoverview Acceptance A-D of docs/specs/2026-12-23-fix-design-backfill-loss.md, and of its owner
+ * review, on real Postgres, Redis and BullMQ, through the API. Run from run/ on a throwaway database.
+ * Waits are skipped by moving timestamps into the past. The process manager and the RPC are fakes, and a
+ * "health cycle" runs the health check job then the sync process job of one explorer.
  */
 const http = require('http');
 const { Worker } = require('bullmq');
@@ -17,6 +18,19 @@ const sleep = t => new Promise(r => setTimeout(r, t));
 const hex = n => '0x' + n.toString(16).padStart(64, '0');
 const chains = {};
 
+const processes = new Set();
+const pm2 = http.createServer((q, s) => {
+    let d = '';
+    q.on('data', c => d += c);
+    q.on('end', () => {
+        const [, , slug, action] = q.url.split('?')[0].split('/');
+        if (q.method === 'POST' && !slug) processes.add(JSON.parse(d).slug);
+        if (action === 'delete') processes.delete(slug);
+        s.setHeader('content-type', 'application/json');
+        s.end(JSON.stringify(q.method === 'GET' && processes.has(slug) ? { pm2_env: { status: 'online' } } : null));
+    });
+});
+
 const rpc = http.createServer((q, s) => {
     let d = '';
     q.on('data', c => d += c);
@@ -25,11 +39,13 @@ const rpc = http.createServer((q, s) => {
         const b = JSON.parse(d);
         const send = body => { s.setHeader('content-type', 'application/json'); s.end(JSON.stringify({ jsonrpc: '2.0', id: b.id, ...body })); };
         if (chain.mode === 'dead') { s.statusCode = 401; return s.end('no'); }
+        if (chain.mode === 'hang') return;
+        const old = b.method === 'eth_getBlockByNumber' && b.params[0] !== 'latest';
+        if (chain.mode === '429' || (chain.mode === 'old429' && old)) { s.statusCode = 429; return s.end('slow down'); }
         if (b.method === 'eth_chainId') return send({ result: '0x1' });
         if (b.method === 'net_version') return send({ result: '1' });
         if (b.method !== 'eth_getBlockByNumber') return send({ result: null });
         if (chain.failAfter !== undefined && chain.served >= chain.failAfter) { chain.mode = 'dead'; s.statusCode = 401; return s.end('no'); }
-        if (chain.mode === '429') { s.statusCode = 429; return s.end('slow down'); }
         if (chain.mode === 'limit') return send({ error: { code: -32029, message: 'rate limit reached' } });
         const n = parseInt(b.params[0]) || 0;
         if (n === chain.nullBlock) return send({ result: null });
@@ -63,14 +79,30 @@ async function setup(key, planSlug, chain) {
 }
 
 /**
- * Skips whatever wait the row is in (backoff, sweep delay, stall timeout) and lets the starter resume it.
- * nextRunAt stays within 10 minutes: later than that the driver takes its job for lost and starts the window over.
+ * Skips whatever wait the row is in (backoff, sweep delay, stall timeout) and lets the starter resume it:
+ * every timestamp moves 11 minutes back, keeping their order. nextRunAt stays within 10 minutes: later than
+ * that the driver takes its job for lost and starts the window over.
  */
 async function skipWait(ctx) {
-    const past = new Date(Date.now() - 11 * 60 * 1000);
-    await m.sequelize.query('UPDATE blocks SET "createdAt" = :past WHERE "workspaceId" = :id', { replacements: { past, id: ctx.ws.id } });
-    await m.BlockBackfill.update({ nextRunAt: new Date(Date.now() - 3 * 60 * 1000), lastProgressAt: past }, { where: { workspaceId: ctx.ws.id, status: 'pending' } });
+    const replacements = { id: ctx.ws.id };
+    await m.sequelize.query('UPDATE blocks SET "createdAt" = "createdAt" - interval \'11 minutes\' WHERE "workspaceId" = :id', { replacements });
+    await m.sequelize.query(`UPDATE block_backfills SET "nextRunAt" = NOW() - interval '3 minutes',
+        "lastProgressAt" = "lastProgressAt" - interval '11 minutes', "windowQueuedAt" = "windowQueuedAt" - interval '11 minutes'
+        WHERE "workspaceId" = :id AND status = 'pending'`, { replacements });
     await jobs.integrityCheckStarter({ data: {} });
+}
+
+/** blockSync and receiptSync jobs of a workspace that still have something to run */
+async function jobCount(ctx) {
+    let count = 0;
+    for (const name of ['blockSync', 'receiptSync'])
+        count += (await queues[name].getJobs(['wait', 'prioritized', 'delayed', 'active'])).filter(j => j.data.workspaceId === ctx.ws.id).length;
+    return count;
+}
+
+async function healthCycle(ctx) {
+    await jobs.rpcHealthCheck({ data: { workspaceId: ctx.ws.id } });
+    return jobs.updateExplorerSyncingProcess({ data: { explorerSlug: ctx.explorer.slug } });
 }
 
 async function until(condition, seconds, step) {
@@ -113,14 +145,75 @@ async function outage(key, emptyQueue) {
 }
 
 async function limited(key, mode) {
-    const ctx = await setup(key, 'self-hosted-t', { mode });
+    const ctx = await setup(key, 'self-hosted-t', {});
+    await healthCycle(ctx);
+    ctx.chain.mode = mode;
     await ctx.syncRange(1, 300);
-    await sleep(120000);
+    const start = Date.now();
+    await sleep(60000);
+    const cycle = await healthCycle(ctx);
+    await sleep(Math.max(0, 120000 - (Date.now() - start)));
     await ctx.explorer.reload();
-    check(`B ${key}: 2 min of rate limiting, explorer still enabled`, ctx.explorer.shouldSync && ctx.explorer.syncFailedAttempts === 0, `stored=${await ctx.stored()}`);
+    check(`B ${key}: 2 min with one health cycle, explorer still enabled`, ctx.explorer.shouldSync, `failures=${ctx.explorer.syncFailedAttempts} stored=${await ctx.stored()} cycle="${cycle}"`);
     ctx.chain.mode = 'ok';
+    await healthCycle(ctx);
     await finish(ctx, 180);
     check(`B ${key}: range completes`, await ctx.stored() === 300 && (await ctx.row()).status === 'completed', `stored=${await ctx.stored()}`);
+}
+
+async function neverAnswers(key, mode) {
+    const ctx = await setup(key, 'self-hosted-t', {});
+    await healthCycle(ctx); // process running, RPC fine
+    ctx.chain.mode = mode;
+    await ctx.syncRange(1, 300);
+    await sleep(10000);
+    say(key, `jobs before the first health cycle=${await jobCount(ctx)}`);
+    let cycles = 0;
+    while (cycles < 3 && (await ctx.explorer.reload()).shouldSync) {
+        const result = await healthCycle(ctx);
+        cycles++;
+        await sleep(10000);
+        say(key, `health cycle ${cycles}: "${result}" jobs=${await jobCount(ctx)}`);
+    }
+    await ctx.explorer.reload();
+    check(`${key}: explorer disabled within 3 health cycles`, !ctx.explorer.shouldSync, `cycles=${cycles}`);
+    await sleep(40000);
+    check(`${key}: 0 jobs left`, await jobCount(ctx) === 0, `jobs=${await jobCount(ctx)}`);
+
+    ctx.chain.mode = 'ok';
+    await jobs.rpcHealthCheck({ data: { workspaceId: ctx.ws.id } });
+    await recover(ctx);
+    await healthCycle(ctx);
+    await finish(ctx, 180);
+    check(`${key}: range resumes and completes after recovery`, await ctx.stored() === 300 && (await ctx.row()).status === 'completed', `stored=${await ctx.stored()} status=${JSON.stringify(await ctx.status())}`);
+}
+
+async function oldBlocksFail() {
+    const ctx = await setup('old', 'self-hosted-t', { mode: 'old429' });
+    await healthCycle(ctx);
+    await ctx.syncRange(1, 100);
+    let max = 0, stalls = 0;
+    await until(async () => {
+        const row = await ctx.row();
+        stalls = row.stalls;
+        return row.status !== 'pending';
+    }, 600, async i => {
+        max = Math.max(max, await jobCount(ctx));
+        if (i % 10 === 9) {
+            const before = (await ctx.row()).stalls;
+            await skipWait(ctx);
+            await sleep(2000);
+            const { stalls: after } = await ctx.row();
+            if (after !== before) {
+                say('old', `stall ${after}: jobs=${await jobCount(ctx)} max=${max}`);
+                await healthCycle(ctx);
+            }
+        }
+    });
+    await sleep(10000);
+    const row = await ctx.row();
+    check('old blocks fail over 10 stalls: jobs never exceed one window (100)', max > 0 && max <= 100 && stalls === 10, `max=${max} stalls=${stalls}`);
+    check('old blocks fail: incomplete with 0 jobs left, explorer enabled', row.status === 'incomplete' && await jobCount(ctx) === 0 && (await ctx.explorer.reload()).shouldSync, `status=${row.status} missing=${row.missingBlocks} jobs=${await jobCount(ctx)}`);
 }
 
 async function dead() {
@@ -171,6 +264,9 @@ async function nullBlock() {
 let api;
 (async () => {
     await new Promise(r => rpc.listen(0, '127.0.0.1', r));
+    await new Promise(r => pm2.listen(0, '127.0.0.1', r));
+    process.env.PM2_HOST = `127.0.0.1:${pm2.address().port}`;
+    process.env.PM2_SECRET = 'e2e';
     await new Promise(r => { api = app.listen(0, '127.0.0.1', r); });
     for (const name of ['batchBlockSync', 'blockSync', 'syncRecoveryCheck'])
         new Worker(name, job => jobs[name](job), { connection: conn, concurrency: 10 });
@@ -180,6 +276,10 @@ let api;
     await outage('A-emptied', true);
     await limited('http429', '429');
     await limited('jsonlimit', 'limit');
+    await limited('timeouts', 'hang');
+    await neverAnswers('all429', '429');
+    await neverAnswers('hanging', 'hang');
+    await oldBlocksFail();
     await dead();
     await lowTier();
     await twoDrivers();

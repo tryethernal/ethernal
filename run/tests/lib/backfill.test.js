@@ -32,7 +32,7 @@ const tick = async (elapsed = 15 * SECOND) => {
 const createRow = (from, to) => {
     row = {
         id: 1, workspaceId: 1, fromBlock: from, toBlock: to, nextBlock: from, windowEnd: null, firstQueuedBlock: null,
-        missingBlocks: 0, sweeps: 0, stalls: 0, pass: 0, status: 'pending', nextRunAt: new Date(), lastProgressAt: new Date()
+        windowPass: null, windowQueuedAt: null, missingBlocks: 0, queuedBlocks: 0, queuedThrough: null, sweeps: 0, stalls: 0, pass: 0, status: 'pending', nextRunAt: new Date(), lastProgressAt: new Date()
     };
     driverJobs.push({ userId: '123', workspace: 'ws', workspaceId: 1, from, to, backfillId: 1, pass: 0 });
 };
@@ -182,18 +182,80 @@ describe('backfill', () => {
         expect(queuedNumbers()).toEqual([4]);
     });
 
-    it('Should end incomplete with 1 missing block when one block is never returned', async () => {
-        createRow(1, 10);
-        for (let minute = 0; minute < 24 * 60 && row.status === 'pending'; minute++) {
-            await tick(MINUTE);
-            store(queuedNumbers().filter(n => n !== 5));
+    /** Runs passes, jumping over long waits, until the range is settled; `answer` stores what was queued */
+    const settle = async answer => {
+        for (let i = 0; i < 1000 && row.status === 'pending'; i++) {
+            await tick(Math.max(MINUTE, row.nextRunAt - Date.now() + 3 * MINUTE));
+            answer();
             blockJobs = [];
         }
+    };
+
+    it('Should end incomplete with 1 missing block when one block is never returned', async () => {
+        createRow(1, 10);
+
+        await settle(() => store(queuedNumbers().filter(n => n !== 5)));
 
         expect(row.status).toEqual('incomplete');
         expect(row.missingBlocks).toEqual(1);
-        expect(row.sweeps).toEqual(5);
         expect(stored.size).toEqual(9);
+    });
+
+    it('Should report the blocks it kept losing when the last sweep ends incomplete', async () => {
+        createRow(1, 10);
+
+        // Blocks 4 and 5 are stored, then deleted again for missing receipts
+        await settle(() => {
+            store(queuedNumbers());
+            if (row.windowEnd === null && row.firstQueuedBlock === null) {
+                stored.delete(4);
+                stored.delete(5);
+            }
+        });
+
+        expect(row.sweeps).toEqual(5);
+        expect(row.status).toEqual('incomplete');
+        expect(row.missingBlocks).toEqual(2);
+    });
+
+    it('Should not count a block twice when its window is queued again', async () => {
+        createRow(1, 10);
+        await tick();
+        await tick(60 * MINUTE); // the driver job was lost: the same window is queued again
+
+        expect(row.queuedBlocks).toEqual(10);
+    });
+
+    it('Should not take blocks stored before the window was queued for progress', async () => {
+        store([1]);
+        jest.advanceTimersByTime(SECOND);
+        createRow(1, 10);
+        await tick();
+
+        while (row.stalls === 0 && row.windowEnd !== null)
+            await tick(MINUTE);
+
+        expect(row.stalls).toEqual(1);
+        expect(row.nextBlock).toEqual(1);
+        expect((row.nextRunAt - Date.now()) / MINUTE).toEqual(5);
+    });
+
+    it('Should not let a repeated request cut the delay before the next sweep short', async () => {
+        createRow(1, 10);
+        const [request] = driverJobs;
+        await tick();
+        store(range(1, 10));
+        await tick();
+        expect(row.sweeps).toEqual(1);
+
+        // The same range is asked for again: the pending row is reused, with its current pass
+        await batchBlockSync({ data: { ...request, pass: row.pass } });
+        expect(row.status).toEqual('pending');
+
+        stored.delete(4);
+        blockJobs = [];
+        await tick(75 * MINUTE);
+        expect(queuedNumbers()).toEqual([4]);
     });
 
     it('Should back off when nothing gets stored, and give up after 10 stalls', async () => {
