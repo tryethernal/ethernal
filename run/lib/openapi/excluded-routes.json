@@ -53,6 +53,7 @@
     "POST /users/getFirebaseHashes",
     "POST /users/resetPassword",
     "POST /users/sendResetPasswordEmail",
+    "POST /users/signinHandoff/exchange",
     "POST /users/signup",
     "PUT /prospects/:id"
 ]

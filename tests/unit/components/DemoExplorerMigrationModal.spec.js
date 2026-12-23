@@ -2,6 +2,7 @@ import flushPromises from 'flush-promises';
 import { createTestingPinia } from '@pinia/testing';
 
 import DemoExplorerMigrationModal from '@/components/DemoExplorerMigrationModal.vue';
+import { useUserStore } from '@/stores/user';
 
 const plans = [
     { slug: 'free', name: 'Starter', price: 0, capabilities: { txLimit: 0 }},
@@ -213,5 +214,61 @@ describe('DemoExplorerMigrationModal.vue', () => {
         await mountModal();
 
         expect(body().textContent).toContain('Need more time?');
+    });
+
+    describe('links to the app', () => {
+        const assign = vi.fn();
+
+        beforeEach(() => {
+            vi.stubGlobal('location', { assign });
+            server.createSigninHandoff.mockReset().mockResolvedValue({});
+        });
+
+        afterAll(() => vi.unstubAllGlobals());
+
+        /** Signs up, starts the trial and clicks "Continue To Dashboard". */
+        const continueToDashboard = async () => {
+            server.signUp.mockResolvedValueOnce({ data: { user: { apiToken: 'session-token' }}});
+            server.migrateDemoExplorer.mockResolvedValueOnce({ data: { explorerId: 7 }});
+            const wrapper = await mountModal();
+            wrapper.vm.$.setupState.signUp();
+            await flushPromises();
+            [...body().querySelectorAll('button')].find(b => b.textContent.trim() == 'Continue To Dashboard').click();
+            await flushPromises();
+        };
+
+        /** Signs in with an account that has already used its trial. */
+        const signInWithoutTrial = async () => {
+            server.signIn.mockResolvedValueOnce({ data: { user: { apiToken: 'session-token', canTrial: false }}});
+            const wrapper = await mountModal();
+            wrapper.vm.$.setupState.signIn();
+            await flushPromises();
+        };
+
+        it('Should open the new explorer through the hand-off', async () => {
+            await continueToDashboard();
+
+            expect(server.createSigninHandoff).toHaveBeenCalledTimes(1);
+            expect(assign).toHaveBeenCalledWith('//app.ethernal.local/auth?handoff=1&path=%2Fexplorers%2F7');
+        });
+
+        it('Should open the demo claim through the hand-off when the trial is used', async () => {
+            await signInWithoutTrial();
+
+            expect(useUserStore().updateUser).toHaveBeenCalledWith({ apiToken: 'session-token', canTrial: false });
+            expect(useUserStore().updateUser.mock.invocationCallOrder[0]).toBeLessThan(server.createSigninHandoff.mock.invocationCallOrder[0]);
+            expect(assign).toHaveBeenCalledWith('//app.ethernal.local/auth?handoff=1&path=%2Ftransactions&explorerToken=jwt');
+        });
+
+        it.each([
+            ['the new explorer', continueToDashboard, '//app.ethernal.local/auth?handoff=1&path=%2Fexplorers%2F7'],
+            ['the demo claim', signInWithoutTrial, '//app.ethernal.local/auth?handoff=1&path=%2Ftransactions&explorerToken=jwt']
+        ])('Should still open %s when the hand-off cannot be created', async (_, run, expected) => {
+            server.createSigninHandoff.mockRejectedValueOnce(new Error('network'));
+
+            await run();
+
+            expect(assign).toHaveBeenCalledWith(expected);
+        });
     });
 });

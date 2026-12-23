@@ -56,6 +56,7 @@ import SyncStoppedNotice from '@/components/SyncStoppedNotice.vue';
 import RpcConnector from './components/RpcConnector.vue';
 import PrivateExplorerFooter from './components/PrivateExplorerFooter.vue';
 import PublicExplorerFooter from './components/PublicExplorerFooter.vue';
+import { sameOriginUrl } from '@/lib/sameOriginUrl';
 
 import { useRoute } from 'vue-router';
 
@@ -128,6 +129,46 @@ function handleClickEvent(event) {
 }
 
 function setupPrivateExplorer() {
+    const params = new URLSearchParams(window.location.search);
+    if (window.location.pathname === '/auth' && params.has('handoff'))
+        return acceptSigninHandoff(params);
+    loadCurrentUser();
+}
+
+/**
+ * Completes a sign-in started on a demo explorer, then goes to the requested page with the account that
+ * just signed in. A refused hand-off leaves /auth behaving as usual.
+ * @param {URLSearchParams} params - Query of the /auth address
+ * @returns {void}
+ */
+function acceptSigninHandoff(params) {
+    $server.exchangeSigninHandoff()
+        .then(async ({ data: handoff }) => {
+            const currentUser = await $server.getCurrentUser()
+                .then(({ data }) => data)
+                .catch(error => {
+                    // No session, or one that is no longer valid
+                    if (error.response?.status === 401) return null;
+                    throw error;
+                });
+
+            if (currentUser?.firebaseUserId !== handoff.firebaseUserId) {
+                userStore.updateUser(null);
+                userStore.updateUser({ apiToken: handoff.token });
+            }
+            window.location.replace(sameOriginUrl(params.get('path') || '/overview', params.get('explorerToken')));
+        })
+        .catch(error => {
+            console.log(error);
+            loadCurrentUser();
+        });
+}
+
+/**
+ * Loads the signed-in user and sets up the page for them.
+ * @returns {void}
+ */
+function loadCurrentUser() {
     $server.getCurrentUser()
         .then(({ data }) => {
             const redirectPath = authStateChanged(data);
@@ -199,7 +240,7 @@ function authStateChanged(user) {
     }
     if (currentPath == '/auth' && user) {
         const params = new URLSearchParams(window.location.search);
-        params.delete('next');
+        ['next', 'apiToken', 'handoff', 'path'].forEach(key => params.delete(key));
         return window.location.origin + (params.get('next') || '/overview') + (params.toString() ? '?' + params.toString() : '');
     }
 }
@@ -349,8 +390,6 @@ onMounted(() => {
         ethereum.value = provider;
     });
     isOverlayActive.value = true;
-    if (localStorage.getItem('ssoApiToken'))
-        localStorage.removeItem('ssoApiToken');
     $server.searchExplorer(window.location.host)
         .then(({ data }) => {
             if (data.explorer) {

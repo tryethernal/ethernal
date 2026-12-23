@@ -43,6 +43,8 @@ export default {
     getTokenTransferVolume: vi.fn(),
     getTokenHolderHistory: vi.fn(),
     signIn: vi.fn(),
+    createSigninHandoff: vi.fn(),
+    exchangeSigninHandoff: vi.fn(),
     signUp: vi.fn(),
     sendResetPasswordEmail: vi.fn(),
     resetPassword: vi.fn(),

@@ -131,12 +131,12 @@ describe(`GET ${BASE_URL}/sso`, () => {
             });
     });
 
-    it('Should redirect to sso view', (done) => {
+    it('Should redirect to the sign-in page', (done) => {
         jest.spyOn(crypto, 'decode').mockResolvedValueOnce({ quicknode_id: '123' });
         jest.spyOn(db, 'findQuicknodeUser').mockResolvedValueOnce({ apiToken: 'xxx', explorers: [{ id: 1 }]});
         request.get(`${BASE_URL}/sso?jwt=a`)
             .expect(302)
-            .expect('Location', 'ethernal.com/sso?explorerId=1&apiToken=xxx')
+            .expect('Location', 'ethernal.com/auth')
             .end(done);
     });
 });
