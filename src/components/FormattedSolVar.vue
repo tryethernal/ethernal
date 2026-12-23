@@ -2,7 +2,7 @@
     <span :class="`ml-${4 * displayDepth} pl-${4 * titanicLevelDepth}`">
         <span v-if="!isArrayEl">{{ inputLabel }}</span>
         <span>
-                            <template v-if="isFormattable && !notInteractive && (input.type == 'address' || isValueJSON || formatString(safeValue) != safeValue)">
+                            <template v-if="isFormattable && !notInteractive && (input.type == 'address' || isValueJSON || linkUrl || imageUrl)">
                 (<template v-if="formatted"><a style="cursor: pointer;" id="switchFormatted" @click="formatted = !formatted">Display Raw</a></template>
                 <template v-if="!formatted"><a style="cursor: pointer;" id="switchFormatted" @click="formatted = !formatted">Display Formatted</a></template>)
             </template>
@@ -27,7 +27,11 @@
                             </template>
                         </vue-json-pretty>
                     </span>
-                    <span v-else v-html="formatString(safeValue)"></span>
+                    <span v-else>
+                        <a v-if="linkUrl" :href="linkUrl" target="_blank" rel="noopener noreferrer">{{ safeValue }}</a>
+                        <img v-else-if="imageUrl" :src="imageUrl" :width="isSvg ? 200 : null" :height="isSvg ? 200 : null">
+                        <template v-else>{{ safeValue }}</template>
+                    </span>
                 </span>
                 <span v-else-if="input.type == 'tuple[]'">
                     <div class="pl-2">
@@ -62,6 +66,7 @@ import VueJsonPretty from 'vue-json-pretty';
 import 'vue-json-pretty/lib/styles.css';
 import HashLink from './HashLink.vue';
 import { ethers } from 'ethers';
+import { toImageUrl, toLinkUrl } from '@/lib/safeMedia';
 
 export default {
     name: 'FormattedSolVar',
@@ -95,40 +100,6 @@ export default {
             this.formatted = false;
     },
     methods: {
-        JSONPrettyCustomFormatter: function(data, _key, _path, defaultFormatResult) {
-            // Handle BigInt values using ethers
-            if (typeof data === 'bigint') {
-                return `"${ethers.BigNumber.from(data).toString()}"`;
-            }
-            if (ethers.BigNumber.isBigNumber(data)) {
-                return `"${data.toString()}"`;
-            }
-            return typeof data === 'string' ? `"${this.formatString(data)}"` : defaultFormatResult;
-        },
-        formatString: function(data) {
-            // Handle BigInt values using ethers
-            if (typeof data === 'bigint') {
-                return ethers.BigNumber.from(data).toString();
-            }
-            if (ethers.BigNumber.isBigNumber(data)) {
-                return data.toString();
-            }
-            if (typeof data != 'string')
-                return data
-            const urlPattern = new RegExp('^https?|ipfs://', 'i');
-            if (urlPattern.test(data)) {
-                return `<a href="${data}" target="_blank">${data}</a>`;
-            }
-            else if (data.startsWith('<svg')) {
-                return `${data.replace('<svg', '<svg width="200px" height="200px"')}`;
-            }
-            else if (data.startsWith('data:image')) {
-                return `<img src="${data}" />`;
-            }
-            else {
-                return data;
-            }
-        },
         processBigIntInJSON: function(jsonString) {
             // Simple BigInt handling for JSON strings using ethers
             try {
@@ -179,6 +150,18 @@ export default {
         isValueDataUriJson: function() {
             if (this.input.type != 'string') return false;
             return typeof this.value == 'string' && this.value.startsWith('data:application/json;base64,');
+        },
+        linkUrl: function() {
+            return toLinkUrl(this.safeValue);
+        },
+        isSvg: function() {
+            // An SVG document may open with an XML declaration, a doctype or comments
+            return typeof this.safeValue == 'string' && /^\s*(<[?!][^>]*>\s*)*<svg\b/i.test(this.safeValue);
+        },
+        imageUrl: function() {
+            if (this.isSvg || (typeof this.safeValue == 'string' && this.safeValue.startsWith('data:image')))
+                return toImageUrl(this.safeValue);
+            return null;
         },
         inputLabel: function() {
             if (this.input.name)

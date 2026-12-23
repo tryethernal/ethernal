@@ -21,8 +21,10 @@
         <v-row>
             <!-- Token Image -->
             <v-col cols="12" md="5" lg="4">
-                <v-card v-if="token.attributes.image_data && !loading" flat :color="token.attributes.background_color ? `#${token.attributes.background_color}` : ''" rounded="lg">
-                    <div class="fill ma-1" v-html="token.attributes.image_data"></div>
+                <v-card v-if="imageUrl && !loading" flat :color="backgroundColor ? `#${backgroundColor}` : ''" rounded="lg">
+                    <div class="fill ma-1">
+                        <img :src="imageUrl" :class="isSvgMarkup ? 'token-svg' : 'token-image'">
+                    </div>
                 </v-card>
                 <v-card v-else-if="!loading" flat rounded="lg" class="h-100 d-flex align-center">
                     <v-row>
@@ -254,6 +256,7 @@ import moment from 'moment';
 import ERC721TokenTransfers from './ERC721TokenTransfers.vue';
 import ERC721TokenTransferModal from './ERC721TokenTransferModal.vue';
 import HashLink from './HashLink.vue';
+import { toImageUrl, toHexColor } from '@/lib/safeMedia';
 
 const props = defineProps({
     hash: {
@@ -293,6 +296,14 @@ const tokenStandard = computed(() => {
     else if (contract.value.patterns.includes('erc1155')) return 'ERC-1155';
     else return 'Unknown';
 });
+
+const imageSource = computed(() => {
+    const { metadata, attributes } = token.value;
+    return metadata?.image_data || metadata?.image || attributes.image_data;
+});
+const imageUrl = computed(() => toImageUrl(imageSource.value));
+const isSvgMarkup = computed(() => !!imageUrl.value && /^<(?!img)/i.test(String(imageSource.value).trim()));
+const backgroundColor = computed(() => toHexColor(token.value.attributes.background_color));
 
 const hasAnyAttributes = computed(() => {
     return (
@@ -339,10 +350,13 @@ watch(() => props.hash, () => {
     align-items: center;
     overflow: hidden
 }
-.fill img {
-    flex-shrink: 0;
-    min-width: 100%;
-    min-height: 100%
+.token-image {
+    height: 100%;
+    width: 100%;
+    object-fit: cover;
+}
+.token-svg {
+    max-width: 100%;
 }
 .property-card {
     transition: all 0.3s ease;
