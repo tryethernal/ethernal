@@ -181,7 +181,7 @@ describe(`POST ${BASE_URL}/verify`, () => {
             .then(() => {
                 expect(processContractVerification).toHaveBeenCalledWith(db, {
                     publicExplorerParams: expect.objectContaining({ workspaceId: 1 })
-                });
+                }, { signal: expect.any(AbortSignal) });
                 formatter.mockRestore();
                 done();
             });
