@@ -140,12 +140,12 @@
                         <v-img v-else-if="!isImgMarkup(item)"
                             :src="imageUrl(item)"
                             rounded="lg"
-                            max-height="50"
-                            max-width="50"
+                            width="50"
+                            height="50"
                             cover>
                         </v-img>
                         <div v-else class="image-container">
-                            <span><img :src="imageUrl(item)"></span>
+                            <span><img :key="imageUrl(item)" :src="imageUrl(item)" @error="hideBrokenImage"></span>
                         </div>
                     </router-link>
                     <div class="ml-2 d-flex flex-column text-truncate">
@@ -315,6 +315,14 @@ const imageUrl = (item) => toImageUrl(imageData(item), 'https://gateway.pinata.c
 const isImgMarkup = (item) => String(imageData(item)).trim().startsWith('<img');
 
 // Methods
+/**
+ * Hides an image that failed to load, keeping the space it occupies.
+ * @param {Event} event - Error event of the <img>
+ */
+const hideBrokenImage = (event) => {
+    event.target.style.visibility = 'hidden';
+};
+
 const updateOptions = ({ page, itemsPerPage, sortBy }) => {
     if (props.loading)
         return;
