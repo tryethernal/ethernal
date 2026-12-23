@@ -45,6 +45,7 @@ module.exports = (sequelize, DataTypes) => {
         }
 
         async getFilteredTransactions(page = 1, itemsPerPage = 10, order = 'DESC', orderBy = 'blockNumber') {
+            const sanitizedOrder = String(order).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
             const result = await sequelize.query(`
                 WITH batch_blocks AS (
                     SELECT 
@@ -68,7 +69,7 @@ module.exports = (sequelize, DataTypes) => {
                     JOIN batch_blocks bb ON bb."blockId" = t."blockId"
                     CROSS JOIN block_range
                     WHERE t."blockNumber" BETWEEN block_range.minBlock AND block_range.maxBlock
-                    ORDER BY t."blockNumber" ${order}
+                    ORDER BY t."blockNumber" ${sanitizedOrder}
                     LIMIT :itemsPerPage
                     OFFSET :page
                 )
@@ -126,7 +127,6 @@ module.exports = (sequelize, DataTypes) => {
                     replacements: {
                         batchId: this.id,
                         orderBy,
-                        order,
                         itemsPerPage,
                         page: (page - 1) * itemsPerPage
                     },
