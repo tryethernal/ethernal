@@ -542,6 +542,36 @@ async function enqueueDueBackfills() {
 }
 
 /**
+ * Tells whether a block job queued by a backfill pass is still worth an RPC call. Giving one up loses
+ * nothing: the row remembers the range and a later pass queues what is still missing. Read live, as the
+ * workspace data cached in a job dates from when it was queued.
+ *
+ * @param {Object} backfill - {id, windowPass} carried by the job
+ * @param {number} workspaceId
+ * @returns {Promise<string|null>} Why to drop the job, null to run it
+ */
+async function getBackfillStopReason({ id, windowPass }, workspaceId) {
+    const health = await RpcHealthCheck.findOne({
+        where: { workspaceId },
+        attributes: ['isReachable'],
+        include: { model: Workspace, as: 'workspace', attributes: ['rpcHealthCheckEnabled'] }
+    });
+    if (health && !health.isReachable && health.workspace && health.workspace.rpcHealthCheckEnabled)
+        return 'RPC is not reachable';
+
+    const row = await BlockBackfill.findOne({
+        where: { id, workspaceId },
+        attributes: ['status', 'pass', 'windowPass', 'windowEnd'],
+        raw: true
+    });
+    // Jobs are queued just before the row records their window: same pass means not recorded yet
+    const current = row && row.status === 'pending'
+        && (row.pass === windowPass || (row.windowPass === windowPass && row.windowEnd !== null));
+
+    return current ? null : 'Superseded by the backfill';
+}
+
+/**
  * Latest requested range of a workspace, for the status API.
  *
  * @param {number} workspaceId
@@ -571,5 +601,6 @@ module.exports = {
     createBackfill,
     runBackfillPass,
     enqueueDueBackfills,
+    getBackfillStopReason,
     getLatestBackfill
 };

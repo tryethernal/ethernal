@@ -39,7 +39,8 @@ const rpc = http.createServer((q, s) => {
         const b = JSON.parse(d);
         const send = body => { s.setHeader('content-type', 'application/json'); s.end(JSON.stringify({ jsonrpc: '2.0', id: b.id, ...body })); };
         if (chain.mode === 'dead') { s.statusCode = 401; return s.end('no'); }
-        if (chain.mode === 'hang') return;
+        chain.calls++;
+        if (chain.mode === 'hang' || (chain.mode === 'hangold' && b.method === 'eth_getBlockByNumber' && b.params[0] !== 'latest')) return;
         const old = b.method === 'eth_getBlockByNumber' && b.params[0] !== 'latest';
         if (chain.mode === '429' || (chain.mode === 'old429' && old)) { s.statusCode = 429; return s.end('slow down'); }
         if (b.method === 'eth_chainId') return send({ result: '0x1' });
@@ -58,7 +59,7 @@ let failures = 0;
 const check = (label, ok, detail = '') => { if (!ok) failures++; say(ok ? 'PASS' : 'FAIL', label, detail); };
 
 async function setup(key, planSlug, chain) {
-    chains[key] = { mode: 'ok', served: 0, ...chain };
+    chains[key] = { mode: 'ok', served: 0, calls: 0, ...chain };
     const rpcServer = `http://127.0.0.1:${rpc.address().port}/${key}`;
     const user = await m.User.create({ firebaseUserId: key, email: `${key}@example.com`, apiKey: encrypt(key), plan: 'free', stripeCustomerId: key, passwordHash: 'x', passwordSalt: 'x' }, { hooks: false });
     const ws = await m.Workspace.create({ userId: user.id, name: key, public: true, networkId: '1', rpcServer, chain: 'ethereum', tracing: 'disabled', rpcHealthCheckEnabled: true, integrityCheckStartBlockNumber: 1000000 }, { hooks: false });
@@ -161,6 +162,49 @@ async function limited(key, mode) {
     check(`B ${key}: range completes`, await ctx.stored() === 300 && (await ctx.row()).status === 'completed', `stored=${await ctx.stored()}`);
 }
 
+/** Runs a block job as a backfill pass would have queued it, and returns what it did and the RPC calls it made */
+async function queuedJob(ctx) {
+    const { id, windowPass, pass } = await ctx.row();
+    const calls = ctx.chain.calls;
+    const result = await jobs.blockSync({ opts: { priority: 10 }, data: { workspaceId: ctx.ws.id, blockNumber: 5, rateLimited: true, backfill: { id, windowPass: windowPass === null ? pass : windowPass } } });
+    return { result, calls: ctx.chain.calls - calls };
+}
+
+/** A live block queued 61 minutes ago, with cli-light's job options, while its RPC fails block fetches */
+async function oldLiveBlock(kind, mode) {
+    const key = `live-${kind}-${mode}`;
+    const ctx = await setup(key, 'self-hosted-t', { mode });
+    if (kind === 'l1') {
+        await ctx.ws.update({ isCustomL1Parent: true }, { hooks: false });
+        await m.StripeSubscription.destroy({ where: { explorerId: ctx.explorer.id } });
+        await m.Explorer.destroy({ where: { id: ctx.explorer.id }, hooks: false });
+    }
+    if (kind === 'trial')
+        await m.StripeSubscription.update({ status: 'trial' }, { where: { explorerId: ctx.explorer.id } });
+    if (kind === 'nogap')
+        await m.sequelize.query('UPDATE workspaces SET "skipIntegrityCheck" = true WHERE id = :id', { replacements: { id: ctx.ws.id } });
+
+    await queues.blockSync.add(`blockSync-${ctx.ws.id}-42`, { workspaceId: ctx.ws.id, blockNumber: 42, source: 'cli-light' },
+        { priority: 1, attempts: 50, backoff: { type: 'exponential', delay: 1000 }, timestamp: Date.now() - 61 * 60000 });
+    await sleep(75000);
+    const during = await ctx.stored(), calls = ctx.chain.calls;
+    ctx.chain.mode = 'ok';
+    await until(async () => await ctx.stored() === 1, 240);
+    check(`${key}: live block queued 61 min ago is stored after recovery`, during === 0 && await ctx.stored() === 1, `attempts while failing=${calls} stored=${await ctx.stored()}`);
+}
+
+async function oldCatchup() {
+    const ctx = await setup('catchup', 'self-hosted-t', {});
+    await ctx.ws.update({ rateLimitInterval: 5000, rateLimitMaxInInterval: 25 }, { hooks: false });
+    await queues.blockSync.addBulk(Array.from({ length: 200 }, (_, i) => ({
+        name: `blockSync-catchup-${i + 1}`,
+        data: { workspaceId: ctx.ws.id, blockNumber: i + 1, source: 'resume', rateLimited: true },
+        opts: { priority: 10, attempts: 15, backoff: { type: 'fixed', delay: 30000 }, timestamp: Date.now() - 61 * 60000 }
+    })));
+    await until(async () => await ctx.stored() === 200, 240);
+    check('200 catch-up blocks queued 61 min ago are all stored', await ctx.stored() === 200, `stored=${await ctx.stored()} rpcCalls=${ctx.chain.calls}`);
+}
+
 async function neverAnswers(key, mode) {
     const ctx = await setup(key, 'self-hosted-t', {});
     await healthCycle(ctx); // process running, RPC fine
@@ -168,17 +212,23 @@ async function neverAnswers(key, mode) {
     await ctx.syncRange(1, 300);
     await sleep(10000);
     say(key, `jobs before the first health cycle=${await jobCount(ctx)}`);
-    let cycles = 0;
+    let cycles = 0, failedAt, emptyAfter = null, watch;
     while (cycles < 3 && (await ctx.explorer.reload()).shouldSync) {
         const result = await healthCycle(ctx);
         cycles++;
+        if (!failedAt) {
+            failedAt = Date.now();
+            watch = until(async () => await jobCount(ctx) === 0, 90).then(empty => { if (empty) emptyAfter = Math.round((Date.now() - failedAt) / 1000); });
+        }
         await sleep(10000);
         say(key, `health cycle ${cycles}: "${result}" jobs=${await jobCount(ctx)}`);
     }
     await ctx.explorer.reload();
     check(`${key}: explorer disabled within 3 health cycles`, !ctx.explorer.shouldSync, `cycles=${cycles}`);
-    await sleep(40000);
-    check(`${key}: 0 jobs left`, await jobCount(ctx) === 0, `jobs=${await jobCount(ctx)}`);
+    await watch;
+    check(`${key}: 0 backfill jobs left within 60 s of the first failed health check`, emptyAfter !== null && emptyAfter <= 60, `after=${emptyAfter}s jobs=${await jobCount(ctx)}`);
+    const skipped = await queuedJob(ctx);
+    check(`${key}: a queued job for an unreachable RPC ends with 0 RPC calls`, skipped.calls === 0 && skipped.result === 'RPC is not reachable', JSON.stringify(skipped));
 
     ctx.chain.mode = 'ok';
     await jobs.rpcHealthCheck({ data: { workspaceId: ctx.ws.id } });
@@ -186,6 +236,8 @@ async function neverAnswers(key, mode) {
     await healthCycle(ctx);
     await finish(ctx, 180);
     check(`${key}: range resumes and completes after recovery`, await ctx.stored() === 300 && (await ctx.row()).status === 'completed', `stored=${await ctx.stored()} status=${JSON.stringify(await ctx.status())}`);
+    const done = await queuedJob(ctx);
+    check(`${key}: a queued job for a finished range ends with 0 RPC calls`, done.calls === 0 && done.result === 'Superseded by the backfill', JSON.stringify(done));
 }
 
 async function oldBlocksFail() {
@@ -280,6 +332,8 @@ let api;
     await neverAnswers('all429', '429');
     await neverAnswers('hanging', 'hang');
     await oldBlocksFail();
+    await Promise.all(['l1', 'trial', 'nogap'].flatMap(kind => [oldLiveBlock(kind, 'old429'), oldLiveBlock(kind, 'hangold')]));
+    await oldCatchup();
     await dead();
     await lowTier();
     await twoDrivers();
