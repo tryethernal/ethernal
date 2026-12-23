@@ -97,10 +97,32 @@ const ETHERSCAN_V2_CHAIN_IDS = {
     avax: 43114
 };
 
-const fetchEtherscanData = async (address, workspace) => {
+/**
+ * Picks the chain to query on the scanner.
+ * A private workspace goes by its chain label (mainnet by default), so mainnet contracts can be imported into a local workspace.
+ * A public explorer goes by its network id: the label is not a reliable indication of the network it serves.
+ *
+ * @param {Object} workspace - Workspace of the contract
+ * @returns {number|null} Scanner chain id, or null if there is nothing to look up
+ */
+const getScannerChainId = (workspace) => {
+    if (!workspace.public)
+        return ETHERSCAN_V2_CHAIN_IDS[workspace.chain] || ETHERSCAN_V2_CHAIN_IDS.ethereum;
+
+    return Object.values(ETHERSCAN_V2_CHAIN_IDS).find(chainId => String(chainId) === String(workspace.networkId)) || null;
+};
+
+/**
+ * Sends a request to the Etherscan V2 API.
+ *
+ * @param {string} query - Query string parameters of the call (module, action, ...)
+ * @param {number} chainId - Scanner chain id
+ * @returns {Promise<Object|null>} Response body, the error response for an HTTP status >= 400, or null without an API key
+ * @throws {Error} If the request gets no response
+ */
+const queryEtherscan = async (query, chainId) => {
     const apiKey = getScannerKey('ETHERSCAN');
-    const chainId = ETHERSCAN_V2_CHAIN_IDS[workspace.chain] || ETHERSCAN_V2_CHAIN_IDS.ethereum;
-    const endpoint = `https://api.etherscan.io/v2/api?chainid=${chainId}&module=contract&action=getsourcecode&address=${address}&apikey=${apiKey}`;
+    const endpoint = `https://api.etherscan.io/v2/api?chainid=${chainId}&${query}&apikey=${apiKey}`;
 
     if (!apiKey)
         return null;
@@ -119,12 +141,48 @@ const fetchEtherscanData = async (address, workspace) => {
     }
 };
 
-const findScannerMetadata = async (workspace, contract) => {
+/**
+ * Tells whether the scanner has the same code at the contract address as the explorer's RPC.
+ * A failed lookup is logged and answers false, so that nothing gets imported without a match.
+ *
+ * @param {string|null} bytecode - Code read from the explorer's RPC
+ * @param {Object} contract - Contract being processed
+ * @param {Object} workspace - Workspace of the contract
+ * @param {number} chainId - Scanner chain id
+ * @returns {Promise<boolean>}
+ */
+const hasSameCodeOnScanner = async (bytecode, contract, workspace, chainId) => {
+    if (!bytecode)
+        return false;
+
+    let failure;
+    try {
+        const data = await queryEtherscan(`module=proxy&action=eth_getCode&address=${contract.address}&tag=latest`, chainId);
+        const code = data && data.result;
+
+        // A rejected request (rate limit, bad key...) has a message in `result` instead of hex code.
+        if (typeof code === 'string' && code.startsWith('0x'))
+            return code.toLowerCase() === bytecode.toLowerCase();
+
+        failure = code || 'no code in the response';
+    } catch (error) {
+        failure = error.message;
+    }
+
+    logger.error(`Scanner code lookup failed for ${contract.address}: ${failure}`, { location: 'jobs.contractProcessing.hasSameCodeOnScanner', data: { contractId: contract.id, workspaceId: workspace.id } });
+    return false;
+};
+
+const findScannerMetadata = async (workspace, contract, bytecode) => {
     // BuildBear is retired (hibernating since 2026-08-31) and has no scanner: no lookup at all, and no fallback to Etherscan.
     if (workspace.chain === 'buildbear')
         return {};
 
-    const scannerData = await fetchEtherscanData(contract.address, workspace);
+    const chainId = getScannerChainId(workspace);
+    if (!chainId)
+        return {};
+
+    const scannerData = await queryEtherscan(`module=contract&action=getsourcecode&address=${contract.address}`, chainId);
 
     if (scannerData && scannerData.status >= 400)
         return scannerData;
@@ -135,6 +193,10 @@ const findScannerMetadata = async (workspace, contract) => {
         logger.error(`Scanner lookup failed for ${contract.address}: ${scannerData.result}`, { location: 'jobs.contractProcessing.findScannerMetadata', data: { contractId: contract.id, workspaceId: workspace.id } });
 
     if (scannerData && scannerData.message != 'NOTOK' && scannerData.result[0].ContractName != '') {
+        // The same address can hold different code on the explorer's RPC: import nothing unless both match.
+        if (workspace.public && !await hasSameCodeOnScanner(bytecode, contract, workspace, chainId))
+            return {};
+
         const abi = JSON.parse(scannerData.result[0].ABI || '[]');
 
         const sources = scannerData.result[0].SourceCode;
@@ -231,7 +293,7 @@ module.exports = async job => {
         });
     }
 
-    let scannerMetadata = await findScannerMetadata(workspace, contract);
+    let scannerMetadata = await findScannerMetadata(workspace, contract, bytecode);
 
     if (scannerMetadata && scannerMetadata.status >= 400)
         scannerMetadata = {};

@@ -1,17 +1,19 @@
 jest.mock('axios', () => ({
-    get: jest.fn().mockResolvedValue({
-        data: {
-            message: 'OK',
-            result: [
-                {
-                    ContractName: 'Contract',
-                    ABI: JSON.stringify([{ my: 'function' }]),
-                    SourceCode: ''
-                }
-            ],
-            Proxy: '0'
-        }
-    })
+    get: jest.fn(url => Promise.resolve({
+        data: url.includes('action=eth_getCode') ?
+            { jsonrpc: '2.0', id: 1, result: '0x1234' } :
+            {
+                message: 'OK',
+                result: [
+                    {
+                        ContractName: 'Contract',
+                        ABI: JSON.stringify([{ my: 'function' }]),
+                        SourceCode: ''
+                    }
+                ],
+                Proxy: '0'
+            }
+    }))
 }));
 const mockContractFn = jest.fn();
 jest.mock('../../lib/codeRunner', () => ({
@@ -42,10 +44,11 @@ describe('processContract', () => {
     describe('Etherscan lookup', () => {
         /**
          * Mocks a public workspace and its contract connector.
-         * @param {string|undefined} chain - Scanner chain to use for the workspace
+         * @param {string|undefined} chain - Scanner chain label of the workspace
+         * @param {string} [networkId='1'] - Network id of the workspace
          * @returns {void}
          */
-        const mockPublicWorkspace = (chain) => {
+        const mockPublicWorkspace = (chain, networkId = '1') => {
             jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
                 address: '0x123',
                 workspace: {
@@ -53,6 +56,7 @@ describe('processContract', () => {
                     name: 'My Workspace',
                     public: true,
                     chain,
+                    networkId,
                     user: { id: 1, firebaseUserId: '123' }
                 },
             });
@@ -79,8 +83,19 @@ describe('processContract', () => {
             ['bsc', 56],
             ['matic', 137],
             ['avax', 43114]
-        ])('Should query the Etherscan V2 API with the chain id and the single Etherscan key (chain: %s)', async (chain, chainId) => {
-            mockPublicWorkspace(chain);
+        ])('Should query the Etherscan V2 API with the chain id of the private workspace label (chain: %s)', async (chain, chainId) => {
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                address: '0x123',
+                bytecode: '0x1234',
+                workspace: {
+                    id: 1,
+                    name: 'My Workspace',
+                    public: false,
+                    chain,
+                    networkId: '31337',
+                    user: { id: 1, firebaseUserId: '123' }
+                },
+            });
 
             await processContract({ data: { contractId: 2 }});
 
@@ -156,6 +171,7 @@ describe('processContract', () => {
                 id: 1,
                 name: 'My Workspace',
                 public: true,
+                networkId: '1',
                 user: { id: 1, firebaseUserId: '123' }
             },
         });
@@ -217,6 +233,7 @@ describe('processContract', () => {
                 id: 1,
                 name: 'My Workspace',
                 public: true,
+                networkId: '1',
                 user: { id: 1, firebaseUserId: '123' }
             },
         });
@@ -278,6 +295,7 @@ describe('processContract', () => {
                 id: 1,
                 name: 'My Workspace',
                 public: true,
+                networkId: '1',
                 user: { id: 1, firebaseUserId: '123' }
             },
         });
@@ -302,6 +320,7 @@ describe('processContract', () => {
                 id: 1,
                 name: 'My Workspace',
                 public: true,
+                networkId: '1',
                 user: { id: 1, firebaseUserId: '123' }
             },
         });
@@ -353,6 +372,7 @@ describe('processContract', () => {
                 id: 1,
                 name: 'My Workspace',
                 public: true,
+                networkId: '1',
                 user: { id: 1, firebaseUserId: '123' }
             },
         });
@@ -401,6 +421,7 @@ describe('processContract', () => {
                 id: 1,
                 name: 'My Workspace',
                 public: true,
+                networkId: '1',
                 user: { id: 1, firebaseUserId: '123' },
                 customFields: [{ function: 'fn' }]
             }
@@ -444,6 +465,7 @@ describe('processContract', () => {
                 id: 1,
                 name: 'My Workspace',
                 public: true,
+                networkId: '1',
                 user: { id: 1, firebaseUserId: '123' }
             },
         });
@@ -482,13 +504,14 @@ describe('processContract', () => {
     });
 
     describe('scanner selection', () => {
-        const processForChain = async (chain) => {
+        const processForChain = async (chain, networkId = '1') => {
             jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
                 address: '0x123',
                 workspace: {
                     id: 1,
                     name: 'My Workspace',
                     chain,
+                    networkId,
                     public: true,
                     user: { id: 1, firebaseUserId: '123' }
                 },
@@ -510,11 +533,172 @@ describe('processContract', () => {
             expect(db.storeContractData).toHaveBeenCalled();
         });
 
-        it('Should still query the Etherscan V2 API with the chain id for a supported chain', async () => {
-            await processForChain('bsc');
+        it('Should still query the Etherscan V2 API with the chain id for a supported network', async () => {
+            await processForChain('ethereum', '56');
+
+            expect(axios.get).toHaveBeenCalledTimes(2);
+            expect(axios.get.mock.calls[0][0]).toContain('https://api.etherscan.io/v2/api?chainid=56&module=contract&action=getsourcecode&address=0x123');
+        });
+    });
+
+    describe('public explorer scanner lookups', () => {
+        const SOURCE_URL = (chainId) => `https://api.etherscan.io/v2/api?chainid=${chainId}&module=contract&action=getsourcecode&address=0x123&apikey=key`;
+        const CODE_URL = (chainId) => `https://api.etherscan.io/v2/api?chainid=${chainId}&module=proxy&action=eth_getCode&address=0x123&tag=latest&apikey=key`;
+        const verifiedSource = {
+            status: '1',
+            message: 'OK',
+            result: [{
+                SourceCode: 'contract Token {}',
+                ContractName: 'Token',
+                CompilerVersion: 'v0.8.20+commit.a1b79de6',
+                Runs: '200',
+                ConstructorArguments: '',
+                EVMVersion: 'paris',
+                ABI: JSON.stringify([{ my: 'function' }]),
+                Library: '',
+                Proxy: '1',
+                Implementation: '0x456'
+            }]
+        };
+        const storedWithoutScannerData = {
+            patterns: [],
+            asm: 'asm',
+            bytecode: '0xabcd',
+            hashedBytecode: expect.any(String)
+        };
+
+        /**
+         * Runs the job for a contract of a workspace, with the scanner answering as described.
+         * @param {Object} options
+         * @param {Object} [options.workspace] - Workspace fields overriding a public mainnet explorer
+         * @param {string|null} [options.rpcCode='0xabcd'] - Code returned by the explorer's RPC
+         * @param {Object} [options.source] - Scanner source code answer
+         * @param {Object|Error} [options.code] - Scanner code answer, or the error the request fails with
+         * @returns {Promise<void>}
+         */
+        const run = async ({ workspace = {}, rpcCode = '0xabcd', source = verifiedSource, code = { jsonrpc: '2.0', id: 1, result: '0xabcd' } } = {}) => {
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                address: '0x123',
+                bytecode: '0xabcd',
+                workspace: {
+                    id: 1,
+                    name: 'My Workspace',
+                    public: true,
+                    chain: 'ethereum',
+                    networkId: '1',
+                    user: { id: 1, firebaseUserId: '123' },
+                    ...workspace
+                }
+            });
+            jest.spyOn(db, 'getContractByHashedBytecode').mockResolvedValueOnce(null);
+            ContractConnector.mockImplementation(() => ({
+                isErc20: jest.fn().mockResolvedValue(false),
+                isErc721: jest.fn().mockResolvedValue(false),
+                isErc1155: jest.fn().mockResolvedValue(false),
+                getBytecode: jest.fn().mockResolvedValue(rpcCode)
+            }));
+            const defaultGet = axios.get.getMockImplementation();
+            axios.get.mockImplementation(async url => {
+                if (!url.includes('action=eth_getCode'))
+                    return { data: source };
+                if (code instanceof Error)
+                    throw code;
+                return { data: code };
+            });
+            try {
+                await processContract({ data: { contractId: 2 } });
+            } finally {
+                axios.get.mockImplementation(defaultGet);
+            }
+        };
+
+        const expectNothingImported = () => {
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+            expect(db.storeContractData).toHaveBeenCalledTimes(1);
+            expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x123', storedWithoutScannerData);
+        };
+
+        const expectImported = () => {
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({ contractName: 'Token' }));
+            expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x456', { address: '0x456' });
+            expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x123', expect.objectContaining({ name: 'Token', abi: [{ my: 'function' }], proxy: '0x456' }));
+        };
+
+        it.each([
+            ['31337', 'ethereum'],
+            ['10', 'ethereum'],
+            ['8453', 'arbitrum'],
+            ['31337', null],
+            [null, 'ethereum']
+        ])('Should make no scanner call for network %s (chain label: %s)', async (networkId, chain) => {
+            await run({ workspace: { networkId, chain } });
+
+            expect(axios.get).not.toHaveBeenCalled();
+            expectNothingImported();
+        });
+
+        it.each([1, 42161, 56, 137, 43114])('Should look up network %s by its id and import when the code matches', async (chainId) => {
+            await run({ workspace: { networkId: String(chainId), chain: null } });
+
+            expect(axios.get.mock.calls.map(([url]) => url)).toEqual([SOURCE_URL(chainId), CODE_URL(chainId)]);
+            expectImported();
+        });
+
+        it('Should compare code regardless of hex letter case', async () => {
+            await run({ code: { jsonrpc: '2.0', id: 1, result: '0xABCD' } });
+
+            expectImported();
+        });
+
+        it.each([
+            ['different', '0xbeef'],
+            ['missing', '0x']
+        ])('Should import nothing when the code on the scanner is %s', async (_, result) => {
+            await run({ code: { jsonrpc: '2.0', id: 1, result } });
+
+            expectNothingImported();
+        });
+
+        it.each([
+            ['the request fails', new Error('getaddrinfo ENOTFOUND api.etherscan.io')],
+            ['the request is rejected', { status: '0', message: 'NOTOK', result: 'Max rate limit reached' }]
+        ])('Should import nothing, log and complete the job when %s during the code lookup', async (_, code) => {
+            await run({ code });
+
+            expectNothingImported();
+            expect(logger.error).toHaveBeenCalledWith(
+                expect.stringContaining('Scanner code lookup failed for 0x123'),
+                expect.objectContaining({ location: 'jobs.contractProcessing.hasSameCodeOnScanner' })
+            );
+        });
+
+        it('Should import nothing when the code could not be read from the explorer RPC', async () => {
+            await run({ rpcCode: null });
+
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+            expect(db.storeContractData).toHaveBeenCalledTimes(1);
+            expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x123', { patterns: [] });
+        });
+
+        it('Should not look up the code of a contract without verified source', async () => {
+            await run({ source: { status: '1', message: 'OK', result: [{ ContractName: '' }] } });
 
             expect(axios.get).toHaveBeenCalledTimes(1);
-            expect(axios.get.mock.calls[0][0]).toContain('https://api.etherscan.io/v2/api?chainid=56&module=contract&action=getsourcecode&address=0x123');
+            expectNothingImported();
+        });
+
+        it('Should import into a private workspace by its chain label without comparing code', async () => {
+            await run({ workspace: { public: false, networkId: '31337' }, code: { result: '0xbeef' } });
+
+            expect(axios.get.mock.calls.map(([url]) => url)).toEqual([SOURCE_URL(1)]);
+            expectImported();
+        });
+
+        it('Should make no scanner call for a public buildbear workspace even on a supported network', async () => {
+            await run({ workspace: { chain: 'buildbear' } });
+
+            expect(axios.get).not.toHaveBeenCalled();
+            expectNothingImported();
         });
     });
 });
