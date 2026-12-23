@@ -12,7 +12,7 @@ jest.mock('../../lib/rpcCapabilityCache', () => ({
 
 const ethers = require('ethers');
 const { BlockedRpcUrlError } = require('../../lib/ssrfGuard');
-const { ProviderConnector, ContractConnector, ERC721Connector, Tracer, DexConnector, WalletConnector } = require('../../lib/rpc');
+const { ProviderConnector, ContractConnector, ERC721Connector, Tracer, DexConnector, WalletConnector, fetchWebSocketNetworkId } = require('../../lib/rpc');
 
 const originalEnv = { SELF_HOSTED: process.env.SELF_HOSTED, NODE_ENV: process.env.NODE_ENV };
 beforeEach(() => {
@@ -46,6 +46,12 @@ describe.each(blockedUrls)('RPC URL %s', (url) => {
         expect(() => new WalletConnector(url, '0x' + '1'.repeat(64))).toThrow(BlockedRpcUrlError);
         expect(ethers.providers.JsonRpcProvider).not.toHaveBeenCalled();
         expect(ethers.providers.WebSocketProvider).not.toHaveBeenCalled();
+    });
+});
+
+describe.each(blockedUrls.map(url => url.replace('http:', 'ws:')))('Websocket RPC URL %s', (url) => {
+    it('is refused by the network ID check', async () => {
+        await expect(fetchWebSocketNetworkId(url)).rejects.toThrow(BlockedRpcUrlError);
     });
 });
 

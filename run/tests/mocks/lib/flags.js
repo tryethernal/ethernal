@@ -1,5 +1,6 @@
 jest.mock('../../../lib/flags', () => ({
     isSelfHosted: jest.fn(() => true),
+    isDevelopmentEnvironment: jest.fn(() => false),
     isStripeEnabled: jest.fn(() => true),
     isPusherEnabled: jest.fn(() => true),
     isFirebaseAuthEnabled: jest.fn(() => true),
