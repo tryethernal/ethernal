@@ -14,6 +14,9 @@
  *    so a DNS-rebinding host (public at check time, private at connect time) cannot slip through.
  *    This covers ethers HTTP, ws WebSockets and fetch alike, since they all resolve through `dns.lookup`.
  *
+ * ethers reads URLs with the legacy `url.parse`, the other clients with `new URL`, and the two can read a different
+ * host from the same string: both layers apply to both readings.
+ *
  * On self-hosted installs the RPC (hardhat, anvil...) often legitimately lives on a private address next
  * to the backend, so private addresses are accepted there and only link-local ones (169.254.0.0/16,
  * fe80::/10) are refused, by the same two layers. The guard is off in development. The browser-to-localhost
@@ -24,6 +27,7 @@
 
 const dns = require('dns');
 const net = require('net');
+const { parse: parseLegacyUrl } = require('url');
 const { isSelfHosted, isDevelopmentEnvironment } = require('./flags');
 const { isPublicIp, isInternalName, checkUrl } = require('./ssrfPolicy');
 
@@ -109,27 +113,52 @@ const installLookupGuard = () => {
             if (error)
                 return callback(error);
 
-            const blocked = addresses.find(({ address }) => isRefusedAddress(address));
-            if (blocked)
+            // Self-hosted: a LAN or container name may also have a link-local address, connect to its other ones.
+            // Otherwise a single refused address refuses the name.
+            const accepted = addresses.filter(({ address }) => !isRefusedAddress(address));
+            const refused = isSelfHosted() ? !accepted.length : accepted.length < addresses.length;
+            if (refused)
                 return callback(new BlockedRpcUrlError(`host resolves to a ${isSelfHosted() ? 'link-local' : 'non-public'} address`));
 
             if (options.all)
-                return callback(null, addresses);
-            callback(null, addresses[0].address, addresses[0].family);
+                return callback(null, accepted);
+            callback(null, accepted[0].address, accepted[0].family);
         });
     };
 };
 
 /**
- * @param {string} url - URL to read
- * @returns {string} Lowercase hostname without brackets or trailing dot, '' if the string has none
+ * @param {string} hostname - Hostname as a URL parser returned it
+ * @returns {string} Lowercase hostname without brackets or trailing dot
  */
-const hostnameOf = (url) => {
+const normalizeHost = (hostname) => hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+
+/**
+ * The hosts a client may connect to for this URL: the one `new URL` reads and the one `url.parse` reads.
+ * @param {string} url - URL to read
+ * @returns {Array<string>} Normalized hostnames, without duplicates. Empty if the string has none
+ * @throws {BlockedRpcUrlError} If it is a URL with a host that `url.parse` does not find: clients using
+ *   that reading would connect to the local machine
+ */
+const hostsOf = (url) => {
+    let parsed = null;
     try {
-        return new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+        parsed = new URL(url);
     } catch (_) {
-        return ''; // Not a URL: there is no host to check, and the connecting side reports the error
+        // Not a URL for this parser: the other reading is still checked
     }
+
+    let legacyHost = '';
+    try {
+        legacyHost = normalizeHost(parseLegacyUrl(url).hostname || '');
+    } catch (_) {
+        // Left empty, which is refused below when the URL is otherwise usable
+    }
+
+    if (!legacyHost && parsed && ALLOWED_PROTOCOLS.includes(parsed.protocol))
+        throw new BlockedRpcUrlError('no host');
+
+    return [...new Set([normalizeHost(parsed ? parsed.hostname : ''), legacyHost])].filter(Boolean);
 };
 
 /**
@@ -151,23 +180,24 @@ const guardRpcUrl = (url) => {
             throw new BlockedRpcUrlError(reason);
     }
 
-    const hostname = hostnameOf(url);
-    if (!hostname)
-        return;
+    for (const hostname of hostsOf(url)) {
+        // There is no DNS answer to watch for an IP literal
+        if (net.isIP(hostname)) {
+            if (isRefusedAddress(hostname))
+                throw new BlockedRpcUrlError(`${isSelfHosted() ? 'link-local' : 'non-public'} IP address`);
+            continue;
+        }
 
-    // There is no DNS answer to watch for an IP literal
-    if (net.isIP(hostname)) {
-        if (isRefusedAddress(hostname))
-            throw new BlockedRpcUrlError('link-local IP address');
-        return;
+        if (isGuardEnabled() && isInternalName(hostname))
+            throw new BlockedRpcUrlError('internal hostname');
+
+        installLookupGuard();
+        guardedHostnames.add(hostname);
     }
-
-    installLookupGuard();
-    guardedHostnames.add(hostname);
 };
 
 /**
- * Same as `guardRpcUrl`, and also resolves the hostname once now, so a name that currently points at a refused
+ * Same as `guardRpcUrl`, and also resolves the hostname (both readings) once now, so a name that currently points at a refused
  * address is refused before the URL is handed to another machine (the PM2 machine connects on its own).
  * A name that does not resolve is not refused here: nothing can connect to it, and the connecting side checks again.
  *
@@ -181,14 +211,10 @@ const guardRpcUrlResolved = async (url) => {
     if (isDevelopmentEnvironment())
         return;
 
-    const hostname = hostnameOf(url);
-    if (!hostname || net.isIP(hostname))
-        return;
-
-    // dns.lookup is the guarded one for this hostname, since guardRpcUrl registered it
-    await new Promise((resolve, reject) => {
+    // dns.lookup is the guarded one for these hostnames, since guardRpcUrl registered them
+    await Promise.all(hostsOf(url).filter(hostname => !net.isIP(hostname)).map(hostname => new Promise((resolve, reject) => {
         dns.lookup(hostname, { all: true }, (error) => error instanceof BlockedRpcUrlError ? reject(error) : resolve());
-    });
+    })));
 };
 
 module.exports = { guardRpcUrl, guardRpcUrlResolved, isPublicIp, isInternalName, isGuardEnabled, BlockedRpcUrlError };

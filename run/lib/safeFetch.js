@@ -1,9 +1,9 @@
 /**
  * @fileoverview Fetching of metadata documents (NFT token URIs) from URLs that come from the chain.
  * Such URLs are controlled by whoever deployed the contract, so the backend must only talk to public addresses:
- * the address policy is the one of lib/ssrfPolicy (shared with the RPC URL guard), applied to the address the
- * connection is actually made to (custom DNS lookup on the agents, which also covers rebinding), on every
- * redirect hop. Responses are limited in size and time.
+ * the address policy is the one of lib/ssrfPolicy (shared with the RPC URL guard), applied by the agents to the
+ * address the connection is actually made to (IP literals when the connection is created, names through their
+ * DNS lookup, which also covers rebinding), on every redirect hop. Responses are limited in size and time.
  *
  * The address checks apply on every install, self-hosted included; only development turns them off.
  * This is independent of the RPC URL rules of lib/ssrfGuard: an RPC may be private, a metadata document may not.
@@ -55,15 +55,31 @@ const createGuardedLookup = () => function guardedLookup(hostname, options, call
     });
 };
 
+/**
+ * Builds an agent that only connects to public addresses, whatever the request was made from: the check is done on
+ * the host the agent is about to connect to, not on a reading of the URL.
+ * @param {typeof http.Agent} Agent - http.Agent or https.Agent
+ * @param {Function} lookup - Guarded lookup, for hosts that are names (IP literals are never looked up)
+ * @returns {http.Agent} The agent
+ */
+const createGuardedAgent = (Agent, lookup) => new class extends Agent {
+    createConnection(options, callback) {
+        if (net.isIP(options.host) && !isPublicIp(options.host))
+            return callback(new Error('Metadata URL refused: non-public IP address'));
+
+        return super.createConnection(options, callback);
+    }
+}({ lookup });
+
 let guardedAgents;
 
 /**
- * @returns {{ httpAgent: http.Agent, httpsAgent: https.Agent }} Agents that resolve names through the guarded lookup
+ * @returns {{ httpAgent: http.Agent, httpsAgent: https.Agent }} Agents that only connect to public addresses
  */
 const getGuardedAgents = () => {
     if (!guardedAgents) {
         const lookup = createGuardedLookup();
-        guardedAgents = { httpAgent: new http.Agent({ lookup }), httpsAgent: new https.Agent({ lookup }) };
+        guardedAgents = { httpAgent: createGuardedAgent(http.Agent, lookup), httpsAgent: createGuardedAgent(https.Agent, lookup) };
     }
     return guardedAgents;
 };
@@ -96,7 +112,7 @@ const fetchMetadata = async (url, { timeout = TIMEOUT_MS } = {}) => {
                 maxContentLength: MAX_RESPONSE_BYTES,
                 maxBodyLength: MAX_RESPONSE_BYTES,
                 validateStatus: status => status >= 200 && status < 400,
-                ...(guardEnabled && !net.isIP(check.hostname) ? getGuardedAgents() : {})
+                ...(guardEnabled ? getGuardedAgents() : {})
             });
 
             if (!REDIRECT_STATUSES.includes(response.status))

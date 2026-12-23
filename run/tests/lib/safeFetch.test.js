@@ -4,6 +4,7 @@
 
 const dns = require('dns');
 const http = require('http');
+const net = require('net');
 
 // What the machine's resolver would answer, set per test. Installed before the module under test is loaded.
 const realLookup = dns.lookup;
@@ -46,6 +47,8 @@ describe('safeFetch', () => {
         process.env.NODE_ENV = originalEnv.NODE_ENV;
         server.close(done);
     });
+
+    afterEach(() => { jest.restoreAllMocks(); });
 
     beforeEach(() => {
         delete process.env.SELF_HOSTED;
@@ -244,6 +247,54 @@ describe('safeFetch', () => {
             handler = (req, res) => { res.statusCode = 500; res.end('nope'); };
 
             expect(await fetchMetadata(`http://127.0.0.1:${port}/meta`)).toEqual({});
+        });
+    });
+
+    describe.each([['hosted', undefined], ['self-hosted', 'true']])('URLs that URL parsers read differently (%s)', (_, selfHosted) => {
+        let connections, connectSpy;
+        const countConnection = () => connections++;
+
+        beforeEach(() => {
+            if (selfHosted) process.env.SELF_HOSTED = selfHosted;
+            process.env.NODE_ENV = 'production';
+            dnsAnswers = { localhost: ['127.0.0.1'], redis: ['127.0.0.1'], 'priv.example.test': ['127.0.0.1'] };
+            connections = 0;
+            server.on('connection', countConnection);
+            // These forms dial the default port, where a test cannot listen: send those dials to the local server
+            const connect = net.Socket.prototype.connect;
+            connectSpy = jest.spyOn(net.Socket.prototype, 'connect').mockImplementation(function(...args) {
+                const options = Array.isArray(args[0]) ? args[0][0] : args[0];
+                if (Number(options.port) === 80)
+                    options.port = port;
+                return connect.apply(this, args);
+            });
+        });
+
+        afterEach(() => {
+            connectSpy.mockRestore();
+            server.off('connection', countConnection);
+        });
+
+        const urls = [
+            ...["'", '"', ';', '`', '{', '}', '%7b'].map(character => `http://127.0.0.1${character}.example.com/a`),
+            'http://redis;.example.com/a',
+            'http://priv.example.test;.example.com/a',
+            'http:///pub.example.com/a'
+        ];
+
+        it.each(urls)('Should not connect for %s', async (url) => {
+            expect(await fetchMetadata(url, { timeout: 2000 })).toEqual({});
+            expect(connections).toEqual(0);
+        });
+
+        it.each(urls.filter(url => !url.startsWith('http:///')))('Should not connect for a redirect to %s', async (location) => {
+            const spy = jest.spyOn(require('axios'), 'get')
+                .mockResolvedValueOnce({ status: 302, headers: { location }, data: '' });
+
+            expect(await fetchMetadata('https://meta.example.com/1.json', { timeout: 2000 })).toEqual({});
+            expect(spy).toHaveBeenCalledTimes(2);
+            expect(connections).toEqual(0);
+            spy.mockRestore();
         });
     });
 });

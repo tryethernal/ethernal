@@ -1,5 +1,6 @@
 const dns = require('dns');
 const http = require('http');
+const net = require('net');
 const ethers = require('ethers');
 
 // What the machine's resolver would answer, set per test. Installed BEFORE the guard so the guard wraps it.
@@ -251,7 +252,7 @@ describe('self-hosted installs', () => {
     it.each([
         ['metadata.example.test', ['169.254.169.254']],
         ['v6.example.test', ['fe80::1']],
-        ['mixed-local.example.test', ['192.168.1.10', '169.254.0.7']],
+        ['both-local.example.test', ['169.254.0.7', 'fe80::1']],
         ['linklocal-container', ['169.254.0.7']]
     ])('Should refuse %s, which resolves to a link-local address', async (hostname, answers) => {
         dnsAnswers[hostname] = answers;
@@ -272,9 +273,104 @@ describe('self-hosted installs', () => {
         await expect(lookup(hostname)).resolves.toEqual({ address, family: 4 });
     });
 
+    it('Should resolve a name with private and link-local answers to the private one only', async () => {
+        dnsAnswers['mixed-local.example.test'] = ['169.254.0.7', '192.168.1.10', 'fe80::1'];
+
+        await expect(guardRpcUrlResolved('http://mixed-local.example.test:8545')).resolves.toBeUndefined();
+        await expect(lookup('mixed-local.example.test')).resolves.toEqual({ address: '192.168.1.10', family: 4 });
+        await expect(lookup('mixed-local.example.test', { all: true }))
+            .resolves.toEqual({ address: [{ address: '192.168.1.10', family: 4 }], family: undefined });
+    });
+
     it('Should leave development unchanged', () => {
         process.env.NODE_ENV = 'development';
 
         expect(() => guardRpcUrl('http://169.254.169.254')).not.toThrow();
+    });
+});
+
+describe('requests made with ethers', () => {
+    let server, port, connections, connectSpy;
+
+    beforeAll((done) => {
+        server = http.createServer((req, res) => {
+            res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify({ jsonrpc: '2.0', id: 42, result: '0x1' }));
+        });
+        server.on('connection', () => connections++);
+        server.listen(0, '127.0.0.1', () => {
+            port = server.address().port;
+            done();
+        });
+    });
+    afterAll((done) => { server.close(done); });
+
+    beforeEach(() => {
+        connections = 0;
+        dnsAnswers = { localhost: ['127.0.0.1'], redis: ['127.0.0.1'] };
+        // Some forms dial the default port, where a test cannot listen: send those dials to the local server
+        const connect = net.Socket.prototype.connect;
+        connectSpy = jest.spyOn(net.Socket.prototype, 'connect').mockImplementation(function(...args) {
+            const options = Array.isArray(args[0]) ? args[0][0] : args[0];
+            if (Number(options.port) === 80)
+                options.port = port;
+            return connect.apply(this, args);
+        });
+    });
+    afterEach(() => { connectSpy.mockRestore(); });
+
+    const request = async (url) => {
+        guardRpcUrl(url);
+        return new ethers.providers.JsonRpcProvider({ url, timeout: 2000, throttleLimit: 1 }, 1).send('eth_chainId', []);
+    };
+
+    describe.each([
+        ['hosted', undefined, [
+            'http://127.0.0.1;.example.com/',
+            'http://169.254.77.1;.example.com/',
+            'http://redis;.example.com/',
+            'http://wrapped-private.example.test;.example.com/',
+            'http:///pub.example.com/'
+        ]],
+        ['self-hosted', 'true', [
+            'http://169.254.77.1;.example.com/',
+            'http://wrapped-linklocal.example.test;.example.com/',
+            'http:///pub.example.com/'
+        ]]
+    ])('on %s installs', (_, selfHosted, urls) => {
+        beforeEach(() => {
+            if (selfHosted) process.env.SELF_HOSTED = selfHosted;
+            process.env.NODE_ENV = 'production';
+            dnsAnswers['wrapped-private.example.test'] = ['127.0.0.1'];
+            dnsAnswers['wrapped-linklocal.example.test'] = ['169.254.0.7'];
+        });
+
+        it.each(urls)('Should not connect for %s', async (url) => {
+            await expect(request(url)).rejects.toThrow();
+            const dialled = connectSpy.mock.calls.map(([first]) => (Array.isArray(first) ? first[0] : first).host);
+            expect(dialled.filter(host => net.isIP(host))).toEqual([]);
+            expect(connections).toEqual(0);
+        });
+
+        it('Should refuse the handoff of a URL whose other reading resolves to a refused address', async () => {
+            const name = selfHosted ? 'wrapped-linklocal' : 'wrapped-private';
+
+            await expect(guardRpcUrlResolved(`http://${name}.example.test;.example.com/`)).rejects.toThrow(BlockedRpcUrlError);
+        });
+    });
+
+    it.each([
+        ['127.1', []],
+        ['anvil-node', ['127.0.0.1']],
+        ['my_node', ['127.0.0.1']],
+        ['both.example.test', ['169.254.0.7', '127.0.0.1']]
+    ])('Should still reach %s on self-hosted installs', async (host, answers) => {
+        process.env.SELF_HOSTED = 'true';
+        process.env.NODE_ENV = 'production';
+        if (answers.length)
+            dnsAnswers[host] = answers;
+
+        await expect(request(`http://${host}:${port}`)).resolves.toBe('0x1');
+        expect(connections).toBe(1);
     });
 });
