@@ -449,6 +449,7 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount, inject } fr
 import { useRouter, useRoute } from 'vue-router';
 import { useUserStore } from '@/stores/user';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
+import { useEnvStore } from '@/stores/env';
 import OnboardingPathSelector from './OnboardingPathSelector.vue';
 import OnboardingExplorerSetup from './OnboardingExplorerSetup.vue';
 import OnboardingSignup from './OnboardingSignup.vue';
@@ -459,6 +460,7 @@ const router = useRouter();
 const route = useRoute();
 const userStore = useUserStore();
 const currentWorkspaceStore = useCurrentWorkspaceStore();
+const envStore = useEnvStore();
 const $server = inject('$server');
 const $pusher = inject('$pusher');
 
@@ -492,7 +494,11 @@ function track(event, props = {}) {
 const explorerUrl = computed(() => {
     if (!createdExplorer.value) return '';
     const slug = createdExplorer.value.slug || createdExplorer.value.name?.toLowerCase().replace(/[^a-z0-9]/g, '-');
-    return `https://${slug}.tryethernal.com`;
+    // SaaS app is setup differently than self-hosted, so we have to rely on this workaround
+    if (window.location.hostname == 'app.tryethernal.com')
+        return `https://${slug}.tryethernal.com`;
+    // Self-hosted installs can be served over http; the port is part of both domains
+    return `${window.location.protocol}//${createdExplorer.value.domain || `${slug}.${envStore.mainDomain}`}`;
 });
 
 onMounted(() => {
