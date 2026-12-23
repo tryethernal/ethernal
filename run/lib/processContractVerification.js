@@ -6,6 +6,7 @@
 const ethers = require('ethers');
 const { getProvider } = require('./rpc');
 const { withTimeout } = require('./utils');
+const solcCompiler = require('./solcCompiler');
 
 /** Maximum time (ms) to wait for the RPC server when reading the code of a contract. */
 const GET_CODE_TIMEOUT = 10 * 1000;
@@ -233,12 +234,13 @@ const maskImmutableReferences = (bytecode, immutableReferences) => {
  * @param {number} [payload.runs] - Number of optimizer runs
  * @param {string} [payload.evmVersion] - Target EVM version
  * @param {boolean} [payload.viaIR] - Whether IR compilation pipeline was used
+ * @param {Object} [options]
+ * @param {AbortSignal} [options.signal] - Cancels the compilation
  * @returns {Promise<{verificationSucceded: boolean}>} Verification result
  * @throws {Error} If verification fails for any reason
  */
-module.exports = async function(db, payload) {
+module.exports = async function(db, payload, { signal } = {}) {
     const VALID_EVM_VERSIONS = ['homestead', 'tangerineWhistle', 'spuriousDragon', 'byzantium', 'constantinople', 'petersburg', 'istanbul', 'berlin', 'london', 'paris', 'shanghai', 'cancun'];
-    const solc = require('solc');
     const linker = require('solc/linker');
     const code = payload.code;
 
@@ -271,14 +273,6 @@ module.exports = async function(db, payload) {
     if (optimizer && parseInt(runs) < 0)
         throw new Error('"runs" must be greater than 0.')
 
-    const compiler = await new Promise((resolve, reject) => {
-        solc.loadRemoteVersion(compilerVersion, (err, solc) => {
-            if (err)
-                reject(err);
-            resolve(solc);
-        });
-    });
-
     const inputs = {
         language: 'Solidity',
         sources: code.sources,
@@ -298,16 +292,9 @@ module.exports = async function(db, payload) {
     if (viaIR === true)
         inputs['settings']['viaIR'] = true;
 
-    const missingImports = [];
-
-    const compiledCode = compiler.compile(JSON.stringify(inputs), { import : function(path) {
-        if (!imports[path]) {
-            missingImports.push(path);
-            return { content: null };
-        }
-        else
-            return imports[path];
-    }});
+    const { output: compiledCode, missingImports } = await solcCompiler.compile({
+        version: compilerVersion, input: JSON.stringify(inputs), imports, signal
+    });
 
     if (missingImports.length)
         throw new Error(`Missing following imports: ${missingImports.join(', ')}`);

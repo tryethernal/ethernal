@@ -576,7 +576,7 @@ describe(`POST ${BASE_URL}/:address/verify`, () => {
                     compilerVersion: '0.8.0',
                     code: {},
                     contractName: 'Ethernal'
-                });
+                }, { signal: expect.anything() });
                 done();
             });
     });
@@ -966,5 +966,75 @@ describe('Only public workspaces are served by the contract API lookups', () => 
 
             expect(processContractVerification).toHaveBeenCalled();
         });
+    });
+});
+
+describe('Verification limits', () => {
+    const http = require('http');
+    const { __limitWithInfo } = require('rolling-rate-limiter');
+    const explorer = { id: 1, userId: 1, workspaceId: 1, workspace: { public: true } };
+    const routes = {
+        verify: () => request.post(`${BASE_URL}/verify`).query({ apikey: 'mychain' })
+            .send({ sourceCode: 'a', contractaddress: '0x123', compilerversion: 'v1', contractname: 'A', codeformat: 'solidity-single-file' }),
+        website: () => request.post(`${BASE_URL}/0x123/verify`).send({ explorerSlug: 'mychain', compilerVersion: 'v1', code: {}, contractName: 'A' })
+    };
+
+    beforeEach(() => {
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValue(explorer);
+        jest.spyOn(db, 'getContract').mockResolvedValue({ id: 7, address: '0x123' });
+        jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValue({ id: 7, address: '0x123' });
+    });
+
+    it.each(Object.keys(routes))('Should answer 429 without compiling once over the limit (%s)', async (route) => {
+        __limitWithInfo.mockResolvedValueOnce({ blocked: true, millisecondsUntilAllowed: 2000 });
+
+        const response = await routes[route]().expect(429);
+
+        expect(response.headers['retry-after']).toEqual('2');
+        expect(response.text).toContain('Too many verification attempts');
+        expect(processContractVerification).not.toHaveBeenCalled();
+    });
+
+    it.each(Object.keys(routes))('Should refuse while the same contract is being verified (%s)', async (route) => {
+        Lock.mockImplementationOnce(() => ({ acquire: jest.fn().mockResolvedValue(false), release: jest.fn() }));
+
+        const response = await routes[route]();
+
+        expect(response.text).toContain('already an ongoing verification');
+        expect(processContractVerification).not.toHaveBeenCalled();
+    });
+
+    it.each(Object.keys(routes))('Should release the contract lock after a failure (%s)', async (route) => {
+        const release = jest.fn().mockResolvedValue();
+        Lock.mockImplementationOnce(() => ({ acquire: jest.fn().mockResolvedValue(true), release }));
+        processContractVerification.mockRejectedValueOnce(new Error('nope'));
+
+        await routes[route]();
+
+        expect(release).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['verify', '/verify?apikey=mychain', { sourceCode: 'a', contractaddress: '0x123', compilerversion: 'v1', contractname: 'A', codeformat: 'solidity-single-file' }],
+        ['website', '/0x123/verify', { explorerSlug: 'mychain', compilerVersion: 'v1', code: {}, contractName: 'A' }]
+    ])('Should cancel the compilation when the client disconnects (%s)', async (_route, path, body) => {
+        let signal;
+        const started = new Promise(resolve => processContractVerification.mockImplementationOnce((_db, _payload, options) => {
+            signal = options.signal;
+            resolve();
+            return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('cancelled'))));
+        }));
+        const server = app.listen(0);
+
+        const client = http.request({ port: server.address().port, method: 'POST', path: BASE_URL + path, headers: { 'content-type': 'application/json' } });
+        client.on('error', () => {});
+        client.end(JSON.stringify(body));
+        await started;
+        expect(signal.aborted).toBe(false);
+        const aborted = new Promise(resolve => signal.addEventListener('abort', resolve));
+        client.destroy();
+
+        await aborted;
+        server.close();
     });
 });

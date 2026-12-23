@@ -20,11 +20,43 @@ const db = require('../lib/firebase');
 const { sanitize, sleep } = require('../lib/utils');
 const workspaceAuthMiddleware = require('../middlewares/workspaceAuth');
 const authMiddleware = require('../middlewares/auth');
+const ipRateLimit = require('../middlewares/ipRateLimit');
 const processContractVerification = require('../lib/processContractVerification');
 const { holderHistory, circulatingSupply, holders, transfers } = require('./modules/tokens');
 const { managedError, unmanagedError } = require('../lib/errors');
 const verifierParamsFormatters = require('../lib/verifierParams');
 const { resolveContractApiExplorer, isPublicExplorer } = require('../lib/publicExplorer');
+
+// Both verification routes share one allowance per client; each answers in its own format
+const verificationLimit = message => ipRateLimit({ name: 'contract-verification', windowMs: 5 * 60 * 1000, max: 30, message });
+const RATE_LIMIT_MESSAGE = 'Too many verification attempts, please try again in a few minutes.';
+
+/**
+ * Locks a contract so only one verification of it runs at a time.
+ * @param {Object} explorer - Explorer params
+ * @param {Object} contract - Contract being verified
+ * @returns {Promise<Lock>} The acquired lock
+ * @throws {Error} If a verification of this contract is already running
+ */
+const lockContract = async (explorer, contract) => {
+    const lock = new Lock(`contractVerification-${explorer.id}-${contract.id}`, 60000);
+    if (!await lock.acquire())
+        throw new Error('There is already an ongoing verification for this contract.');
+    return lock;
+};
+
+/**
+ * @param {Object} res - Express response
+ * @returns {AbortSignal} Aborts if the client disconnects before being answered
+ */
+const clientGone = res => {
+    const controller = new AbortController();
+    res.on('close', () => {
+        if (!res.writableFinished)
+            controller.abort();
+    });
+    return controller.signal;
+};
 
 router.get('/:address/holderHistory', workspaceAuthMiddleware, holderHistory);
 router.get('/:address/circulatingSupply', workspaceAuthMiddleware, circulatingSupply);
@@ -144,9 +176,10 @@ router.get('/sourceCode', async (req, res) => {
     }
 });
 
-router.post('/verify', async (req, res) => {
+router.post('/verify', verificationLimit({ status: '0', message: 'NOTOK', result: RATE_LIMIT_MESSAGE }), async (req, res) => {
     const data = { ...req.body, ...req.query };
-    let lock, isLockAcquired;
+    const signal = clientGone(res);
+    let lock;
 
     try {
         if (!data.sourceCode || !data.contractaddress || !data.compilerversion || !data.contractname)
@@ -179,13 +212,7 @@ router.post('/verify', async (req, res) => {
                 result: "Already Verified"
             });
 
-        lock = new Lock(`contractVerification-${explorer.id}-${contract.id}`, 60000);
-
-        isLockAcquired = await lock.acquire();
-        if (!isLockAcquired)
-            throw new Error('There is already an ongoing verification for this contract.');
-
-        await lock.acquire();
+        lock = await lockContract(explorer, contract);
 
         const params = verifierParamsFormatters[data.codeformat](data);
 
@@ -194,9 +221,10 @@ router.post('/verify', async (req, res) => {
             ...params
         }
 
-        await processContractVerification(db, payload);
+        await processContractVerification(db, payload, { signal });
 
         await lock.release();
+        lock = null;
 
         res.status(200).json({
             status: "1",
@@ -204,7 +232,7 @@ router.post('/verify', async (req, res) => {
             result: "1234"
         });
     } catch(error) {
-        if (lock && isLockAcquired)
+        if (lock)
             await lock.release();
         logger.error(error.message, { location: 'post.api.contracts.verify', error, data });
         res.status(200).json({
@@ -383,9 +411,10 @@ router.post('/:address/remove', authMiddleware, async (req, res, next) => {
     }
 });
 
-router.post('/:address/verify', async (req, res, next) => {
+router.post('/:address/verify', verificationLimit(RATE_LIMIT_MESSAGE), async (req, res, next) => {
     const data = req.body;
     const address = req.params.address.toLowerCase();
+    const signal = clientGone(res);
     try {
          if (!data.explorerSlug || !data.compilerVersion || !data.code || !data.contractName)
             return managedError(new Error(`Missing parameter.`), req, res);
@@ -420,13 +449,18 @@ router.post('/:address/verify', async (req, res, next) => {
             viaIR: data.viaIR
         });
 
+        let lock;
         try {
-            const result = await processContractVerification(db, payload);
+            lock = await lockContract(explorer, contract);
+            const result = await processContractVerification(db, payload, { signal });
 
             if (!result.verificationSucceded)
                 throw new Error(result.reason);
         } catch(error) {
             return managedError(error, req, res);
+        } finally {
+            if (lock)
+                await lock.release();
         }
 
         const verifiedContract = await db.getContract(explorer.userId, explorer.workspaceId, address);

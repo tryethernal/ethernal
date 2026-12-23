@@ -31,6 +31,25 @@ jest.mock('solc/linker', () => ({
 }));
 const linker = require('solc/linker');
 
+// The compiler runs in another process (see solcCompiler.test.js): here it is replaced by the solc mock above
+jest.mock('../../lib/solcCompiler', () => ({
+    compile: jest.fn(({ version, input, imports }) => new Promise((resolve, reject) => {
+        require('solc').loadRemoteVersion(version, (error, compiler) => {
+            if (error)
+                return reject(error);
+            const missingImports = [];
+            const output = compiler.compile(input, { import: path => {
+                if (!imports[path]) {
+                    missingImports.push(path);
+                    return { content: null };
+                }
+                return imports[path];
+            } });
+            resolve({ output, missingImports });
+        });
+    }))
+}));
+
 const processContractVerification = require('../../lib/processContractVerification');
 
 afterEach(() => jest.clearAllMocks()); 
