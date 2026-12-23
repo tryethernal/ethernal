@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.43] - 2026-12-23
+### Fixed
+- Explorers using a websocket RPC reconnect after their connection drops, instead of waiting for a restart
+- Contract name and source lookups are retried after a temporary scanner failure
+- A verified contract keeps its name and ABI when a later lookup runs
+
 ## [5.19.42] - 2026-12-23
 ### Fixed
 - fix(sync): queue no follow-up job for a block that is already stored (#1482)
