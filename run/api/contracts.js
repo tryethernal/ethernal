@@ -190,8 +190,8 @@ router.post('/verify', async (req, res) => {
         const params = verifierParamsFormatters[data.codeformat](data);
 
         const payload = {
-            publicExplorerParams: explorer,
-            ...params
+            ...params,
+            publicExplorerParams: explorer
         }
 
         await processContractVerification(db, payload);
