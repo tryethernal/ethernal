@@ -1,9 +1,10 @@
 {
   "name": "ethernal",
-  "version": "5.19.43",
+  "version": "5.19.44",
   "private": true,
   "type": "module",
   "scripts": {
+    "version": "node scripts/pin-image-version.js && git add docker-compose.prod.yml",
     "serve": "vite",
     "build": "vite build",
     "test": "FORCE_COLOR=true vitest run",

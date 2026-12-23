@@ -159,3 +159,25 @@ describe('blockSyncMonitoring', () => {
         );
     });
 });
+
+describe('blockSyncMonitoring - self-hosted', () => {
+    afterEach(() => delete process.env.SELF_HOSTED);
+
+    it('Should do nothing on a self-hosted instance', async () => {
+        process.env.SELF_HOSTED = 'true';
+        const findAll = jest.spyOn(Explorer, 'findAll');
+
+        await blockSyncMonitoring();
+
+        expect(findAll).not.toHaveBeenCalled();
+        expect(createIncident).not.toHaveBeenCalled();
+    });
+
+    it('Hosted: should look for explorers that are behind', async () => {
+        const findAll = jest.spyOn(Explorer, 'findAll').mockResolvedValueOnce([]);
+
+        await blockSyncMonitoring();
+
+        expect(findAll).toHaveBeenCalled();
+    });
+});

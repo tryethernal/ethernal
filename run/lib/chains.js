@@ -5,6 +5,7 @@
  */
 
 const axios = require('axios');
+const { isSelfHosted } = require('./flags');
 
 /** @type {Object|null} Cached forbidden chains object */
 let forbiddenChainsCache = null;
@@ -51,6 +52,9 @@ async function fetchForbiddenChains() {
  * @returns {Promise<boolean>} - True if allowed, false if forbidden.
  */
 async function isChainAllowed(networkId) {
+  // The list belongs to the hosted service: self-hosted instances neither download nor apply it.
+  if (isSelfHosted()) return true;
+
   const forbiddenChains = await fetchForbiddenChains();
   return !forbiddenChains[networkId];
 }

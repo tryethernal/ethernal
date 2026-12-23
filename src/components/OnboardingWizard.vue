@@ -449,6 +449,7 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount, inject } fr
 import { useRouter, useRoute } from 'vue-router';
 import { useUserStore } from '@/stores/user';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
+import { useEnvStore } from '@/stores/env';
 import OnboardingPathSelector from './OnboardingPathSelector.vue';
 import OnboardingExplorerSetup from './OnboardingExplorerSetup.vue';
 import OnboardingSignup from './OnboardingSignup.vue';
@@ -459,6 +460,7 @@ const router = useRouter();
 const route = useRoute();
 const userStore = useUserStore();
 const currentWorkspaceStore = useCurrentWorkspaceStore();
+const envStore = useEnvStore();
 const $server = inject('$server');
 const $pusher = inject('$pusher');
 
@@ -492,40 +494,14 @@ function track(event, props = {}) {
 const explorerUrl = computed(() => {
     if (!createdExplorer.value) return '';
     const slug = createdExplorer.value.slug || createdExplorer.value.name?.toLowerCase().replace(/[^a-z0-9]/g, '-');
-    return `https://${slug}.tryethernal.com`;
+    // SaaS app is setup differently than self-hosted, so we have to rely on this workaround
+    if (window.location.hostname == 'app.tryethernal.com')
+        return `https://${slug}.tryethernal.com`;
+    // Self-hosted installs can be served over http; the port is part of both domains
+    return `${window.location.protocol}//${createdExplorer.value.domain || `${slug}.${envStore.mainDomain}`}`;
 });
 
-/**
- * Resolves a redirect target taken from the address against the current origin.
- * @param {string} path - Requested destination
- * @param {string} [explorerToken] - Demo explorer token to carry over
- * @returns {string} Absolute URL on the current origin, the overview page if the target is elsewhere or invalid
- */
-function sameOriginUrl(path, explorerToken) {
-    const { origin } = window.location;
-    let url = new URL('/overview', origin);
-
-    // Not URL.canParse: the jsdom version the tests run on lacks it
-    try {
-        const target = new URL(path, origin);
-        if (target.origin === origin)
-            url = target;
-    } catch (error) {
-        if (!(error instanceof TypeError)) throw error;
-    }
-
-    if (explorerToken)
-        url.searchParams.set('explorerToken', explorerToken);
-    return url.href;
-}
-
 onMounted(() => {
-    if (route.query.apiToken && route.query.path) {
-        userStore.updateUser({ apiToken: route.query.apiToken });
-        window.location.assign(sameOriginUrl(route.query.path, route.query.explorerToken));
-        return;
-    }
-
     if (route.query.token) {
         authMode.value = 'resetPwd';
         resetPasswordToken.value = route.query.token;

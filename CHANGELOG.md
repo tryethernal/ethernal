@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.44] - 2026-12-24
+### Changed
+- Claiming a demo explorer and opening the app from it no longer puts sign-in details in the page address
+- Self-hosted installs keep their settings across upgrades and use the images of the installed release
+
+### Fixed
+- Self-hosted installs without a domain finish setup with a clear explanation instead of a dead link
+
 ## [5.19.43] - 2026-12-23
 ### Fixed
 - Explorers using a websocket RPC reconnect after their connection drops, instead of waiting for a restart

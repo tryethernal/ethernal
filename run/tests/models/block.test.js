@@ -412,6 +412,14 @@ describe('Block#afterCreate stalled block check', () => {
         expect(enqueue).toHaveBeenCalledWith('removeStalledBlock', `removeStalledBlock-${BLOCK_ID}`, { blockId: BLOCK_ID, workspaceId: WORKSPACE_ID }, null, null, expect.any(Number));
     });
 
+    it('Should not queue a check for a duplicate block that was not inserted', async () => {
+        const block = Block.build({ workspaceId: WORKSPACE_ID, number: 5, timestamp: 0 }, { isNewRecord: false });
+
+        await block.afterCreate({ cachedWorkspace });
+
+        expect(enqueue).not.toHaveBeenCalledWith('removeStalledBlock', expect.anything(), expect.anything(), null, null, expect.anything());
+    });
+
     it('Should tell the check not to bill a block that is not counted against the allowance', async () => {
         const block = Block.build({ id: BLOCK_ID, workspaceId: WORKSPACE_ID, number: 5, timestamp: 0 }, { isNewRecord: false });
 

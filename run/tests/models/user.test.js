@@ -94,6 +94,14 @@ describe('User', () => {
         });
     });
 
+    describe('findByAuthId', () => {
+        it('Should return null for an unknown user', async () => {
+            jest.spyOn(User, 'findOne').mockResolvedValueOnce(null);
+
+            await expect(User.findByAuthId('unknown')).resolves.toBeNull();
+        });
+    });
+
     describe('safeCreate', () => {
         it('Should pass the signup context to the create options', async () => {
             sequelize.models.Workspace = {};

@@ -26,6 +26,8 @@ export default defineConfig({
         alias: {
             '@': path.resolve(__dirname, './src')
         },
+        // As in vite.config.js: App.vue imports components without the .vue extension
+        extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json', '.vue'],
         dedupe: ['vue']
     }
 });

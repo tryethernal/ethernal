@@ -25,7 +25,7 @@ module.exports = {
         createdAt: now,
         updatedAt: now
       }
-    ], {});
+    ], { ignoreDuplicates: true }); // Seeds run again on every start and update
   },
 
   async down (queryInterface) {

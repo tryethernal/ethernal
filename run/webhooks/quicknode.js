@@ -61,7 +61,7 @@ router.get('/sso', async (req, res) => {
         if (!user)
             throw new Error('Could not find user.');
 
-        res.redirect(`${getAppUrl()}/sso?explorerId=${user.explorers[0].id}&apiToken=${user.apiToken}`);
+        res.redirect(`${getAppUrl()}/auth`);
     } catch(error) {
         logger.error(error.message, { location: 'webhooks.quicknode.sso', error: error });
         res.status(401).send(error.message);
