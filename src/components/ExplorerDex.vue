@@ -28,7 +28,7 @@
                         <div class="pa-12 pt-0">
                             <v-card-title class="text-primary d-flex justify-center align-center">{{ explorerName }} DEX</v-card-title>
                             <v-card-text class="pb-0">
-                                <v-alert text type="error" v-if="errorMessage" v-html="errorMessage"></v-alert>
+                                <v-alert text type="error" v-if="errorMessage" v-text="String(errorMessage)"></v-alert>
                                 <div align="center">
                                     <v-text-field
                                         density="compact"

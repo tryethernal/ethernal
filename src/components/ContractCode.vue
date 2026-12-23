@@ -37,12 +37,11 @@
                 </v-card>
             </template>
 
-            <template v-if="highlightedAsm">
+            <template v-if="props.contract.asm">
                 <h4 class="mb-1">Assembly</h4>
                 <v-card>
                     <v-card-text>
-                        <div v-if="highlightedAsm" class="hljs" v-html="highlightedAsm"></div>
-                        <span v-else>No assembly for this contract. Redeploy to upload it.</span>
+                        <div class="hljs">{{ props.contract.asm }}</div>
                     </v-card-text>
                 </v-card>
             </template>
@@ -59,16 +58,15 @@
 
 /**
  * @fileoverview Contract code display component.
- * Shows contract ABI, bytecode, and assembly with syntax highlighting.
+ * Shows contract ABI, bytecode, and assembly (as plain text).
  * Includes contract verification form and verification status display.
  * @component ContractCode
  *
  * @prop {Object} contract - The contract data object with abi, bytecode, asm, and verification
  */
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, onMounted } from 'vue';
 import 'highlight.js/styles/vs2015.css';
-import hljs from 'highlight.js';
 import { useExplorerStore } from '../stores/explorer';
 import ContractVerification from './ContractVerification.vue';
 import ContractVerificationInfo from './ContractVerificationInfo.vue';
@@ -97,10 +95,6 @@ const onContractVerified = (newVerificationData) => {
     verificationData.value = newVerificationData;
     justVerified.value = true;
 };
-
-const highlightedAsm = computed(() => {
-    return props.contract.asm && hljs.highlight(props.contract.asm, { language: 'x86asm' }).code;
-});
 </script>
 
 <style scoped>

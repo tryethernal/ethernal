@@ -22,7 +22,7 @@
                     </div>
                 </template>
             </v-img>
-            <v-img v-else-if="!imageData"
+            <v-img v-else-if="!imageUrl"
                 height="150"
                 rounded="lg"
                 class="bg-grey-lighten-4"
@@ -33,15 +33,15 @@
                     </div>
                 </template>
             </v-img>
-            <v-img v-else-if="!imageData.startsWith('<img')"
-                :src="getImageTag(imageData)"
+            <v-img v-else-if="!isMarkup"
+                :src="imageUrl"
                 rounded="lg"
                 height="150"
                 cover
                 :style="`background-color: ${backgroundColor ? '#' + backgroundColor : ''};`">
             </v-img>
             <div v-else class="image-container">
-                <span v-html="getImageTag(imageData)"></span>
+                <span><img class="rounded-lg" :src="imageUrl"></span>
             </div>
 
             <!-- Content Section -->
@@ -112,6 +112,7 @@
 import { ref, onMounted, inject } from 'vue';
 import { useRouter } from 'vue-router';
 import HashLink from './HashLink.vue';
+import { toImageUrl, toHexColor } from '@/lib/safeMedia';
 
 const props = defineProps({
     contractAddress: String,
@@ -130,7 +131,8 @@ const $server = inject('$server');
 // Reactive state
 const owner = ref(null);
 const name = ref(null);
-const imageData = ref(null);
+const imageUrl = ref(null);
+const isMarkup = ref(false);
 const tokenId = ref(null);
 const backgroundColor = ref(null);
 const loading = ref(false);
@@ -140,17 +142,6 @@ const navigateToToken = () => {
     if (tokenId.value) {
         router.push(`/token/${props.contractAddress}/${tokenId.value}`);
     }
-};
-
-const getImageTag = (image) => {
-    if (!image) return null;
-    if (image.startsWith('ipfs://')) {
-        return `https://gateway.pinata.cloud/ipfs/${image.slice(7, image.length)}`;
-    }
-    if (image.startsWith('<img')) {
-        return '<img class="rounded-lg"' + image.slice(4, image.length);
-    }
-    return `<img rounded="lg" src="${image}" />`;
 };
 
 // Computed value for slot data
@@ -175,13 +166,16 @@ onMounted(() => {
 
             if (data.attributes) {
                 name.value = data.attributes.name;
-                imageData.value = data.attributes.image_data;
-                backgroundColor.value = data.attributes.background_color;
+                backgroundColor.value = toHexColor(data.attributes.background_color);
             } else if (data.metadata) {
                 name.value = data.metadata.name;
-                imageData.value = data.metadata.image;
-                backgroundColor.value = data.metadata.background_color;
+                backgroundColor.value = toHexColor(data.metadata.background_color);
             }
+
+            const source = data.metadata?.image_data || data.metadata?.image || data.attributes?.image_data;
+            imageUrl.value = toImageUrl(source);
+            // Markup gets the fixed-size frame, plain addresses get v-img
+            isMarkup.value = String(data.attributes?.image_data || source).trim().startsWith('<');
         })
         .catch((error) => console.error('Failed to fetch token data:', error))
         .finally(() => loading.value = false);
