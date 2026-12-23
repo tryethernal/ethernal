@@ -345,4 +345,28 @@ describe('updateExplorerSyncingProcess', () => {
                 done();
             });
     });
+
+    it.each([
+        [{ disabled: false, attempts: 2 }, 'Process not started: RPC is not reachable (attempt 2/3).'],
+        [{ disabled: true, attempts: 3 }, 'Sync auto-disabled after 3 RPC failures.']
+    ])('Should count an unreachable RPC without a process as a failure, and not start one (%o)', async (result, expected) => {
+        const start = jest.fn();
+        PM2.mockImplementationOnce(() => ({ start, find: jest.fn().mockResolvedValue({ data: null }) }));
+        const increment = jest.fn().mockResolvedValue(result);
+        const reset = jest.fn();
+        jest.spyOn(Explorer, 'findOne').mockResolvedValueOnce({
+            stripeSubscription: {},
+            hasReachedTransactionQuota,
+            shouldSync: true,
+            syncFailedAttempts: 1,
+            update: reset,
+            incrementSyncFailures: increment,
+            workspace: { rpcHealthCheckEnabled: true, rpcHealthCheck: { isReachable: false } }
+        });
+
+        expect(await updateExplorerSyncingProcess({ data: { explorerSlug: 'explorer' }})).toEqual(expected);
+        expect(increment).toHaveBeenCalledWith('rpc_unreachable');
+        expect(start).not.toHaveBeenCalled();
+        expect(reset).not.toHaveBeenCalled();
+    });
 });

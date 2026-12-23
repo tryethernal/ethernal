@@ -35,6 +35,51 @@ function classifyRpcError(error) {
     return 'failure';
 }
 
+/** A sync job waiting on a slow or limiting RPC is given up on after this long */
+const MAX_RETRY_AGE = 60 * 60 * 1000;
+
+/**
+ * Decides whether a sync job that could not get its answer may be queued again. Without this a
+ * slow or rate limiting RPC keeps jobs alive forever.
+ *
+ * @param {Object} job - The BullMQ job about to be queued again
+ * @param {number} workspaceId
+ * @returns {Promise<{giveUp: string}|{carry: Object}>} Why to stop, or the fields the new job data must carry
+ */
+async function planRetry(job, workspaceId) {
+    // Required here: rpc.js loads this module, and the models load rpc.js
+    const { BlockBackfill, RpcHealthCheck, Workspace } = require('../models');
+    const { backfill } = job.data;
+    const firstQueuedAt = job.data.firstQueuedAt || job.timestamp || Date.now();
+
+    if (Date.now() - firstQueuedAt >= MAX_RETRY_AGE)
+        return { giveUp: 'Gave up retrying' };
+
+    // Read live: the health check snapshot of a cached job dates from when it was queued
+    const health = await RpcHealthCheck.findOne({
+        where: { workspaceId },
+        attributes: ['isReachable'],
+        include: { model: Workspace, as: 'workspace', attributes: ['rpcHealthCheckEnabled'] }
+    });
+    if (health && !health.isReachable && health.workspace && health.workspace.rpcHealthCheckEnabled)
+        return { giveUp: 'RPC is not reachable' };
+
+    if (backfill) {
+        const row = await BlockBackfill.findOne({
+            where: { id: backfill.id, workspaceId },
+            attributes: ['status', 'pass', 'windowPass', 'windowEnd'],
+            raw: true
+        });
+        // Jobs are queued just before the row records their window: same pass means not recorded yet
+        const current = row && row.status === 'pending'
+            && (row.pass === backfill.windowPass || (row.windowPass === backfill.windowPass && row.windowEnd !== null));
+        if (!current)
+            return { giveUp: 'Superseded by the backfill' };
+    }
+
+    return { carry: { firstQueuedAt, ...(backfill && { backfill }) } };
+}
+
 /**
  * Resets the consecutive failure count after a successful fetch. Updates the row
  * directly, so no model hook runs.
@@ -100,6 +145,7 @@ async function reportRpcFailure(error, explorer, jobName, workspaceId) {
 
 module.exports = {
     classifyRpcError,
+    planRetry,
     reportRpcFailure,
     resetRpcFailures,
     SYNC_FAILURE_THRESHOLD

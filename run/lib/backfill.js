@@ -18,6 +18,8 @@ const HOUR = 60 * MINUTE;
 const SCAN_SIZE = 5000;
 const MAX_SCANS_PER_PASS = 10;
 const PASS_DELAY = 15 * SECOND;
+/** During a sweep delay, a pass earlier than this before nextRunAt is a repeated request */
+const EARLY_TOLERANCE = MINUTE;
 const STALL_TIMEOUT = 10 * MINUTE;
 /** Wait after each consecutive window where nothing got stored; the last one repeats */
 const STALL_BACKOFF = [5 * MINUTE, 15 * MINUTE, HOUR, 6 * HOUR, 24 * HOUR];
@@ -320,15 +322,17 @@ async function queueBlocks(data, workspace, numbers) {
             blockNumber,
             source: data.source || 'batchSync',
             rateLimited: true,
-            cachedWorkspace
+            cachedWorkspace,
+            // Lets a retry of this job see that the window has moved on
+            backfill: { id: data.backfillId, windowPass: data.pass }
         },
         delay: Math.round(i * spacing)
     })));
 }
 
 /**
- * Checks on the window a previous pass queued: move past it once stored or stuck, or start it
- * over (and back off) if nothing in it gets stored.
+ * Checks on the window a previous pass queued: move past it once stored, or once stuck after
+ * storing something; otherwise start it over after backing off.
  *
  * @param {Object} state - Row values, updated in place
  * @param {number} workspaceId
@@ -336,7 +340,6 @@ async function queueBlocks(data, workspace, numbers) {
  * @returns {Promise<number>} How long to wait before the next pass, 0 for the normal pace
  */
 async function checkWindow(state, workspaceId, now) {
-    const size = state.windowEnd - state.nextBlock + 1;
     const { missing, newestStoredAt } = await scanBlocks(workspaceId, state.nextBlock, state.windowEnd);
 
     if (newestStoredAt > state.lastProgressAt.getTime()) {
@@ -348,7 +351,8 @@ async function checkWindow(state, workspaceId, now) {
     if (missing.length && !stalled)
         return 0;
 
-    if (missing.length < size) {
+    // Blocks stored before the window was queued say nothing about the RPC
+    if (!missing.length || state.lastProgressAt > state.windowQueuedAt) {
         // What is left behind is retried by the next sweep
         state.missingBlocks += missing.length;
         state.nextBlock = state.windowEnd + 1;
@@ -395,9 +399,13 @@ async function openWindow(state, data, workspace, toBlock) {
         await queueBlocks(data, workspace, numbers);
 
         state.windowEnd = missing.length > size ? numbers[numbers.length - 1] : end;
+        state.windowPass = data.pass;
+        state.windowQueuedAt = state.lastProgressAt = new Date();
         if (state.firstQueuedBlock === null)
             state.firstQueuedBlock = numbers[0];
-        state.lastProgressAt = new Date();
+        // A window queued again must not count its blocks twice
+        state.queuedBlocks += numbers.filter(number => state.queuedThrough === null || number > state.queuedThrough).length;
+        state.queuedThrough = Math.max(state.queuedThrough || 0, state.windowEnd);
         return;
     }
 }
@@ -417,12 +425,16 @@ function endSweep(state) {
     state.sweeps++;
     if (state.sweeps >= MAX_SWEEPS) {
         state.status = 'incomplete';
+        // They may all be stored right now, but they were still being lost and queued again
+        state.missingBlocks = state.queuedBlocks;
         return 0;
     }
 
     state.nextBlock = state.firstQueuedBlock;
     state.firstQueuedBlock = null;
     state.missingBlocks = 0;
+    state.queuedBlocks = 0;
+    state.queuedThrough = null;
     return SWEEP_DELAY;
 }
 
@@ -445,8 +457,12 @@ async function runBackfillPass(data) {
     if (!backfill || backfill.status !== 'pending' || backfill.pass !== pass)
         return 'Stale backfill pass';
 
-    const ownedRow = { where: { id: backfillId, pass, status: 'pending' } };
     const now = Date.now();
+    // A repeated request must not cut the sweep delay short
+    if (backfill.sweeps > 0 && backfill.stalls === 0 && now < new Date(backfill.nextRunAt).getTime() - EARLY_TOLERANCE)
+        return 'Backfill pass not due yet';
+
+    const ownedRow = { where: { id: backfillId, pass, status: 'pending' } };
 
     const workspace = await loadWorkspace(workspaceId);
     if (!workspace)
@@ -464,8 +480,12 @@ async function runBackfillPass(data) {
         return skipReason;
     }
 
-    const { nextBlock, toBlock, windowEnd, firstQueuedBlock, missingBlocks, sweeps, stalls, status, lastProgressAt, nextRunAt } = backfill;
-    const state = { nextBlock, windowEnd, firstQueuedBlock, missingBlocks, sweeps, stalls, status, lastProgressAt: new Date(lastProgressAt) };
+    const { nextBlock, toBlock, windowEnd, windowPass, firstQueuedBlock, missingBlocks, queuedBlocks, queuedThrough, sweeps, stalls, status, nextRunAt } = backfill;
+    const state = {
+        nextBlock, windowEnd, windowPass, firstQueuedBlock, missingBlocks, queuedBlocks, queuedThrough, sweeps, stalls, status,
+        lastProgressAt: new Date(backfill.lastProgressAt),
+        windowQueuedAt: backfill.windowQueuedAt && new Date(backfill.windowQueuedAt)
+    };
 
     // Time without any pass (lost job, stopped worker) says nothing about the RPC: queue the window again
     if (now - new Date(nextRunAt).getTime() > STALL_TIMEOUT)

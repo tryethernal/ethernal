@@ -14,7 +14,7 @@ const { enqueue, bulkEnqueue } = require('../lib/queue');
 const RateLimiter = require('../lib/rateLimiter');
 const constants = require('../constants/orbit');
 const { isBatchTransaction } = require('../lib/opBatches');
-const { classifyRpcError, reportRpcFailure, resetRpcFailures } = require('../lib/syncHelpers');
+const { classifyRpcError, planRetry, reportRpcFailure, resetRpcFailures } = require('../lib/syncHelpers');
 const { isPermanentDataError, unrecoverableError } = require('../lib/errors');
 const quota = require('../lib/quota');
 
@@ -306,30 +306,26 @@ module.exports = async job => {
                 return failureResult.message;
             }
 
-            if (classifyRpcError(error) !== 'failure') {
-                return enqueue('blockSync', `blockSync-${workspace.id}-${data.blockNumber}-${Date.now()}`, {
-                    workspaceId: workspace.id,
-                    blockNumber: data.blockNumber,
-                    source: data.source,
-                    rateLimited: !!data.rateLimited,
-                    // Preserve cached workspace data to avoid N+1 query on retry
-                    cachedWorkspace: data.cachedWorkspace
-                }, priority, null, workspace.rateLimitInterval || 5000, !!data.rateLimited);
-            }
-            else if (error.message && error.message.includes('bad response (status=520)')) {
-                // HTTP 520 errors are infrastructure/provider issues that should be retried
-                // Cloudflare 520 = "Web Server Returned an Unknown Error" (upstream RPC provider issue)
-                return enqueue('blockSync', `blockSync-${workspace.id}-${data.blockNumber}-${Date.now()}`, {
-                    workspaceId: workspace.id,
-                    blockNumber: data.blockNumber,
-                    source: data.source,
-                    rateLimited: !!data.rateLimited,
-                    // Preserve cached workspace data to avoid N+1 query on retry
-                    cachedWorkspace: data.cachedWorkspace
-                }, priority, null, workspace.rateLimitInterval || 5000, !!data.rateLimited);
-            }
-            else
+            // HTTP 520 errors are infrastructure/provider issues that should be retried
+            // Cloudflare 520 = "Web Server Returned an Unknown Error" (upstream RPC provider issue)
+            const retryable = classifyRpcError(error) !== 'failure'
+                || !!(error.message && error.message.includes('bad response (status=520)'));
+            if (!retryable)
                 throw error;
+
+            const { giveUp, carry } = await planRetry(job, workspace.id);
+            if (giveUp)
+                return giveUp;
+
+            return enqueue('blockSync', `blockSync-${workspace.id}-${data.blockNumber}-${Date.now()}`, {
+                workspaceId: workspace.id,
+                blockNumber: data.blockNumber,
+                source: data.source,
+                rateLimited: !!data.rateLimited,
+                // Preserve cached workspace data to avoid N+1 query on retry
+                cachedWorkspace: data.cachedWorkspace,
+                ...carry
+            }, priority, null, workspace.rateLimitInterval || 5000, !!data.rateLimited);
         }
 
         await resetRpcFailures(quotaExplorer || workspace.explorer);

@@ -10,7 +10,7 @@ const { processRawRpcObject } = require('../lib/utils');
 const { enqueue } = require('../lib/queue');
 const RateLimiter = require('../lib/rateLimiter');
 const logger = require('../lib/logger');
-const { classifyRpcError, reportRpcFailure, resetRpcFailures } = require('../lib/syncHelpers');
+const { classifyRpcError, planRetry, reportRpcFailure, resetRpcFailures } = require('../lib/syncHelpers');
 const {
     isTransactionDepositedEvent,
     isDisputeGameCreatedEvent,
@@ -185,12 +185,15 @@ module.exports = async job => {
                 }
             }
 
-            if (classifyRpcError(error) !== 'failure' || error.code === 'TRANSIENT_RPC_ERROR') {
-                return enqueue('receiptSync', `receiptSync-${data.workspaceId}-${transaction.hash}-${Date.now()}`,
-                    requeueData, priority, null, rateLimitInterval || 5000, !!data.rateLimited);
-            }
-            else
+            if (classifyRpcError(error) === 'failure' && error.code !== 'TRANSIENT_RPC_ERROR')
                 throw error;
+
+            const { giveUp, carry } = await planRetry(job, data.workspaceId);
+            if (giveUp)
+                return giveUp;
+
+            return enqueue('receiptSync', `receiptSync-${data.workspaceId}-${transaction.hash}-${Date.now()}`,
+                { ...requeueData, ...carry }, priority, null, rateLimitInterval || 5000, !!data.rateLimited);
         }
 
         if (!hasCachedWorkspace)

@@ -4,7 +4,7 @@ require('../mocks/lib/queue');
 require('../mocks/lib/firebase');
 require('../mocks/lib/transactions');
 require('../mocks/lib/logger');
-const { Transaction, Explorer } = require('../mocks/models');
+const { Transaction, Explorer, RpcHealthCheck } = require('../mocks/models');
 
 const db = require('../../lib/firebase');
 const { ProviderConnector } = require('../../lib/rpc');
@@ -83,7 +83,8 @@ describe('receiptSync', () => {
                     transactionId: 1,
                     workspaceId: 1,
                     source: 'cli-light',
-                    rateLimited: false
+                    rateLimited: false,
+                    firstQueuedAt: 1609459200000
                 }, 1, null, 5000, false);
                 done();
             });
@@ -119,7 +120,8 @@ describe('receiptSync', () => {
                     transactionId: 1,
                     workspaceId: 1,
                     source: 'cli-light',
-                    rateLimited: false
+                    rateLimited: false,
+                    firstQueuedAt: 1609459200000
                 }, 1, null, 5000, false);
                 done();
             });
@@ -152,7 +154,8 @@ describe('receiptSync', () => {
                     transactionId: 1,
                     workspaceId: 1,
                     source: 'cli-light',
-                    rateLimited: true
+                    rateLimited: true,
+                    firstQueuedAt: 1609459200000
                 }, 1, null, 5000, true);
                 done();
             });
@@ -370,7 +373,8 @@ describe('receiptSync', () => {
                     workspaceId: 1,
                     source: 'api',
                     rateLimited: false,
-                    cachedWorkspace
+                    cachedWorkspace,
+                    firstQueuedAt: 1609459200000
                 }, 1, null, 1000, false);
                 done();
             });
@@ -407,5 +411,27 @@ describe('receiptSync', () => {
         await receiptSync(job);
 
         expect(Explorer.update).toHaveBeenCalledWith({ syncFailedAttempts: 0 }, { where: expect.objectContaining({ id: 9 }) });
+    });
+
+    it('Should not re-enqueue while the RPC is marked unreachable', async () => {
+        jest.spyOn(Transaction, 'findOne').mockResolvedValueOnce(transactionWith({}));
+        RpcHealthCheck.findOne.mockResolvedValueOnce({ isReachable: false, workspace: { rpcHealthCheckEnabled: true } });
+        ProviderConnector.mockImplementationOnce(() => ({
+            fetchTransactionReceipt: jest.fn().mockRejectedValueOnce({ message: 'Rate limited' })
+        }));
+
+        expect(await receiptSync(job)).toEqual('RPC is not reachable');
+        expect(enqueue).not.toHaveBeenCalled();
+    });
+
+    it('Should not re-enqueue an hour after the job was first queued', async () => {
+        jest.spyOn(Date, 'now').mockImplementation(() => 1609459200000);
+        jest.spyOn(Transaction, 'findOne').mockResolvedValueOnce(transactionWith({}));
+        ProviderConnector.mockImplementationOnce(() => ({
+            fetchTransactionReceipt: jest.fn().mockRejectedValueOnce({ message: 'Rate limited' })
+        }));
+
+        expect(await receiptSync({ ...job, data: { ...job.data, firstQueuedAt: 1609459200000 - 60 * 60 * 1000 } })).toEqual('Gave up retrying');
+        expect(enqueue).not.toHaveBeenCalled();
     });
 });
