@@ -21,6 +21,7 @@
         :loading="loading"
         :sort-by="[{ key: currentOptions.orderBy, order: currentOptions.order }]"
         :count="transferCount"
+        :withCount="false"
         :address="address"
         @update:options="getTransfers" />
 </template>
@@ -93,10 +94,16 @@ const getTransfers = ({ page, itemsPerPage, sortBy } = {}) => {
 
     currentOptions.value = { page, itemsPerPage, sortBy };
 
-    $server.getAddressTokenTransfers(props.address, { page, itemsPerPage, orderBy: sortBy[0].key, order: sortBy[0].order, tokenTypes: tokenTypes.value })
+    $server.getAddressTokenTransfers(props.address, { page, itemsPerPage, orderBy: sortBy[0].key, order: sortBy[0].order, tokenTypes: tokenTypes.value, withCount: false })
         .then(({ data }) => {
             transfers.value = data.items;
-            transferCount.value = data.total;
+            // Without a total, a full page means there may be a next one
+            if (data.total)
+                transferCount.value = data.total;
+            else
+                transferCount.value = data.items.length == itemsPerPage ?
+                    (page * data.items.length) + 1 :
+                    page * data.items.length;
         })
         .catch(console.log)
         .finally(() => loading.value = false);

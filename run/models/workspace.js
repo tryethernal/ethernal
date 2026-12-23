@@ -2226,7 +2226,8 @@ module.exports = (sequelize, DataTypes) => {
             query += ` AND c."patterns"::text[] && ARRAY[:tokenTypes]`;
 
         const [result] = await sequelize.query(query, {
-            replacements: { workspaceId: this.id, address, tokenTypes },
+            // Stored addresses are lower-case
+            replacements: { workspaceId: this.id, address: address.toLowerCase(), tokenTypes },
             type: QueryTypes.SELECT
         });
 

@@ -207,7 +207,7 @@ onMounted(() => {
             { title: 'Mined On', key: 'timestamp' },
             { title: 'From', key: 'from' },
             { title: 'To', key: 'to' },
-            { title: 'Value', key: 'value' },
+            { title: 'Value', key: 'value', sortable: false },
             { title: 'Fee', key: 'fee', sortable: false }
         ];
 

@@ -96,6 +96,19 @@ describe(`GET ${BASE_URL}/:address/tokenTransfers`, () => {
     });
 });
 
+describe.each([
+    ['transactions', 'getAddressTransactions', 6],
+    ['tokenTransfers', 'getAddressTokenTransfers', 7]
+])(`GET ${BASE_URL}/:address/%s withCount`, (route, method, position) => {
+    it('passes it on to the data access function', async () => {
+        const read = jest.spyOn(db, method).mockResolvedValueOnce({ items: [] });
+
+        await request.get(`${BASE_URL}/0x123/${route}?withCount=false`).expect(200);
+
+        expect(read.mock.calls[0][position]).toEqual('false');
+    });
+});
+
 describe(`GET ${BASE_URL}/:address/stats`, () => {
     it('Should return token stats', (done) => {
         jest.spyOn(db, 'getAddressTransactionStats').mockResolvedValueOnce({ sentTransactionCount: 20 });

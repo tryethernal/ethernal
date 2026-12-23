@@ -87,6 +87,16 @@ describe('address token transfers', () => {
     });
 });
 
+describe('address token transfer count', () => {
+    it('compares the address in lower case, as it is stored', async () => {
+        query.mockResolvedValueOnce([{ count: 0 }]);
+
+        await workspace.countAddressTokenTransfers('0x00000000000000000000000000000000000000AA');
+
+        expect(query.mock.calls[0][1].replacements.address).toEqual(ADDRESS);
+    });
+});
+
 describe('contract events', () => {
     it('also requires the receipt', async () => {
         const sql = await sqlOf(() => contract.getFilteredLogs(null));

@@ -3302,9 +3302,10 @@ const getCustomTransactionFunction = async (workspaceId) => {
  * @param {string} order - Sort order
  * @param {string} orderBy - Field to order by
  * @param {Array} tokenTypes - Token types to filter
+ * @param {string} [withCount='true'] - Whether to include total count
  * @returns {Promise<Object>} Token transfers with count
  */
-const getAddressTokenTransfers = async (workspaceId, address, page, itemsPerPage, order, orderBy, tokenTypes) => {
+const getAddressTokenTransfers = async (workspaceId, address, page, itemsPerPage, order, orderBy, tokenTypes, withCount = 'true') => {
     if (!workspaceId || !address) throw new Error('Missing parameter');
 
     const workspace = await Workspace.findByPk(workspaceId);
@@ -3312,7 +3313,9 @@ const getAddressTokenTransfers = async (workspaceId, address, page, itemsPerPage
         throw new Error('Cannot find workspace');
 
     const transfers = await workspace.getFilteredAddressTokenTransfers(address, page, itemsPerPage, order, orderBy, tokenTypes);
-    const transferCount = await workspace.countAddressTokenTransfers(address, tokenTypes);
+    let transferCount;
+    if (withCount == 'true')
+        transferCount = await workspace.countAddressTokenTransfers(address, tokenTypes);
 
     return {
         items: transfers.map(t => t.toJSON()),
@@ -4237,14 +4240,17 @@ const getWorkspaceTransactions = async (workspaceId, page = 1, itemsPerPage = 10
  * @param {number} itemsPerPage - Items per page
  * @param {string} order - Sort order
  * @param {string} orderBy - Field to order by
+ * @param {string} [withCount='true'] - Whether to include total count
  * @returns {Promise<Object>} Paginated transaction results
  */
-const getAddressTransactions = async (workspaceId, address, page, itemsPerPage, order, orderBy) => {
+const getAddressTransactions = async (workspaceId, address, page, itemsPerPage, order, orderBy, withCount = 'true') => {
     const workspace = await Workspace.findByPk(workspaceId);
     const transactions = await workspace.getFilteredTransactions(page, itemsPerPage, order, orderBy, address);
-    const totalTransactionCount = await workspace.countTransactions({
-        where: { [Op.or]: [{ to: address.toLowerCase() }, { from: address.toLowerCase() }] }
-    });
+    let totalTransactionCount;
+    if (withCount == 'true')
+        totalTransactionCount = await workspace.countTransactions({
+            where: { [Op.or]: [{ to: address.toLowerCase() }, { from: address.toLowerCase() }] }
+        });
     return {
         items: transactions.map(t => t.toJSON()),
         total: totalTransactionCount

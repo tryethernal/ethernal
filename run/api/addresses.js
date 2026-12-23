@@ -121,7 +121,7 @@ router.get('/:address/tokenTransfers', workspaceAuthMiddleware, async (req, res,
         if (!req.params.address)
             return managedError(new Error('[GET /:address/tokenTransfers] Missing parameter'), req, res);
 
-        const result = await db.getAddressTokenTransfers(data.workspace.id, req.params.address, data.page, data.itemsPerPage, data.orderBy, data.order, data.tokenTypes);
+        const result = await db.getAddressTokenTransfers(data.workspace.id, req.params.address, data.page, data.itemsPerPage, data.orderBy, data.order, data.tokenTypes, data.withCount);
 
         res.status(200).json(result);
     } catch(error) {
@@ -200,7 +200,7 @@ router.get('/:address/transactions', workspaceAuthMiddleware, async (req, res, n
     const data = req.query;
 
     try {
-        const result = await db.getAddressTransactions(data.workspace.id, req.params.address, data.page, data.itemsPerPage, data.order, data.sortBy);
+        const result = await db.getAddressTransactions(data.workspace.id, req.params.address, data.page, data.itemsPerPage, data.order, data.sortBy, data.withCount);
 
         res.status(200).json(result);
     } catch(error) {

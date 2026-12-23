@@ -1,3 +1,4 @@
+import flushPromises from 'flush-promises';
 import TransactionsList from '@/components/TransactionsList.vue';
 
 describe('TransactionsList.vue', () => {
@@ -84,5 +85,20 @@ describe('TransactionsList.vue', () => {
         await new Promise(process.nextTick);
 
         expect(wrapper.html()).toMatchSnapshot();
+    });
+
+    it('Should not offer to sort by value', async () => {
+        vi.spyOn(server, 'getTransactions').mockResolvedValue({ data: { items: [] } });
+        const wrapper = mount(TransactionsList, {
+            global: {
+                stubs: ['Hash-Link', 'Method-Details-Chip'],
+                provide: { $server: server, $pusher: pusher }
+            }
+        });
+        await flushPromises();
+
+        const headers = wrapper.findComponent({ name: 'VDataTableServer' }).props('headers');
+
+        expect(headers.find(header => header.key === 'value').sortable).toEqual(false);
     });
 });
