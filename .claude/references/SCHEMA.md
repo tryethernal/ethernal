@@ -138,6 +138,8 @@ User (1) ──→ (M) Workspace ──→ (1) Explorer
 
 **Indexes:** `hash`, `from`, `to`, `(workspaceId, state, blockNumber)`
 
+An ordinary table, not a TimescaleDB hypertable. No index on `timestamp` starts with `workspaceId`: sort an explorer's transactions by `blockNumber`, which gives the order in time.
+
 **Associations:** belongsTo Block, hasOne TransactionReceipt, hasMany TokenTransfer, hasMany TransactionLog, hasMany TransactionTraceStep
 
 ---
@@ -182,7 +184,9 @@ User (1) ──→ (M) Workspace ──→ (1) Explorer
 | `amount` | STRING | Transfer amount |
 | `tokenId` | STRING | NFT token ID |
 
-**Indexes:** `(workspaceId, token)`, `src`, `dst`
+**Indexes:** `(workspaceId, token)`, `transactionId`, `transactionLogId`. There is no index on sender (`src`) or recipient (`dst`).
+
+An ordinary table, not a TimescaleDB hypertable. Exclude the native-token placeholder with `token < x OR token > x`: `token != x` cannot use the `(workspaceId, token)` index.
 
 **Associations:** belongsTo Transaction, hasMany TokenBalanceChange
 

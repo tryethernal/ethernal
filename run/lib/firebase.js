@@ -18,11 +18,16 @@ const { ORBIT_L2_TO_L1_LOG_TOPIC } = require('../constants/orbit');
 const { sanitize, withTimeout } = require('./utils');
 const { isTracingEnabled } = require('./tracing');
 const etherscanQueries = require('./etherscanQueries');
+const { PublicReadTimeoutError } = require('./errors');
 const { SEND_OFFSET_HOURS: DRIP_SEND_OFFSET_HOURS } = require('../emails/drip-content');
 
 const ACTIVE_WALLET_COUNT_CACHE_TTL_SECONDS = 300;
 // Postgres statement_timeout (ms) applied to every Etherscan query; for getClosestBlockNumber it covers the whole search
 const ETHERSCAN_QUERY_TIMEOUT_MS = 5000;
+// Postgres statement_timeout (ms) applied to each statement of the public lists, and of the date charts,
+// whose "all time" range is legitimately slower
+const PUBLIC_READ_TIMEOUT_MS = 15000;
+const PUBLIC_CHART_TIMEOUT_MS = 30000;
 const STATEMENT_TIMEOUT_SQLSTATE = '57014';
 // Shared Redis client uses maxRetriesPerRequest: null, so commands queue indefinitely
 // during a connection outage instead of rejecting. Cap each cache op so the DB fallback
@@ -3312,14 +3317,14 @@ const getAddressTokenTransfers = async (workspaceId, address, page, itemsPerPage
     if (!workspace)
         throw new Error('Cannot find workspace');
 
-    const transfers = await workspace.getFilteredAddressTokenTransfers(address, page, itemsPerPage, order, orderBy, tokenTypes);
-    let transferCount;
-    if (withCount == 'true')
-        transferCount = await workspace.countAddressTokenTransfers(address, tokenTypes);
+    const { rows, total } = await readRowsAndTotal(
+        () => workspace.getFilteredAddressTokenTransfers(address, page, itemsPerPage, order, orderBy, tokenTypes),
+        withCount == 'true' ? () => workspace.countAddressTokenTransfers(address, tokenTypes) : null
+    );
 
     return {
-        items: transfers.map(t => t.toJSON()),
-        total: transferCount
+        items: rows.map(t => t.toJSON()),
+        total
     };
 };
 
@@ -4220,15 +4225,14 @@ const getWorkspaceTransactions = async (workspaceId, page = 1, itemsPerPage = 10
     if (!workspace)
         throw new Error('Cannot find workspace');
 
-    let totalTransactionCount;
-    if (withCount == 'true')
-        totalTransactionCount = await workspace.countTransactions();
-
-    const transactions = await workspace.getFilteredTransactions(page, itemsPerPage, order, orderBy);
+    const { rows, total } = await readRowsAndTotal(
+        () => workspace.getFilteredTransactions(page, itemsPerPage, order, orderBy),
+        withCount == 'true' ? () => workspace.countTransactions() : null
+    );
 
     return {
-        items: transactions.map(t => t.toJSON()),
-        total: totalTransactionCount
+        items: rows.map(t => t.toJSON()),
+        total
     };
 };
 
@@ -4245,15 +4249,15 @@ const getWorkspaceTransactions = async (workspaceId, page = 1, itemsPerPage = 10
  */
 const getAddressTransactions = async (workspaceId, address, page, itemsPerPage, order, orderBy, withCount = 'true') => {
     const workspace = await Workspace.findByPk(workspaceId);
-    const transactions = await workspace.getFilteredTransactions(page, itemsPerPage, order, orderBy, address);
-    let totalTransactionCount;
-    if (withCount == 'true')
-        totalTransactionCount = await workspace.countTransactions({
+    const { rows, total } = await readRowsAndTotal(
+        () => workspace.getFilteredTransactions(page, itemsPerPage, order, orderBy, address),
+        withCount == 'true' ? () => workspace.countTransactions({
             where: { [Op.or]: [{ to: address.toLowerCase() }, { from: address.toLowerCase() }] }
-        });
+        }) : null
+    );
     return {
-        items: transactions.map(t => t.toJSON()),
-        total: totalTransactionCount
+        items: rows.map(t => t.toJSON()),
+        total
     };
 };
 
@@ -5355,24 +5359,81 @@ const runEtherscanQuery = (query, transaction) => {
 };
 
 /**
- * Runs read-only work in a transaction whose first statement is `SET LOCAL statement_timeout`,
- * so every query of the work is cancelled by Postgres once the shared budget is exhausted.
- * These queries back public, unauthenticated endpoints and must never hold the database for long.
+ * Runs read-only work in a transaction whose first statement is `SET LOCAL statement_timeout`, so Postgres
+ * cancels any statement that runs too long. Queries issued by the work join the transaction through CLS,
+ * and `SET LOCAL` ends with it, so the limit never stays on a pooled connection.
+ * @param {number} timeoutMs - Limit per statement
  * @param {Function} work - Async function receiving the Sequelize transaction
+ * @param {Function} toTimeoutError - Builds the error to throw from the database error
  * @returns {Promise<*>} The result of the work
- * @throws {EtherscanQueryTimeoutError} If Postgres cancels a statement (SQLSTATE 57014)
+ * @throws {Error} The timeout error if Postgres cancels a statement (SQLSTATE 57014)
  */
-const withEtherscanTimeout = async (work) => {
+const withStatementTimeout = async (timeoutMs, work, toTimeoutError) => {
     try {
         return await models.sequelize.transaction(async (transaction) => {
-            await models.sequelize.query(`SET LOCAL statement_timeout = ${ETHERSCAN_QUERY_TIMEOUT_MS}`, { transaction });
+            await models.sequelize.query(`SET LOCAL statement_timeout = ${timeoutMs}`, { transaction });
             return work(transaction);
         });
     } catch (error) {
         const code = (error.parent && error.parent.code) || (error.original && error.original.code) || error.code;
         if (code === STATEMENT_TIMEOUT_SQLSTATE)
-            throw new etherscanQueries.EtherscanQueryTimeoutError(error);
+            throw toTimeoutError(error);
         throw error;
+    }
+};
+
+/**
+ * Runs Etherscan work under its statement timeout.
+ * These queries back public, unauthenticated endpoints and must never hold the database for long.
+ * @param {Function} work - Async function receiving the Sequelize transaction
+ * @returns {Promise<*>} The result of the work
+ * @throws {EtherscanQueryTimeoutError} If Postgres cancels a statement
+ */
+const withEtherscanTimeout = (work) => withStatementTimeout(ETHERSCAN_QUERY_TIMEOUT_MS, work,
+    error => new etherscanQueries.EtherscanQueryTimeoutError(error));
+
+/**
+ * Puts a read-only data access function behind a public read time limit.
+ * @param {number} timeoutMs - Limit per statement
+ * @param {Function} read - Data access function
+ * @returns {Function} Same signature; rejects with PublicReadTimeoutError when a statement is too slow
+ */
+const withPublicTimeout = (timeoutMs, read) => (...args) => withStatementTimeout(timeoutMs, () => read(...args),
+    error => new PublicReadTimeoutError(error));
+
+/**
+ * Time limit of public lists.
+ * @param {Function} read - Data access function
+ * @returns {Function} The limited function
+ */
+const publicRead = (read) => withPublicTimeout(PUBLIC_READ_TIMEOUT_MS, read);
+
+/**
+ * Time limit of public date charts.
+ * @param {Function} read - Data access function
+ * @returns {Function} The limited function
+ */
+const publicChart = (read) => withPublicTimeout(PUBLIC_CHART_TIMEOUT_MS, read);
+
+/**
+ * Reads a page of a list and then its total, each under its own time limit, so that a slow total never
+ * costs the caller the rows.
+ * @param {Function} readRows - Reads the rows
+ * @param {Function|null} countRows - Counts the list, null when the caller didn't ask for a total
+ * @returns {Promise<{rows: Array, total: (number|undefined)}>} The total is undefined if not asked or too slow
+ */
+const readRowsAndTotal = async (readRows, countRows) => {
+    const rows = await publicRead(readRows)();
+    if (!countRows)
+        return { rows };
+
+    try {
+        return { rows, total: await publicRead(countRows)() };
+    } catch (error) {
+        if (!(error instanceof PublicReadTimeoutError))
+            throw error;
+        logger.warn('Total left out of a list: counting took too long');
+        return { rows };
     }
 };
 
@@ -5541,7 +5602,7 @@ module.exports = {
     storeFailedTransactionError: storeFailedTransactionError,
     updateUserPlan: updateUserPlan,
     resetWorkspace: resetWorkspace,
-    getWorkspaceBlocks: getWorkspaceBlocks,
+    getWorkspaceBlocks: publicRead(getWorkspaceBlocks),
     getWorkspaceBlock: getWorkspaceBlock,
     getWorkspaceTransactions: getWorkspaceTransactions,
     getWorkspaceTransaction: getWorkspaceTransaction,
@@ -5564,7 +5625,7 @@ module.exports = {
     getAddressLatestTokenBalances: getAddressLatestTokenBalances,
     getTotalTxCount: getTotalTxCount,
     getActiveWalletCount: getActiveWalletCount,
-    getTransactionVolume: getTransactionVolume,
+    getTransactionVolume: publicChart(getTransactionVolume),
     setWorkspaceRemoteFlag: setWorkspaceRemoteFlag,
     storeErc721Token: storeErc721Token,
     getContractErc721Tokens: getContractErc721Tokens,
@@ -5573,15 +5634,15 @@ module.exports = {
     updateErc721Token: updateErc721Token,
     getContractByWorkspaceId: getContractByWorkspaceId,
     storeContractDataWithWorkspaceId: storeContractDataWithWorkspaceId,
-    getContractLogs: getContractLogs,
-    getTokenTransfers: getTokenTransfers,
+    getContractLogs: publicRead(getContractLogs),
+    getTokenTransfers: publicRead(getTokenTransfers),
     getTokenStats: getTokenStats,
     getTokenHolders: getTokenHolders,
-    getTokenTransferVolume: getTokenTransferVolume,
-    getTokenCirculatingSupply: getTokenCirculatingSupply,
-    getTokenHolderHistory: getTokenHolderHistory,
+    getTokenTransferVolume: publicChart(getTokenTransferVolume),
+    getTokenCirculatingSupply: publicChart(getTokenCirculatingSupply),
+    getTokenHolderHistory: publicChart(getTokenHolderHistory),
     getTokenTransferForProcessing: getTokenTransferForProcessing,
-    getTransactionTokenTransfers: getTransactionTokenTransfers,
+    getTransactionTokenTransfers: publicRead(getTransactionTokenTransfers),
     getAddressTransactionStats: getAddressTransactionStats,
     getAddressTokenTransfers: getAddressTokenTransfers,
     getCustomTransactionFunction: getCustomTransactionFunction,
@@ -5618,7 +5679,7 @@ module.exports = {
     getExplorerDomainById: getExplorerDomainById,
     disableUserTrial: disableUserTrial,
     storeTransactionReceipt: storeTransactionReceipt,
-    getBlockTransactions: getBlockTransactions,
+    getBlockTransactions: publicRead(getBlockTransactions),
     deleteWorkspace: deleteWorkspace,
     getUserWithWorkspaces: getUserWithWorkspaces,
     canUserSyncBlock: canUserSyncBlock,
@@ -5632,19 +5693,19 @@ module.exports = {
     makeExplorerDemo: makeExplorerDemo,
     resetExplorerTransactionQuota: resetExplorerTransactionQuota,
     workspaceNeedsBatchReset: workspaceNeedsBatchReset,
-    getAverageGasPrice: getAverageGasPrice,
-    getAverageTransactionFee: getAverageTransactionFee,
-    getUniqueWalletCount: getUniqueWalletCount,
-    getCumulativeWalletCount: getCumulativeWalletCount,
-    getDeployedContractCount: getDeployedContractCount,
-    getCumulativeDeployedContractCount: getCumulativeDeployedContractCount,
+    getAverageGasPrice: publicChart(getAverageGasPrice),
+    getAverageTransactionFee: publicChart(getAverageTransactionFee),
+    getUniqueWalletCount: publicChart(getUniqueWalletCount),
+    getCumulativeWalletCount: publicChart(getCumulativeWalletCount),
+    getDeployedContractCount: publicChart(getDeployedContractCount),
+    getCumulativeDeployedContractCount: publicChart(getCumulativeDeployedContractCount),
     findQuicknodeUser: findQuicknodeUser,
     findQuicknodeWorkspace: findQuicknodeWorkspace,
     findQuicknodeExplorer: findQuicknodeExplorer,
     updateQuicknodeSubscription: updateQuicknodeSubscription,
     createQuicknodeWorkspace: createQuicknodeWorkspace,
     markWorkspaceForDeletion: markWorkspaceForDeletion,
-    getTransactionLogs: getTransactionLogs,
+    getTransactionLogs: publicRead(getTransactionLogs),
     createStripeQuotaExtension: createStripeQuotaExtension,
     updateStripeQuotaExtension: updateStripeQuotaExtension,
     destroyStripeQuotaExtension: destroyStripeQuotaExtension,
@@ -5662,9 +5723,9 @@ module.exports = {
     getExplorerFaucet: getExplorerFaucet,
     deleteFaucet: deleteFaucet,
     ownFaucet: ownFaucet,
-    getFaucetRequestVolume: getFaucetRequestVolume,
-    getFaucetTokenVolume: getFaucetTokenVolume,
-    getFaucetTransactionHistory: getFaucetTransactionHistory,
+    getFaucetRequestVolume: publicChart(getFaucetRequestVolume),
+    getFaucetTokenVolume: publicChart(getFaucetTokenVolume),
+    getFaucetTransactionHistory: publicRead(getFaucetTransactionHistory),
     createExplorerV2Dex: createExplorerV2Dex,
     createV2DexPair: createV2DexPair,
     getExplorerV2Dex: getExplorerV2Dex,
@@ -5678,31 +5739,31 @@ module.exports = {
     getUserStripeSubscription: getUserStripeSubscription,
     createUserStripeSubscription: createUserStripeSubscription,
     getLatestGasStats: getLatestGasStats,
-    getGasPriceHistory: getGasPriceHistory,
-    getGasLimitHistory: getGasLimitHistory,
-    getGasUtilizationRatioHistory: getGasUtilizationRatioHistory,
-    getLatestGasConsumers: getLatestGasConsumers,
-    getLatestGasSpenders: getLatestGasSpenders,
-    getBlockTimeHistory: getBlockTimeHistory,
-    getBlockSizeHistory: getBlockSizeHistory,
+    getGasPriceHistory: publicChart(getGasPriceHistory),
+    getGasLimitHistory: publicChart(getGasLimitHistory),
+    getGasUtilizationRatioHistory: publicChart(getGasUtilizationRatioHistory),
+    getLatestGasConsumers: publicRead(getLatestGasConsumers),
+    getLatestGasSpenders: publicRead(getLatestGasSpenders),
+    getBlockTimeHistory: publicChart(getBlockTimeHistory),
+    getBlockSizeHistory: publicChart(getBlockSizeHistory),
     replaceWorkspace: replaceWorkspace,
-    getTransactionFeeHistory: getTransactionFeeHistory,
+    getTransactionFeeHistory: publicChart(getTransactionFeeHistory),
     getLast24hAverageTransactionFee: getLast24hAverageTransactionFee,
     getLast24hTransactionFees: getLast24hTransactionFees,
     getLast24hGasUtilisationRatio: getLast24hGasUtilisationRatio,
     getLast24hTotalGasUsed: getLast24hTotalGasUsed,
     getLast24hBurntFees: getLast24hBurntFees,
-    getAddressTransactionTraceSteps: getAddressTransactionTraceSteps,
+    getAddressTransactionTraceSteps: publicRead(getAddressTransactionTraceSteps),
     countAddressTransactionTraceSteps: countAddressTransactionTraceSteps,
-    getAddressTransactionHistory: getAddressTransactionHistory,
-    getAddressSpentTransactionFeeHistory: getAddressSpentTransactionFeeHistory,
-    getAddressTokenTransferHistory: getAddressTokenTransferHistory,
-    getTransactionTokenBalanceChanges: getTransactionTokenBalanceChanges,
-    getWorkspaceTransactionTraceSteps: getWorkspaceTransactionTraceSteps,
+    getAddressTransactionHistory: publicChart(getAddressTransactionHistory),
+    getAddressSpentTransactionFeeHistory: publicChart(getAddressSpentTransactionFeeHistory),
+    getAddressTokenTransferHistory: publicChart(getAddressTokenTransferHistory),
+    getTransactionTokenBalanceChanges: publicRead(getTransactionTokenBalanceChanges),
+    getWorkspaceTransactionTraceSteps: publicRead(getWorkspaceTransactionTraceSteps),
     getTransactionTraceSteps: getTransactionTraceSteps,
     getVerifiedContracts: getVerifiedContracts,
     getWorkspaceContractStats: getWorkspaceContractStats,
-    getWorkspaceTokenTransfers: getWorkspaceTokenTransfers,
+    getWorkspaceTokenTransfers: publicRead(getWorkspaceTokenTransfers),
     getTopTokensByHolders: getTopTokensByHolders,
     createAdmin: createAdmin,
     canSetupAdmin: canSetupAdmin,
@@ -5716,8 +5777,8 @@ module.exports = {
     getFilteredNativeAccounts: getFilteredNativeAccounts,
     getWorkspaceOrbitBatches: getWorkspaceOrbitBatches,
     getOrbitBatch: getOrbitBatch,
-    getOrbitBatchBlocks: getOrbitBatchBlocks,
-    getWorkspaceOrbitBatchTransactions: getWorkspaceOrbitBatchTransactions,
+    getOrbitBatchBlocks: publicRead(getOrbitBatchBlocks),
+    getWorkspaceOrbitBatchTransactions: publicRead(getWorkspaceOrbitBatchTransactions),
     getWorkspaceOrbitWithdrawals: getWorkspaceOrbitWithdrawals,
     getL2TransactionOrbitWithdrawals: getL2TransactionOrbitWithdrawals,
     getL2TransactionForOrbitWithdrawalClaim: getL2TransactionForOrbitWithdrawalClaim,
@@ -5734,8 +5795,8 @@ module.exports = {
     deleteCustomL1Parent: deleteCustomL1Parent,
     getWorkspaceOpBatches: getWorkspaceOpBatches,
     getOpBatch: getOpBatch,
-    getOpBatchTransactions: getOpBatchTransactions,
-    getOpBatchBlocks: getOpBatchBlocks,
+    getOpBatchTransactions: publicRead(getOpBatchTransactions),
+    getOpBatchBlocks: publicRead(getOpBatchBlocks),
     getWorkspaceOpOutputs: getWorkspaceOpOutputs,
     getOpOutput: getOpOutput,
     getWorkspaceOpDeposits: getWorkspaceOpDeposits,
