@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "version": "node scripts/pin-image-version.js && git add docker-compose.prod.yml",
     "serve": "vite",
     "build": "vite build",
     "test": "FORCE_COLOR=true vitest run",

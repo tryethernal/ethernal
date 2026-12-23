@@ -10,8 +10,12 @@ const logger = require('../lib/logger');
 const { withTimeout } = require('../lib/utils');
 const { createIncident } = require('../lib/opsgenie');
 const { maxBlockNumberDiff } = require('../lib/env');
+const { isSelfHosted } = require('../lib/flags');
 
 module.exports = async () => {
+    // Only feeds the hosted service's on-call alerts.
+    if (isSelfHosted()) return;
+
     const explorers = await Explorer.findAll({
         where: {
             shouldSync: true,

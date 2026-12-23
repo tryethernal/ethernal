@@ -183,6 +183,9 @@ append_to_gitignore() {
   echo "Updated .gitignore with env/config files."
 }
 
+# Untracked, so that upgrading with git never conflicts with it (Caddyfile is the hosted service's)
+CADDYFILE="Caddyfile.selfhosted"
+
 output_caddyfile() {
   local caddy_staging=""
   if [ "${CADDY_STAGING}" = "true" ]; then
@@ -233,12 +236,12 @@ output_caddyfile() {
         ${caddyfile_body}
       }"
       if [ "$dry_run" = true ]; then
-        printf '\n--- Caddyfile ---\n'
+        printf '\n--- %s ---\n' "$CADDYFILE"
         printf "%s\n" "$caddyfile_content"
-        echo "Printed Caddyfile for domain: ${domain_block} (HTTP only, no TLS, per user choice) (dry run)"
+        echo "Printed $CADDYFILE for domain: ${domain_block} (HTTP only, no TLS, per user choice) (dry run)"
       else
-        printf "%s\n" "$caddyfile_content" > Caddyfile
-        echo "Wrote Caddyfile for domain: ${domain_block} (HTTP only, no TLS, per user choice)"
+        printf "%s\n" "$caddyfile_content" > "$CADDYFILE"
+        echo "Wrote $CADDYFILE for domain: ${domain_block} (HTTP only, no TLS, per user choice)"
       fi
     else
       # SSL enabled (default)
@@ -256,12 +259,12 @@ ${domain_block} {
 ${caddyfile_body}
 }"
       if [ "$dry_run" = true ]; then
-        printf '\n--- Caddyfile ---\n'
+        printf '\n--- %s ---\n' "$CADDYFILE"
         printf "%s\n" "$caddyfile_content"
-        echo "Printed Caddyfile for domain: ${domain_block} (dry run)"
+        echo "Printed $CADDYFILE for domain: ${domain_block} (dry run)"
       else
-        printf "%s\n" "$caddyfile_content" > Caddyfile
-        echo "Wrote Caddyfile for domain: ${domain_block} (HTTPS with on-demand TLS)"
+        printf "%s\n" "$caddyfile_content" > "$CADDYFILE"
+        echo "Wrote $CADDYFILE for domain: ${domain_block} (HTTPS with on-demand TLS)"
       fi
     fi
   else
@@ -270,13 +273,13 @@ ${caddyfile_body}
 ${caddyfile_body}
 }"
     if [ "$dry_run" = true ]; then
-      printf '\n--- Caddyfile ---\n'
+      printf '\n--- %s ---\n' "$CADDYFILE"
       printf "%s\n" "$caddyfile_content"
-      echo "Printed Caddyfile for IP address: $ETHERNAL_HOST (HTTP only, no TLS) on port 80 (dry run)"
+      echo "Printed $CADDYFILE for IP address: $ETHERNAL_HOST (HTTP only, no TLS) on port 80 (dry run)"
       echo "WARNING: Serving over HTTP only. SSL/TLS is not available for IP addresses. Not recommended for production."
     else
-      printf "%s\n" "$caddyfile_content" > Caddyfile
-      echo "Wrote Caddyfile for IP address: $ETHERNAL_HOST (HTTP only, no TLS) on port 80"
+      printf "%s\n" "$caddyfile_content" > "$CADDYFILE"
+      echo "Wrote $CADDYFILE for IP address: $ETHERNAL_HOST (HTTP only, no TLS) on port 80"
       echo "WARNING: Serving over HTTP only. SSL/TLS is not available for IP addresses. Not recommended for production."
     fi
   fi

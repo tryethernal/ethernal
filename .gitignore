@@ -66,6 +66,7 @@ pm2-server/.env.prod
 .env.docker-compose.prod
 .env.postgres.prod
 pgbouncer/.env.pgbouncer.prod
+Caddyfile.selfhosted
 
 pgbouncer/
 ethernal-95a14-19f78a7e26cc.json

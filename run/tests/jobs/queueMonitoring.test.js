@@ -605,3 +605,32 @@ describe('queueMonitoring', () => {
 });
 
 // Cap-sweep tests live in queueCapSweep.test.js (sweep moved out of queueMonitoring per #1319).
+
+describe('queueMonitoring - self-hosted', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        breachCounters.clear();
+        mockGetCompleted = jest.fn().mockResolvedValue([{ timestamp: 0 }]);
+        mockGetWaitingCount = jest.fn().mockResolvedValue(100000);
+        mockGetPrioritizedCount = jest.fn().mockResolvedValue(0);
+        mockGetDelayedCount = jest.fn().mockResolvedValue(0);
+        mockGetFailedCount = jest.fn().mockResolvedValue(0);
+    });
+
+    afterEach(() => delete process.env.SELF_HOSTED);
+
+    it('Should only clean legacy keys, without any alert', async () => {
+        process.env.SELF_HOSTED = 'true';
+
+        expect(await queueMonitoring()).toBe(false);
+
+        expect(redis.pipeline).toHaveBeenCalled();
+        expect(createIncident).not.toHaveBeenCalled();
+        expect(closeIncident).not.toHaveBeenCalled();
+    });
+
+    it('Hosted: should alert on the same queues', async () => {
+        expect(await queueMonitoring()).toBe(true);
+        expect(createIncident).toHaveBeenCalled();
+    });
+});

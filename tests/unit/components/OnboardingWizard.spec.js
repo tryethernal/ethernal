@@ -3,6 +3,7 @@
  */
 import OnboardingWizard from '@/components/OnboardingWizard.vue';
 import OnboardingExplorerLive from '@/components/OnboardingExplorerLive.vue';
+import { useEnvStore } from '@/stores/env';
 
 vi.mock('vue-router', () => ({
     useRouter: () => ({ push: vi.fn() }),
@@ -107,5 +108,33 @@ describe('OnboardingWizard.vue plan selection', () => {
 
         expect(server.startTrial).not.toHaveBeenCalled();
         expect(wrapper.vm.showSuccessModal).toBe(true);
+    });
+});
+
+describe('OnboardingWizard.vue explorer link', () => {
+    // Not vi.unstubAllGlobals(): tests/setup.js provides mount, server and the like as stubbed globals.
+    const originalLocation = window.location;
+    afterEach(() => {
+        vi.stubGlobal('location', originalLocation);
+    });
+
+    it.each([
+        ['the hosted app', 'https://app.tryethernal.com/auth', 'tryethernal.com', 'my-explorer.tryethernal.com', 'https://my-explorer.tryethernal.com'],
+        ['a self-hosted https install', 'https://scan.example.com/auth', 'scan.example.com', 'my-explorer.scan.example.com', 'https://my-explorer.scan.example.com'],
+        ['a self-hosted http install on a port', 'http://scan.example.com:8080/auth', 'scan.example.com:8080', 'my-explorer.scan.example.com:8080', 'http://my-explorer.scan.example.com:8080'],
+        ['the domain sent by the server', 'https://app.example.com/auth', 'app.example.com', 'my-explorer.example.com', 'https://my-explorer.example.com'],
+        ['a response without a domain', 'http://scan.example.com:8080/auth', 'scan.example.com:8080', undefined, 'http://my-explorer.scan.example.com:8080']
+    ])('Should show and open the explorer for %s', async (_, page, mainDomain, domain, expected) => {
+        vi.stubGlobal('location', new URL(page));
+        const wrapper = await mountWizardOnPlanStep();
+        useEnvStore().mainDomain = mainDomain;
+        wrapper.vm.createdExplorer = { id: 7, name: 'My Explorer', slug: 'my-explorer', domain };
+        wrapper.vm.showSuccessModal = true;
+        await flushPromises();
+
+        const link = wrapper.find('.success-modal-explorer-link');
+        expect(link.attributes('href')).toEqual(expected);
+        expect(link.text()).toEqual(expected);
+        wrapper.unmount();
     });
 });

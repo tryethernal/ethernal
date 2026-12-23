@@ -10,6 +10,7 @@ const redis = require('../lib/redis');
 const logger = require('../lib/logger');
 const { createIncident, closeIncident } = require('../lib/opsgenie');
 const { maxTimeWithoutEnqueuedJob, queueMonitoringMaxProcessingTime, queueMonitoringHighProcessingTimeThreshold, queueMonitoringHighWaitingJobCountThreshold, queueMonitoringMaxWaitingJobCount, queueMonitoringStallWindowSeconds, queueMonitoringBreachesBeforeAlert } = require('../lib/env');
+const { isSelfHosted } = require('../lib/flags');
 const priorities = require('../workers/priorities');
 
 const monitoredPerformances = ['blockSync', 'receiptSync'];
@@ -137,6 +138,9 @@ module.exports = async () => {
     // Always run Redis cleanup first, regardless of monitoring configuration.
     // This prevents Redis OOM from legacy BullMQ v4 priority keys.
     await cleanupLegacyRedisKeys();
+
+    // What follows pages the hosted service's on-call, with thresholds tuned to it.
+    if (isSelfHosted()) return false;
 
     // Cache queue instances to avoid repeated instantiation
     const queueCache = new Map();
