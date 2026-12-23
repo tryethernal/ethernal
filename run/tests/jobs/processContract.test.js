@@ -580,12 +580,14 @@ describe('processContract', () => {
          * @param {Object|Error} [options.source] - Scanner source code answer, or the error the request fails with
          * @param {Object|Error} [options.code] - Scanner code answer, or the error the request fails with
          * @param {Object} [options.token] - Token detection results of the contract connector
+         * @param {Object} [options.contract] - Extra contract fields
          * @returns {Promise<void>}
          */
-        const run = async ({ workspace = {}, rpcCode = '0xabcd', storedCode = '0xabcd', source = verifiedSource, code = { jsonrpc: '2.0', id: 1, result: '0xabcd' }, token = {} } = {}) => {
+        const run = async ({ workspace = {}, rpcCode = '0xabcd', storedCode = '0xabcd', source = verifiedSource, code = { jsonrpc: '2.0', id: 1, result: '0xabcd' }, token = {}, contract = {} } = {}) => {
             jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
                 address: '0x123',
                 bytecode: storedCode,
+                ...contract,
                 workspace: {
                     id: 1,
                     name: 'My Workspace',
@@ -748,10 +750,13 @@ describe('processContract', () => {
             expect(db.storeContractData).toHaveBeenCalledTimes(1);
         });
 
-        it('Should read the code from the RPC of a hidden explorer when none is stored', async () => {
-            await run({ workspace: hidden, storedCode: null });
+        it('Should neither read the RPC nor delete a contract of a hidden explorer with no stored code', async () => {
+            const safeDestroy = jest.fn();
 
-            expectImported();
+            await run({ workspace: hidden, storedCode: null, rpcCode: '0x', contract: { safeDestroy } });
+
+            expect(ContractConnector).not.toHaveBeenCalled();
+            expect(safeDestroy).not.toHaveBeenCalled();
         });
 
         it('Should import nothing when the code could not be read from the explorer RPC', async () => {
@@ -781,6 +786,48 @@ describe('processContract', () => {
 
             expect(axios.get).not.toHaveBeenCalled();
             expectNothingImported();
+        });
+    });
+
+    describe('ABI of a local contract with the same code', () => {
+        const otherAbi = [{ other: 'function' }];
+
+        /**
+         * Runs the job on a private workspace where another contract has the same code.
+         * @param {Array|null} abi - ABI the processed contract already has
+         * @returns {Promise<Array>} ABIs written on the processed contract
+         */
+        const run = async (abi) => {
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                id: 2,
+                address: '0x123',
+                bytecode: '0x1234',
+                abi,
+                workspace: {
+                    id: 1,
+                    name: 'My Workspace',
+                    public: false,
+                    chain: 'buildbear',
+                    user: { id: 1, firebaseUserId: '123' }
+                }
+            });
+            db.getContractByHashedBytecode.mockReset().mockResolvedValueOnce({ address: '0x456', abi: otherAbi });
+
+            await processContract({ data: { contractId: 2 } });
+
+            return db.storeContractData.mock.calls.map(([, , , data]) => data.abi).filter(Boolean);
+        };
+
+        it('Should never give a contract with its own ABI the other one', async () => {
+            const ownAbi = [{ own: 'function' }];
+
+            const written = await run(ownAbi);
+
+            expect(written).toEqual([ownAbi]);
+        });
+
+        it('Should copy the ABI to a contract with none', async () => {
+            expect(await run(null)).toEqual([otherAbi]);
         });
     });
 

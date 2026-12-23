@@ -256,22 +256,6 @@ const findScannerMetadata = async (workspace, contract, bytecode) => {
         return {};
 };
 
-let guardedWrites = Promise.resolve();
-
-/**
- * Runs a function once the previous ones are done. Each guarded write holds a database connection while it needs
- * another one: running the 20 concurrent jobs of a worker at once could use up the whole pool.
- *
- * @param {Function} fn - Async function to run
- * @returns {Promise<*>} Result of the function
- */
-const oneAtATime = (fn) => {
-    const run = guardedWrites.then(fn);
-    // The caller gets the error; the next write must run regardless
-    guardedWrites = run.then(() => {}, () => {});
-    return run;
-};
-
 /**
  * Stores data on the processed contract, leaving out the name and ABI if it has a verification: those come from the
  * verification, which can complete while the job runs. The contract row is locked so that none can be stored between
@@ -289,14 +273,14 @@ const storeProcessedData = (contract, data) => {
         return store(data);
 
     // The transaction is forwarded as received from Sequelize
-    return oneAtATime(() => sequelize.transaction(async (...transaction) => {
+    return sequelize.transaction(async (...transaction) => {
         const [t] = transaction;
         await Contract.findByPk(contract.id, { attributes: ['id'], lock: true, transaction: t });
         const verification = await ContractVerification.findOne({ attributes: ['id'], where: { contractId: contract.id }, transaction: t });
 
         const { name, abi, ...unverifiable } = data;
         return store(verification ? unverifiable : data, ...transaction);
-    }));
+    });
 };
 
 module.exports = async job => {
@@ -333,12 +317,8 @@ module.exports = async job => {
         const connector = new ContractConnector(workspace.rpcServer, contract.address, []);
         bytecode = await connector.getBytecode();
     }
-    else {
+    else
         bytecode = contract.bytecode;
-        // The scanner code comparison needs the explorer's code
-        if (!bytecode && isExplorer(workspace))
-            bytecode = await new ContractConnector(workspace.rpcServer, contract.address, []).getBytecode();
-    }
 
 
     if (bytecode == '0x')
@@ -355,7 +335,8 @@ module.exports = async job => {
 
     const matchingLocalContract = hashedBytecode ? await db.getContractByHashedBytecode(workspace.id, hashedBytecode) : null;
 
-    if (matchingLocalContract && matchingLocalContract.address != contract.address) {
+    // An ABI change queues this job again: two contracts replacing each other's ABI would never stop
+    if (!contract.abi && matchingLocalContract && matchingLocalContract.address != contract.address) {
         await storeProcessedData(contract, { abi: matchingLocalContract.abi });
     }
 
