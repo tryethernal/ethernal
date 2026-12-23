@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.39] - 2026-12-23
+### Changed
+- Contract verification runs in a separate process, with limits on time, memory and number of attempts
+- An existing contract verification is only replaced when an exact match supersedes a looser one
+
+### Fixed
+- Contract names and source code are looked up by the explorer's network ID
+- Signing in returns you to the page you came from on the same site
+
 ## [5.19.38] - 2026-12-23
 ### Fixed
 - API routes consistently use the signed-in user and the selected workspace
