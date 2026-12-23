@@ -65,6 +65,16 @@ describe('POST /api/rpc/validate with a websocket RPC', () => {
         await connections[0].closed;
     });
 
+    it('ignores a message sent before the answer', async () => {
+        reply = () => ({ result: '0x7a69' });
+        server.on('connection', (socket) => socket.send(JSON.stringify({ jsonrpc: '2.0', method: 'welcome', params: {} })));
+
+        const { body } = await validate().expect(200);
+
+        expect(body.networkId).toEqual(31337);
+        await connections[0].closed;
+    });
+
     it('closes the connection when the RPC answers with errors', async () => {
         reply = () => ({ error: { code: -32000, message: 'Nope' } });
 

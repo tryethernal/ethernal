@@ -203,6 +203,8 @@ const fetchWebSocketNetworkId = async (url) => {
             socket.on('message', (data) => {
                 try {
                     const { id, result, error } = JSON.parse(data);
+                    if (id !== 'eth_chainId' && id !== 'net_version')
+                        return; // Not an answer to our requests, e.g. a notification sent on connect
                     if (result !== undefined)
                         resolve(ethers.BigNumber.from(result).toNumber());
                     else if (id === 'eth_chainId')
