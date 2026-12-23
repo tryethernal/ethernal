@@ -13,6 +13,7 @@ const db = require('../../lib/firebase');
 const workspaceAuthMiddleware = require('../../middlewares/workspaceAuth');
 const Lock = require('../../lib/lock');
 const processContractVerification = require('../../lib/processContractVerification');
+const verifierParams = require('../../lib/verifierParams');
 
 const supertest = require('supertest');
 const app = require('../../app');
@@ -155,6 +156,37 @@ describe(`GET ${BASE_URL}/sourceCode`, () => {
 });
 
 describe(`POST ${BASE_URL}/verify`, () => {
+    it('Should verify against the resolved explorer', (done) => {
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({
+            id: 1,
+            workspaceId: 1,
+            workspace: { id: 1, name: 'ethernal', public: true },
+            stripeSubscription: {},
+            admin: { firebaseUserId: '123' }
+        });
+        jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValueOnce({ id: 1 });
+        const formatter = jest.spyOn(verifierParams, 'solidity-single-file')
+            .mockReturnValueOnce({ publicExplorerParams: { workspaceId: 2 } });
+
+        request.post(`${BASE_URL}/verify`)
+            .send({
+                sourceCode: 'a',
+                contractaddress: '0xabc',
+                apikey: 'ethernal',
+                compilerversion: '0.8.0',
+                contractname: 'Ethernal',
+                codeformat: 'solidity-single-file'
+            })
+            .expect(200)
+            .then(() => {
+                expect(processContractVerification).toHaveBeenCalledWith(db, {
+                    publicExplorerParams: expect.objectContaining({ workspaceId: 1 })
+                });
+                formatter.mockRestore();
+                done();
+            });
+    });
+
     it('Should throw an error if no explorer', (done) => {
         jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce(null);
 
