@@ -572,14 +572,16 @@ describe('processContract', () => {
          * @param {Object} options
          * @param {Object} [options.workspace] - Workspace fields overriding a public mainnet explorer
          * @param {string|null} [options.rpcCode='0xabcd'] - Code returned by the explorer's RPC
-         * @param {Object} [options.source] - Scanner source code answer
+         * @param {string|null} [options.storedCode='0xabcd'] - Code already stored for the contract
+         * @param {Object|Error} [options.source] - Scanner source code answer, or the error the request fails with
          * @param {Object|Error} [options.code] - Scanner code answer, or the error the request fails with
+         * @param {Object} [options.token] - Token detection results of the contract connector
          * @returns {Promise<void>}
          */
-        const run = async ({ workspace = {}, rpcCode = '0xabcd', source = verifiedSource, code = { jsonrpc: '2.0', id: 1, result: '0xabcd' } } = {}) => {
+        const run = async ({ workspace = {}, rpcCode = '0xabcd', storedCode = '0xabcd', source = verifiedSource, code = { jsonrpc: '2.0', id: 1, result: '0xabcd' }, token = {} } = {}) => {
             jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
                 address: '0x123',
-                bytecode: '0xabcd',
+                bytecode: storedCode,
                 workspace: {
                     id: 1,
                     name: 'My Workspace',
@@ -592,18 +594,22 @@ describe('processContract', () => {
             });
             jest.spyOn(db, 'getContractByHashedBytecode').mockResolvedValueOnce(null);
             ContractConnector.mockImplementation(() => ({
-                isErc20: jest.fn().mockResolvedValue(false),
+                isErc20: jest.fn().mockResolvedValue(!!token.isErc20),
                 isErc721: jest.fn().mockResolvedValue(false),
                 isErc1155: jest.fn().mockResolvedValue(false),
+                isProxy: jest.fn().mockResolvedValue(false),
+                decimals: jest.fn().mockResolvedValue(null),
+                symbol: jest.fn().mockResolvedValue(token.symbol),
+                name: jest.fn().mockResolvedValue(null),
+                totalSupply: jest.fn().mockResolvedValue(null),
                 getBytecode: jest.fn().mockResolvedValue(rpcCode)
             }));
             const defaultGet = axios.get.getMockImplementation();
             axios.get.mockImplementation(async url => {
-                if (!url.includes('action=eth_getCode'))
-                    return { data: source };
-                if (code instanceof Error)
-                    throw code;
-                return { data: code };
+                const answer = url.includes('action=eth_getCode') ? code : source;
+                if (answer instanceof Error)
+                    throw answer;
+                return { data: answer };
             });
             try {
                 await processContract({ data: { contractId: 2 } });
@@ -660,16 +666,88 @@ describe('processContract', () => {
         });
 
         it.each([
-            ['the request fails', new Error('getaddrinfo ENOTFOUND api.etherscan.io')],
-            ['the request is rejected', { status: '0', message: 'NOTOK', result: 'Max rate limit reached' }]
-        ])('Should import nothing, log and complete the job when %s during the code lookup', async (_, code) => {
-            await run({ code });
+            ['plan', 'Free API access is not supported for this chain. Please upgrade your api plan for full chain coverage.'],
+            ['API key', 'Invalid API Key (#err2)'],
+            ['repeated bad key', 'Too many invalid api key attempts, please try again later'],
+            ['daily limit', 'Max daily rate limit reached. 110000 (100%) of 100000 day/limit'],
+            ['shared pool', 'Community Free API limit reached. Resets 2026-06-24 12:00:00 UTC.']
+        ])('Should import nothing and complete the job without retry on a %s refusal', async (_, result) => {
+            const refusal = { status: '0', message: 'NOTOK', result };
 
+            await run({ code: refusal });
             expectNothingImported();
             expect(logger.error).toHaveBeenCalledWith(
                 expect.stringContaining('Scanner code lookup failed for 0x123'),
                 expect.objectContaining({ location: 'jobs.contractProcessing.hasSameCodeOnScanner' })
             );
+
+            jest.clearAllMocks();
+            await run({ source: refusal });
+            expect(axios.get).toHaveBeenCalledTimes(1);
+            expectNothingImported();
+        });
+
+        const httpError = status => Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data: '' } });
+
+        const temporaryFailures = [
+            ['per second rate limit', { status: '0', message: 'NOTOK', result: 'Max calls per sec rate limit reached (3/sec)' }],
+            ['rate limit', { status: '0', message: 'NOTOK', result: 'Max rate limit reached' }],
+            ['server timeout', { status: '0', message: 'NOTOK', result: 'Unexpected err, timeout occurred or server too busy. Please try again later' }],
+            ['request timeout', new Error('timeout of 30000ms exceeded')],
+            ['network error', new Error('getaddrinfo ENOTFOUND api.etherscan.io')],
+            ['HTTP 429', httpError(429)],
+            ['HTTP 502', httpError(502)]
+        ];
+
+        describe.each(['source', 'code'])('temporary failure of the %s lookup', call => {
+            it.each(temporaryFailures)('Should store code and token data, fail the job, then import on retry (%s)', async (_, failure) => {
+                const token = {
+                    isErc20: true,
+                    symbol: 'ETL'
+                };
+
+                await expect(run({ [call]: failure, token })).rejects.toThrow(/Scanner request (failed|refused)/);
+                expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+                expect(db.storeContractData).toHaveBeenCalledTimes(1);
+                expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x123', {
+                    ...storedWithoutScannerData,
+                    patterns: ['erc20'],
+                    tokenSymbol: 'ETL'
+                });
+
+                jest.clearAllMocks();
+                await run({ token });
+                expectImported();
+            });
+        });
+
+        const hidden = { public: false, explorer: { id: 1 } };
+
+        it.each(['31337', '10', null])('Should make no scanner call for a hidden explorer on network %s', async (networkId) => {
+            await run({ workspace: { ...hidden, networkId } });
+
+            expect(axios.get).not.toHaveBeenCalled();
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+
+        it('Should look up a hidden explorer by its network id and import when the code matches', async () => {
+            await run({ workspace: { ...hidden, networkId: '56' } });
+
+            expect(axios.get.mock.calls.map(([url]) => url)).toEqual([SOURCE_URL(56), CODE_URL(56)]);
+            expectImported();
+        });
+
+        it('Should import nothing into a hidden explorer when the code differs', async () => {
+            await run({ workspace: hidden, code: { result: '0xbeef' } });
+
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+            expect(db.storeContractData).toHaveBeenCalledTimes(1);
+        });
+
+        it('Should read the code from the RPC of a hidden explorer when none is stored', async () => {
+            await run({ workspace: hidden, storedCode: null });
+
+            expectImported();
         });
 
         it('Should import nothing when the code could not be read from the explorer RPC', async () => {
