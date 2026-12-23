@@ -228,9 +228,24 @@ describe('workspaceAuth', () => {
             [{ itemsPerPage: '-1' }, { itemsPerPage: '1' }],
             [{ page: '0' }, { page: '1' }],
             [{ page: 'x', itemsPerPage: 'y' }, { page: '1', itemsPerPage: '10' }],
+            [{ page: ['2', '9'], itemsPerPage: ['1000000', '5'] }, { page: '2', itemsPerPage: '100' }],
+            [{ page: { toString: '1' }, itemsPerPage: { toString: '1' } }, { page: '1', itemsPerPage: '10' }],
+            [{ page: [{ toString: '1' }], itemsPerPage: [[{ valueOf: '1' }]] }, { page: '1', itemsPerPage: '10' }],
             [{}, {}]
         ])('normalises %p', async (query, expected) => {
             expect(await normalise(query)).toEqual(expected);
+        });
+
+        it('Should answer a signed-out request that sends a malformed page', async () => {
+            const send = jest.fn();
+            const status = jest.fn(() => ({ send }));
+            const next = jest.fn();
+
+            await workspaceAuth({ headers: {}, body: {}, query: { page: { toString: '1' }, itemsPerPage: { toString: '1' } } }, { locals: {}, status }, next);
+
+            expect(status).toHaveBeenCalledWith(401);
+            expect(send).toHaveBeenCalled();
+            expect(next).not.toHaveBeenCalled();
         });
     });
 });

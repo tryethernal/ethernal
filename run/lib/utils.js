@@ -597,13 +597,26 @@ const sanitizePagination = (page, itemsPerPage, order, options = {}) => {
 };
 
 /**
+ * Reduces a request parameter to a value that is safe to convert to a string. `?page[toString]=1` is parsed into
+ * an object whose conversion throws.
+ * @param {*} value - Parameter, possibly repeated (array) or nested (object)
+ * @returns {string|number|boolean|undefined} The value, the first one if repeated, undefined for an object
+ */
+const toScalarParam = (value) => {
+    while (Array.isArray(value))
+        value = value[0];
+    return typeof value === 'object' ? undefined : value;
+};
+
+/**
  * Bounds, in place, the `page` and `itemsPerPage` a request provides. Absent parameters stay absent so
  * that each route keeps its own default, and values stay strings like any query parameter.
+ * Never throws: it runs before the error handling of the routes.
  * @param {Object} query - Request query
  * @returns {void}
  */
 const boundPaginationParams = (query) => {
-    const { page, itemsPerPage } = sanitizePagination(query.page, query.itemsPerPage);
+    const { page, itemsPerPage } = sanitizePagination(toScalarParam(query.page), toScalarParam(query.itemsPerPage));
     if (query.page !== undefined)
         query.page = String(page);
     if (query.itemsPerPage !== undefined)

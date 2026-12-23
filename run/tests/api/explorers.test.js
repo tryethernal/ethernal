@@ -1265,6 +1265,19 @@ describe(`Signed-in user in ${BASE_URL} routes`, () => {
 
         expect(db.getUserExplorers).toHaveBeenCalledWith(1, undefined, '100', undefined, undefined);
     });
+
+    it('Should answer when the page or page size is malformed, in the query or in the body', async () => {
+        jest.spyOn(db, 'getUserExplorers').mockResolvedValue({ items: [], total: 0 });
+
+        await request.get(`${BASE_URL}?page[toString]=1&itemsPerPage[toString]=1`)
+            .expect(200);
+        await request.get(BASE_URL)
+            .send({ data: { page: { toString: '1' }, itemsPerPage: [{ toString: '1' }] } })
+            .expect(200);
+
+        expect(db.getUserExplorers).toHaveBeenNthCalledWith(1, 1, '1', '10', undefined, undefined);
+        expect(db.getUserExplorers).toHaveBeenNthCalledWith(2, 1, '1', '10', undefined, undefined);
+    });
 });
 
 describe(`GET ${BASE_URL}/plans`, () => {
