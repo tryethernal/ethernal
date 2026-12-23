@@ -116,7 +116,7 @@ If you need additional endpoints or have suggestions for improvements, **pull re
 
 - `make start` – Start or restart Ethernal (with env/config generation)
 - `make stop` – Stop and clean up all containers and networks
-- `make update` – Pull latest images and apply migrations/seeds
+- `make update` – Pull the images of the checked-out release and apply migrations/seeds. To upgrade, check out the new release tag first (`git fetch --tags && git checkout <tag>`)
 - `make nuke` – Remove all containers, volumes, and generated config files (all data will be lost)
 - `make info` – Display connection details and setup URLs
 

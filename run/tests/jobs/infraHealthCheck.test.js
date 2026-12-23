@@ -391,3 +391,45 @@ describe('infraHealthCheck - replication and WAL archiving', () => {
         );
     });
 });
+
+describe('infraHealthCheck - self-hosted', () => {
+    const axios = require('axios');
+    let post, get;
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        process.env.GITHUB_TOKEN = 'token';
+        post = jest.spyOn(axios, 'post').mockResolvedValue({});
+        get = jest.spyOn(axios, 'get').mockResolvedValue({ data: { items: [] } });
+        redis.info.mockResolvedValueOnce('used_memory:99\nmaxmemory:100\n');
+        mockQuery = jest.fn()
+            .mockResolvedValueOnce([[{ '?column?': 1 }]])
+            .mockResolvedValueOnce(replicationRow({ standby_count: '0' }));
+    });
+
+    afterEach(() => {
+        delete process.env.SELF_HOSTED;
+        delete process.env.GITHUB_TOKEN;
+        post.mockRestore();
+        get.mockRestore();
+    });
+
+    it('Should not check replication nor trigger remediation, but still report its own Redis', async () => {
+        process.env.SELF_HOSTED = 'true';
+
+        const result = await infraHealthCheck();
+
+        expect(result.replication.status).toEqual('skipped');
+        expect(mockQuery).toHaveBeenCalledTimes(1);
+        expect(createIncident.mock.calls.map(c => c[0])).toEqual(['Redis memory critical']);
+        expect(post).not.toHaveBeenCalled();
+    });
+
+    it('Hosted: should check replication and dispatch remediation', async () => {
+        const result = await infraHealthCheck();
+
+        expect(result.replication.status).toEqual('degraded');
+        expect(createIncident.mock.calls.map(c => c[0])).toEqual(['Redis memory critical', 'PostgreSQL has no streaming standby']);
+        expect(post).toHaveBeenCalledWith(expect.stringContaining('infra-auto-remediation.yml/dispatches'), expect.anything(), expect.anything());
+    });
+});

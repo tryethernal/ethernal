@@ -3,7 +3,11 @@
     <v-icon color="success" size="64">mdi-check-circle</v-icon>
     <h2 class="my-4">Setup Complete!</h2>
     <div v-if="explorer">
-      <div class="mb-2">
+      <p v-if="isIpInstall" class="mb-2">
+        Your explorer has no public link yet: a server installed on an IP address can't give it one.
+        It needs a domain with wildcard DNS, or a custom domain added in Explorer Settings.
+      </p>
+      <div v-else class="mb-2">
         <span>Your first explorer is now live at:</span>
         <br />
         <a class="font-weight-bold text-primary text-decoration-none" :href="explorerUrl" target="_blank">{{ explorerUrl }}</a>
@@ -57,6 +61,11 @@ const explorerUrl = computed(() => {
   }
   return window.location.origin;
 });
+
+// Explorers are served on a subdomain of the install's address, which an IP address can't have.
+const isIpInstall = computed(() =>
+  /^https:\/\/[^.:/]+\.(\d{1,3}(\.\d{1,3}){3}(:\d+)?|[\da-f]*:[\da-f]*:[\da-f:.]*)$/i.test(explorerUrl.value)
+);
 </script>
 
 <style scoped>

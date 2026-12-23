@@ -16,6 +16,7 @@ const {
     getReplicationLagAlertSeconds,
     getWalArchiveStaleAlertSeconds
 } = require('../lib/env');
+const { isSelfHosted } = require('../lib/flags');
 const { withTimeout } = require('../lib/utils');
 const axios = require('axios');
 
@@ -123,6 +124,13 @@ async function checkReplication() {
         archiveFailureConfirmedByPreviousCheck: null,
         archiveNotProgressing: null
     };
+
+    // Standbys and WAL archiving are part of the hosted service's infrastructure.
+    if (isSelfHosted()) {
+        result.status = 'skipped';
+        result.reason = 'self-hosted instance';
+        return result;
+    }
 
     if (!isReplicationMonitoringEnabled()) {
         result.status = 'skipped';
@@ -357,6 +365,9 @@ async function createEscalationIssue(alertType, details) {
  * @param {string} details - Alert details for the investigation
  */
 async function triggerRemediation(alertType, details) {
+    // Remediation and escalation act on the hosted service's GitHub repository.
+    if (isSelfHosted()) return;
+
     const token = getGithubToken();
     if (!token) {
         logger.warn('GITHUB_TOKEN not set, skipping auto-remediation trigger');

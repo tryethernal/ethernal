@@ -9,7 +9,7 @@ start:
 	else \
 		echo "All environment and config files already exist. Skipping generation."; \
 	fi
-	@echo "Pulling latest images for all services..."
+	@echo "Pulling images for all services..."
 	docker compose -f docker-compose.prod.yml pull
 	@echo "Starting up the application..."
 	docker compose -f docker-compose.prod.yml --env-file .env.docker-compose.prod up -d
@@ -39,9 +39,9 @@ nuke:
 	rm -f Caddyfile
 
 update:
-	@echo "Pulling latest images for all services..."
+	@echo "Pulling images for all services..."
 	docker compose -f docker-compose.prod.yml pull
-	@echo "Recreating containers with latest images..."
+	@echo "Recreating containers..."
 	docker compose -f docker-compose.prod.yml --env-file .env.docker-compose.prod up -d --force-recreate
 	@echo "Waiting for backend container to be healthy..."
 	@docker compose -f docker-compose.prod.yml --env-file .env.docker-compose.prod exec backend sh -c 'until nc -z localhost 8888; do sleep 1; done'
