@@ -11,6 +11,7 @@
  * @property {string} evmVersion - Target EVM version
  * @property {number} runs - Optimizer runs
  * @property {Object} libraries - Linked library addresses
+ * @property {boolean} [exactMatch] - Whether the compiled creation code, metadata hash included, equals the deployment data
  */
 
 'use strict';
@@ -40,6 +41,7 @@ module.exports = (sequelize, DataTypes) => {
     runs: DataTypes.INTEGER,
     libraries: DataTypes.JSON,
     constructorArguments: DataTypes.TEXT,
+    exactMatch: DataTypes.BOOLEAN,
     createdAt: DataTypes.DATE,
     updatedAt: DataTypes.DATE
   }, {

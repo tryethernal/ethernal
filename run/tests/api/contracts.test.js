@@ -212,7 +212,7 @@ describe(`POST ${BASE_URL}/verify`, () => {
             .mockResolvedValueOnce(null)
             .mockResolvedValueOnce(null)
             .mockResolvedValueOnce(null)
-            .mockResolvedValueOnce({ id: 1, verification: {} });
+            .mockResolvedValueOnce({ id: 1, verification: { exactMatch: true } });
 
         request.post(`${BASE_URL}/verify`)
             .send({
@@ -236,7 +236,7 @@ describe(`POST ${BASE_URL}/verify`, () => {
 
     it('Should send back a message if contract already verified', (done) => {
         jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({ id: 1, workspaceId: 1, workspace: { id: 1, public: true } });
-        jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValueOnce({ id: 1, verification: {} });
+        jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValueOnce({ id: 1, verification: { exactMatch: true } });
 
         request.post(`${BASE_URL}/verify`)
             .send({
@@ -312,7 +312,7 @@ describe(`POST ${BASE_URL}/verify`, () => {
                 expect(body).toEqual({
                     status: "1",
                     message: "OK",
-                    result: `1234`
+                    result: expect.any(String)
                 });
                 done();
             });
@@ -347,7 +347,7 @@ describe(`POST ${BASE_URL}/verify`, () => {
                 expect(body).toEqual({
                     status: "1",
                     message: "OK",
-                    result: `1234`
+                    result: expect.any(String)
                 });
                 done();
             });
@@ -807,7 +807,7 @@ describe('Explorer resolution of the verification endpoints', () => {
 
         it('Should reach the verification flow on a <slug>.APP_DOMAIN host', async () => {
             db.getPublicExplorerParamsBySlug.mockResolvedValue(PUBLIC_EXPLORER);
-            db.getContractByWorkspaceId.mockResolvedValue({ id: 1, verification: {} });
+            db.getContractByWorkspaceId.mockResolvedValue({ id: 1, verification: { exactMatch: true } });
 
             const { body } = await request.post(`${BASE_URL}/verify`)
                 .set('X-Forwarded-Host', 'mychain.ethernal.com')
@@ -1036,5 +1036,75 @@ describe('Verification limits', () => {
 
         await aborted;
         server.close();
+    });
+});
+
+describe('Verification status and sources', () => {
+    const redis = require('../../lib/redis');
+    const explorer = { id: 1, userId: 1, workspaceId: 1, workspace: { public: true } };
+    const stored = new Map();
+    const submit = () => request.post(`${BASE_URL}/verify`).query({ apikey: 'mychain' })
+        .send({ sourceCode: 'a', contractaddress: '0x123', compilerversion: 'v1', contractname: 'A', codeformat: 'solidity-single-file' });
+    const statusOf = async (guid) => (await request.get(`${BASE_URL}/verificationStatus`).query({ guid }).expect(200)).body;
+
+    beforeEach(() => {
+        stored.clear();
+        jest.spyOn(redis, 'set').mockImplementation(async (key, value, mode, ttl) => {
+            expect([mode, ttl]).toEqual(['EX', 86400]);
+            stored.set(key, value);
+        });
+        jest.spyOn(redis, 'get').mockImplementation(async key => stored.get(key) || null);
+        jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValue(explorer);
+        jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValue({ id: 7, address: '0x123' });
+    });
+
+    it('Should give each submission its own ID, reported as passed', async () => {
+        processContractVerification.mockResolvedValue({ verificationSucceded: true });
+
+        const first = (await submit()).body;
+        const second = (await submit()).body;
+
+        expect(first.result).not.toEqual(second.result);
+        expect(await statusOf(first.result)).toEqual({ status: '1', message: 'OK', result: 'Pass - Verified' });
+    });
+
+    it('Should report a failed submission as failed', async () => {
+        processContractVerification.mockRejectedValueOnce(new Error('nope'));
+
+        const { body } = await submit();
+
+        expect(body).toEqual({ status: '0', message: 'OK', result: 'Contract verification failed: nope', guid: expect.any(String) });
+        expect(await statusOf(body.guid)).toEqual({ status: '0', message: 'NOTOK', result: 'Fail - Unable to verify' });
+    });
+
+    it.each([['1234'], ['00000000-0000-0000-0000-000000000000'], [undefined]])('Should not report an unknown ID as verified (%s)', async (guid) => {
+        expect(await statusOf(guid)).toEqual({ status: '0', message: 'NOTOK', result: 'Unknown verification ID' });
+    });
+
+    it('Should answer Already Verified when the result may not replace the stored one', async () => {
+        jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValue({ id: 7, verification: { exactMatch: false } });
+        processContractVerification.mockRejectedValueOnce(Object.assign(new Error('This contract is already verified.'), { alreadyVerified: true }));
+
+        const { body } = await submit();
+
+        expect(processContractVerification).toHaveBeenCalled();
+        expect(body).toEqual({ status: '1', message: 'OK', result: 'Already Verified' });
+    });
+
+    const sourceCodeOf = async (sources) => {
+        jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValue({ name: 'A', abi: [], verification: { sources } });
+        const { body } = await request.get(`${BASE_URL}/sourceCode`).query({ apikey: 'mychain', address: '0x123' }).expect(200);
+        return body.result[0].SourceCode;
+    };
+
+    it('Should return a single file as it is', async () => {
+        expect(await sourceCodeOf([{ fileName: 'A.sol', content: 'contract A {}' }])).toEqual('contract A {}');
+    });
+
+    it('Should return every file, in the Etherscan multi file format', async () => {
+        const source = await sourceCodeOf([{ fileName: 'A.sol', content: 'a' }, { fileName: 'B.sol', content: 'b' }]);
+
+        expect(source.startsWith('{{')).toBe(true);
+        expect(JSON.parse(source.slice(1, -1))).toEqual({ language: 'Solidity', sources: { 'A.sol': { content: 'a' }, 'B.sol': { content: 'b' } } });
     });
 });

@@ -12,12 +12,14 @@
  * @route POST /:address/verify - Submit verification request
  */
 
+const crypto = require('crypto');
 const express = require('express');
 const router = express.Router();
 const logger = require('../lib/logger');
 const Lock = require('../lib/lock');
+const redis = require('../lib/redis');
 const db = require('../lib/firebase');
-const { sanitize, sleep } = require('../lib/utils');
+const { sanitize, sleep, withTimeout } = require('../lib/utils');
 const workspaceAuthMiddleware = require('../middlewares/workspaceAuth');
 const authMiddleware = require('../middlewares/auth');
 const ipRateLimit = require('../middlewares/ipRateLimit');
@@ -56,6 +58,47 @@ const clientGone = res => {
             controller.abort();
     });
     return controller.signal;
+};
+
+const STATUS_TTL_SECONDS = 24 * 60 * 60;
+const REDIS_TIMEOUT_MS = 5000;
+const statusKey = guid => `contract-verification-status:${guid}`;
+const ALREADY_VERIFIED = { status: '1', message: 'OK', result: 'Already Verified' };
+
+/**
+ * Keeps the outcome of a submission so that it can be asked for by ID.
+ * @param {'pass'|'fail'} status - Outcome
+ * @returns {Promise<string>} Submission ID
+ */
+const recordStatus = async status => {
+    const guid = crypto.randomUUID();
+    await withTimeout(redis.set(statusKey(guid), status, 'EX', STATUS_TTL_SECONDS), REDIS_TIMEOUT_MS);
+    return guid;
+};
+
+/**
+ * Etherscan-compatible status of a submission.
+ * @param {Object} req - Express request, with the submission ID in `guid`
+ * @param {Object} res - Express response
+ */
+const verificationStatus = async (req, res) => {
+    const { guid } = { ...req.body, ...req.query };
+
+    try {
+        const status = typeof guid === 'string' && guid ? await withTimeout(redis.get(statusKey(guid)), REDIS_TIMEOUT_MS) : null;
+
+        if (status === 'pass')
+            return res.status(200).json({ status: '1', message: 'OK', result: 'Pass - Verified' });
+
+        res.status(200).json({
+            status: '0',
+            message: 'NOTOK',
+            result: status === 'fail' ? 'Fail - Unable to verify' : 'Unknown verification ID'
+        });
+    } catch(error) {
+        logger.error(error.message, { location: 'contracts.verificationStatus', error });
+        res.status(200).json({ status: '0', message: 'NOTOK', result: `Request failed: ${error.message}` });
+    }
 };
 
 router.get('/:address/holderHistory', workspaceAuthMiddleware, holderHistory);
@@ -149,8 +192,15 @@ router.get('/sourceCode', async (req, res) => {
                 message: "KO"
             });
 
+        // Several files are returned as Etherscan does: standard JSON input wrapped in an extra pair of braces
+        const { sources } = contract.verification;
+        const sourceCode = sources.length === 1 ? sources[0].content : `{${JSON.stringify({
+            language: 'Solidity',
+            sources: Object.fromEntries(sources.map(source => [source.fileName, { content: source.content }]))
+        })}}`;
+
         const response = {
-            SourceCode: contract.verification.sources[0].content,
+            SourceCode: sourceCode,
             ABI: contract.abi,
             ContractName: contract.name,
             CompilerVersion: contract.verification.compilerVersion,
@@ -180,6 +230,8 @@ router.post('/verify', verificationLimit({ status: '0', message: 'NOTOK', result
     const data = { ...req.body, ...req.query };
     const signal = clientGone(res);
     let lock;
+    let submitted = false;
+    let verified = false;
 
     try {
         if (!data.sourceCode || !data.contractaddress || !data.compilerversion || !data.contractname)
@@ -205,12 +257,8 @@ router.post('/verify', verificationLimit({ status: '0', message: 'NOTOK', result
         if (!contract)
             throw new Error('Unable to locate contract. Please try running the verification command again.');
 
-        if (contract.verification)
-            return res.status(200).json({
-                status: "1",
-                message: "OK",
-                result: "Already Verified"
-            });
+        if (contract.verification && contract.verification.exactMatch)
+            return res.status(200).json(ALREADY_VERIFIED);
 
         lock = await lockContract(explorer, contract);
 
@@ -221,7 +269,9 @@ router.post('/verify', verificationLimit({ status: '0', message: 'NOTOK', result
             ...params
         }
 
+        submitted = true;
         await processContractVerification(db, payload, { signal });
+        verified = true;
 
         await lock.release();
         lock = null;
@@ -229,35 +279,35 @@ router.post('/verify', verificationLimit({ status: '0', message: 'NOTOK', result
         res.status(200).json({
             status: "1",
             message: "OK",
-            result: "1234"
+            result: await recordStatus('pass')
         });
     } catch(error) {
         if (lock)
             await lock.release();
+        if (error.alreadyVerified)
+            return res.status(200).json(ALREADY_VERIFIED);
         logger.error(error.message, { location: 'post.api.contracts.verify', error, data });
-        res.status(200).json({
+
+        const failure = {
             status: "0",
             message: "OK",
-            result: `Contract verification failed: ${error.message}`
-        });
+            result: verified
+                ? `Contract verified, but its verification status could not be saved: ${error.message}`
+                : `Contract verification failed: ${error.message}`
+        };
+        if (submitted && !verified) {
+            try {
+                failure.guid = await recordStatus('fail');
+            } catch(statusError) {
+                failure.result += ` (its verification status could not be saved: ${statusError.message})`;
+            }
+        }
+        res.status(200).json(failure);
     }
 });
 
-router.get('/verificationStatus', async (req, res) => {
-    res.status(200).json({
-        status: "1",
-        message: "OK",
-        result: "Pass - Verified"
-    });
-});
-
-router.post('/verificationStatus', async (req, res) => {
-    res.status(200).json({
-        status: "1",
-        message: "OK",
-        result: "Pass - Verified"
-    });
-});
+router.get('/verificationStatus', verificationStatus);
+router.post('/verificationStatus', verificationStatus);
 
 router.get('/:address/stats', workspaceAuthMiddleware, async (req, res, next) => {
     const data = req.query;
