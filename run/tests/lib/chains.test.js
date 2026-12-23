@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Tests of the chain list check: which installs apply it, and which chains it refuses.
+ */
 const axios = require('axios');
 const { isChainAllowed } = require('../../lib/chains');
 

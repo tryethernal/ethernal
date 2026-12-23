@@ -1,3 +1,5 @@
+.DEFAULT_GOAL := start
+
 # An install made before the Caddy settings had their own file must move them there first (README, "Upgrading").
 # Checked before anything is stopped: Docker would otherwise create an empty directory in place of the file.
 check-caddyfile:

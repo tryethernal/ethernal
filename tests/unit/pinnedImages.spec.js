@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Checks that the self-hosted compose file runs the images of the current release.
+ */
 import { readFileSync } from 'node:fs';
 import { version } from '../../package.json';
 
