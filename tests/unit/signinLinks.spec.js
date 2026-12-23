@@ -19,7 +19,7 @@ const sourceFiles = (directory) => readdirSync(path.join(ROOT, directory), { wit
     return /\.(js|vue|ts|html)$/.test(entry.name) ? [file] : [];
 });
 
-const PUTS_IN_ADDRESS = /apiToken=|\.(set|append)\(\s*['"`]apiToken['"`]/;
+const PUTS_IN_ADDRESS = /apiToken=|\.(set|append)\(\s*['"`]apiToken['"`]|URLSearchParams\(\s*\{[^}]*\bapiToken\b/;
 const READS_FROM_ADDRESS = /query\??\.apiToken|query\[\s*['"`]apiToken|(params|searchParams|URLSearchParams\([^)]*\))\.get\(\s*['"`]apiToken|\{[^{}]*\bapiToken\b[^{}]*\}\s*=\s*[\w.$]*query\b/;
 
 const files = [...sourceFiles('src'), ...sourceFiles('run')];
