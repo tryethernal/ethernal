@@ -4,8 +4,11 @@
         <v-card-title class="text-h5">Transfer {{ options.token?.attributes?.name || '' }}</v-card-title>
         <v-form v-model="validForm">
             <v-card-text>
-                <v-alert class="mb-3" density="compact" type="success" v-if="successMessage" v-html="successMessage"></v-alert>
-                <v-alert class="mb-3" density="compact" type="error" v-if="errorMessage" v-html="errorMessage"></v-alert>
+                <v-alert class="mb-3" density="compact" type="success" :icon="false" v-if="successMessage">
+                    {{ successMessage }}
+                    <a v-if="sentHash" :href="`/transaction/${sentHash}`">{{ sentHash }}</a>
+                </v-alert>
+                <v-alert class="mb-3" density="compact" type="error" v-if="errorMessage" v-text="String(errorMessage)"></v-alert>
                 <v-alert class="mb-3" density="compact" type="warning" v-if="invalidOwner && isPublicExplorer">The connected account is not the owner of this token.</v-alert>
                 <v-alert class="mb-3" density="compact" v-if="!successMessage && !errorMessage && !isPublicExplorer && !invalidOwner" type="info">This will only work if your node supports <code>hardhat_impersonateAccount</code> or <code>evm_unlockUnknownAccount</code>.</v-alert>
 
@@ -61,6 +64,7 @@ const dialog = ref(false);
 const validForm = ref(false);
 const errorMessage = ref(null);
 const successMessage = ref(null);
+const sentHash = ref(null);
 const loading = ref(false);
 const transaction = ref({ receipt: {} });
 const didTransfer = ref(false);
@@ -97,13 +101,17 @@ function transferWithInjectedWallet() {
         connector: wagmiConnector.value,
         account: connectedAddress.value
     })
-    .then(hash => successMessage.value = `Transfer transaction sent: <a class="white--text" href="/transaction/${hash}">${hash}</a>`)
+    .then(hash => {
+        successMessage.value = 'Transfer transaction sent:';
+        sentHash.value = hash;
+    })
     .catch(console.error);
 }
 
 function transferToken() {
     loading.value = true;
     successMessage.value = null;
+    sentHash.value = null;
     errorMessage.value = null;
     // Use options.value for all transfer context
     $server.impersonateAccount(rpcServer.value, options.value.token.owner)
@@ -158,6 +166,7 @@ function reset() {
     didTransfer.value = false;
     recipient.value = null;
     successMessage.value = null;
+    sentHash.value = null;
     errorMessage.value = null;
     loading.value = false;
     dialog.value = false;

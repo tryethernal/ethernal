@@ -85,6 +85,7 @@ export default {
     getErc721TokenByIndex: vi.fn(),
     getExplorerBilling: vi.fn(),
     getFaucetBalance: vi.fn(),
+    requestFaucetToken: vi.fn(),
     getFaucetRequestVolume: vi.fn(),
     getFaucetTokenVolume: vi.fn(),
     getFaucetPrivateKey: vi.fn(),

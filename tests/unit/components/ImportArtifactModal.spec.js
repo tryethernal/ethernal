@@ -44,6 +44,21 @@ describe('ImportArtifactModal.vue', () => {
         expect(wrapper.html()).toMatchSnapshot();
     });
 
+    it('Should show markup in an import error as text', async () => {
+        const markup = '<img src=x onerror="mark()">';
+        vi.spyOn(server, 'syncContractData').mockRejectedValueOnce(markup);
+        const wrapper = mount(ImportArtifactModal);
+        await wrapper.setData({ dialog: true });
+
+        await wrapper.find('#updateContract').trigger('click');
+        await new Promise(process.nextTick);
+        await wrapper.vm.$nextTick();
+
+        const alert = wrapper.findComponent({ name: 'VAlert' });
+        expect(alert.text()).toEqual(markup);
+        expect(alert.find('img').exists()).toBe(false);
+    });
+
     it('Should let the user upload a file containing contract metadata', async () => {
         const wrapper = mount(ImportArtifactModal);
         await wrapper.setData({ dialog: true });

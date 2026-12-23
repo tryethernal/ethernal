@@ -32,7 +32,7 @@
                 <v-alert v-if="successMessage" density="compact" variant="tonal" type="success" :text="successMessage"></v-alert>
                 <v-alert v-if="errorMessage" density="compact" variant="tonal" type="error">
                     <template v-slot:text>
-                        <span v-html="errorMessage"></span>
+                        <span>{{ errorMessage }}</span>
                     </template>
                 </v-alert>
                 <v-data-table

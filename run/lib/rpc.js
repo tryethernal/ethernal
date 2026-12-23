@@ -6,6 +6,7 @@
  */
 
 const ethers = require('ethers');
+const WebSocket = require('ws');
 const LRUCache = require('lru-cache');
 const { Token, CurrencyAmount, TradeType, Percent } = require('@uniswap/sdk-core');
 const { Pair, Trade, Route } = require('@uniswap/v2-sdk');
@@ -178,6 +179,46 @@ const getProvider = function(url, timeout) {
         providers[cacheKey] = new provider(connectionInfo);
     }
     return providers[cacheKey];
+};
+
+/**
+ * Reads the network ID of a websocket RPC over a connection of its own, closed when the call ends.
+ * Meant for one-off checks: it never reads or fills the provider cache.
+ *
+ * @param {string} url - ws or wss RPC endpoint URL
+ * @returns {Promise<number>} Network ID
+ * @throws {Error} If the URL is not allowed, or the RPC cannot be queried in time
+ */
+const fetchWebSocketNetworkId = async (url) => {
+    guardRpcUrl(url);
+
+    const socket = new WebSocket(url);
+    const send = (method) => socket.send(JSON.stringify({ jsonrpc: '2.0', id: method, method, params: [] }));
+
+    try {
+        return await withTimeout(new Promise((resolve, reject) => {
+            socket.on('error', reject);
+            socket.on('close', () => reject(new Error('Connection closed')));
+            socket.on('open', () => send('eth_chainId'));
+            socket.on('message', (data) => {
+                try {
+                    const { id, result, error } = JSON.parse(data);
+                    if (id !== 'eth_chainId' && id !== 'net_version')
+                        return; // Not an answer to our requests, e.g. a notification sent on connect
+                    if (result !== undefined)
+                        resolve(ethers.BigNumber.from(result).toNumber());
+                    else if (id === 'eth_chainId')
+                        send('net_version'); // Same fallback as ethers' network detection
+                    else
+                        reject(new Error((error && error.message) || 'Invalid RPC response'));
+                } catch (parsingError) {
+                    reject(parsingError);
+                }
+            });
+        }));
+    } finally {
+        socket.terminate();
+    }
 };
 
 /**
@@ -927,6 +968,7 @@ module.exports = {
     Tracer: Tracer,
     ProviderConnector: ProviderConnector,
     getProvider: getProvider,
+    fetchWebSocketNetworkId: fetchWebSocketNetworkId,
     ERC721Connector: ERC721Connector,
     WalletConnector: WalletConnector,
     DexConnector: DexConnector,

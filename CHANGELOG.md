@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.41] - 2026-12-23
+### Changed
+- NFT names and images are loaded from public addresses over a direct connection on every install: self-hosted servers that only reach the internet through a proxy no longer load them
+- Self-hosted servers no longer accept RPC URLs on link-local addresses (169.254.0.0/16, fe80::/10)
+- SVG images of NFTs no longer load outside resources, and interactive NFTs are limited
+- NFT images served as a generic file type, or wrapped in other HTML, show a placeholder
+- Updated the websocket library
+
+### Fixed
+- NFT images show in the token transfer list
+- Checking a websocket RPC closes its connection when the check ends
+
 ## [5.19.40] - 2026-12-23
 ### Changed
 - Contract verification runs in a separate process, with limits on time, memory and number of attempts

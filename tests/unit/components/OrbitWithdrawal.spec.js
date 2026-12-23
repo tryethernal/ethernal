@@ -186,6 +186,17 @@ describe('OrbitWithdrawal.vue', () => {
         expect(wrapper.html()).toMatchSnapshot();
     });
 
+    it('Should show markup in a claim error as text', async () => {
+        const wrapper = mount(OrbitWithdrawal, { global: { stubs } });
+        await flushPromises();
+
+        await wrapper.vm.onClaimError('<img src=x onerror="mark()">');
+
+        const alert = wrapper.findComponent({ name: 'VAlert' });
+        expect(alert.text()).toEqual('Error while claiming withdrawal: <img src=x onerror="mark()">');
+        expect(alert.find('img').exists()).toBe(false);
+    });
+
     it('Should show error message after claim error', async () => {
         mockRoute.query = { search: '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' };
         

@@ -58,60 +58,7 @@ exports[`ERC721Token.vue > Should load & display an erc721 token 1`] = `
         </div>
         <!---->
         <!---->
-        <div data-v-d69d0b79="" class="fill ma-1"><svg id="luchador1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-            <style>
-              #luchador1 .lucha-base {
-                fill: #f7c23c;
-              }
-
-              #luchador1 .lucha-alt {
-                fill: #e0369f;
-              }
-
-              #luchador1 .lucha-eyes {
-                fill: #339842;
-              }
-
-              #luchador1 .lucha-skin {
-                fill: #50270e;
-              }
-
-              #luchador1 .lucha-breathe {
-                animation: 0.5s lucha-breathe infinite alternate ease-in-out;
-              }
-
-              @keyframes lucha-breathe {
-                from {
-                  transform: translateY(0px);
-                }
-
-                to {
-                  transform: translateY(1%);
-                }
-              }
-            </style>
-            <g class="lucha-breathe">
-              <path class="lucha-skin" d="M22 12v-1h-1v-1h-1V9h-1V5h-1V3h-1V2h-1V1h-1V0H9v1H8v1H7v1H6v2H5v4H4v1H3v1H2v1H1v8h4v-1h1v-2H5v-3h1v1h1v1h1v2h8v-2h1v-1h1v-1h1v3h-1v2h1v1h4v-8z"></path>
-              <path class="lucha-base" d="M15 9v9h1V9zM8 10v8h1V9H8z"></path>
-              <path d="M8 10v8h1V9H8zM15 9v9h1V9z" fill="#000" opacity=".15"></path>
-              <path class="lucha-base" d="M5 16H1v3h4v-1h1v-1H5zM22 16h-3v1h-1v1h1v1h4v-3z"></path>
-              <path class="lucha-alt" d="M3 16H1v1h4v-1H4zM22 16h-3v1h4v-1z"></path>
-              <path class="lucha-base" d="M18 5V3h-1V2h-1V1h-1V0H9v1H8v1H7v1H6v2H5v5h1v2h1v1h1v1h1v1h6v-1h1v-1h1v-1h1v-2h1V5z"></path>
-              <g class="lucha-alt">
-                <path d="M11 2h2V1h1V0h-4v1h1zM6 10v2h1v-1h1v-1H7zM17 10h-1v1h1v1h1v-2z"></path>
-                <path d="M16 3h1V2h-1V1h-1v1h-1v1h-1v1h-2V3h-1V2H9V1H8v1H7v1h1v1h1v1h1v1h1v9h2V6h1V5h1V4h1z"></path>
-              </g>
-              <path fill="#FFF" d="M9 6H6v3h4V6zM17 6h-3v3h4V6z"></path>
-              <path class="lucha-eyes" d="M16 6h-2v3h3V6zM8 6H7v3h3V6H9z"></path>
-              <path fill="#FFF" d="M7 6h1v1H7zM16 6h1v1h-1z" opacity=".4"></path>
-              <path fill="#000" d="M15 7h1v1h-1zM8 7h1v1H8z"></path>
-              <path class="lucha-skin" d="M14 10H9v3h6v-3z"></path>
-              <path fill="#000" opacity=".9" d="M13 11h-3v1h4v-1z"></path>
-            </g>
-            <path class="lucha-skin" d="M16 23v-6H8v6H7v1h4v-4h2v4h4v-1z"></path>
-            <path class="lucha-base" d="M15 17H8v1h1v1h2v1h2v-1h2v-1h1v-1z"></path>
-            <path class="lucha-base" d="M9 21H8v2H7v1h4v-3h-1zM16 23v-2h-3v3h4v-1z"></path>
-          </svg></div>
+        <div data-v-d69d0b79="" class="fill ma-1"><img data-v-d69d0b79="" src="data:image/svg+xml;charset=utf-8,%3Csvg%20id%3D%22luchador1%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cstyle%3E%23luchador1%20.lucha-base%20%7B%20fill%3A%20%23f7c23c%3B%20%7D%20%23luchador1%20.lucha-alt%20%7B%20fill%3A%20%23e0369f%3B%20%7D%20%23luchador1%20.lucha-eyes%20%7B%20fill%3A%20%23339842%3B%20%7D%20%23luchador1%20.lucha-skin%20%7B%20fill%3A%20%2350270e%3B%20%7D%20%23luchador1%20.lucha-breathe%20%7B%20animation%3A%200.5s%20lucha-breathe%20infinite%20alternate%20ease-in-out%3B%20%7D%20%40keyframes%20lucha-breathe%20%7B%20from%20%7B%20transform%3A%20translateY(0px)%3B%20%7D%20to%20%7B%20transform%3A%20translateY(1%25)%3B%20%7D%20%7D%3C%2Fstyle%3E%3Cg%20class%3D%22lucha-breathe%22%3E%3Cpath%20class%3D%22lucha-skin%22%20d%3D%22M22%2012v-1h-1v-1h-1V9h-1V5h-1V3h-1V2h-1V1h-1V0H9v1H8v1H7v1H6v2H5v4H4v1H3v1H2v1H1v8h4v-1h1v-2H5v-3h1v1h1v1h1v2h8v-2h1v-1h1v-1h1v3h-1v2h1v1h4v-8z%22%2F%3E%3Cpath%20class%3D%22lucha-base%22%20d%3D%22M15%209v9h1V9zM8%2010v8h1V9H8z%22%2F%3E%3Cpath%20d%3D%22M8%2010v8h1V9H8zM15%209v9h1V9z%22%20fill%3D%22%23000%22%20opacity%3D%22.15%22%2F%3E%3Cpath%20class%3D%22lucha-base%22%20d%3D%22M5%2016H1v3h4v-1h1v-1H5zM22%2016h-3v1h-1v1h1v1h4v-3z%22%2F%3E%3Cpath%20class%3D%22lucha-alt%22%20d%3D%22M3%2016H1v1h4v-1H4zM22%2016h-3v1h4v-1z%22%2F%3E%3Cpath%20class%3D%22lucha-base%22%20d%3D%22M18%205V3h-1V2h-1V1h-1V0H9v1H8v1H7v1H6v2H5v5h1v2h1v1h1v1h1v1h6v-1h1v-1h1v-1h1v-2h1V5z%22%2F%3E%3Cg%20class%3D%22lucha-alt%22%3E%3Cpath%20d%3D%22M11%202h2V1h1V0h-4v1h1zM6%2010v2h1v-1h1v-1H7zM17%2010h-1v1h1v1h1v-2z%22%2F%3E%3Cpath%20d%3D%22M16%203h1V2h-1V1h-1v1h-1v1h-1v1h-2V3h-1V2H9V1H8v1H7v1h1v1h1v1h1v1h1v9h2V6h1V5h1V4h1z%22%2F%3E%3C%2Fg%3E%3Cpath%20fill%3D%22%23FFF%22%20d%3D%22M9%206H6v3h4V6zM17%206h-3v3h4V6z%22%2F%3E%3Cpath%20class%3D%22lucha-eyes%22%20d%3D%22M16%206h-2v3h3V6zM8%206H7v3h3V6H9z%22%2F%3E%3Cpath%20fill%3D%22%23FFF%22%20d%3D%22M7%206h1v1H7zM16%206h1v1h-1z%22%20opacity%3D%22.4%22%2F%3E%3Cpath%20fill%3D%22%23000%22%20d%3D%22M15%207h1v1h-1zM8%207h1v1H8z%22%2F%3E%3Cpath%20class%3D%22lucha-skin%22%20d%3D%22M14%2010H9v3h6v-3z%22%2F%3E%3Cpath%20fill%3D%22%23000%22%20opacity%3D%22.9%22%20d%3D%22M13%2011h-3v1h4v-1z%22%2F%3E%3C%2Fg%3E%3Cpath%20class%3D%22lucha-skin%22%20d%3D%22M16%2023v-6H8v6H7v1h4v-4h2v4h4v-1z%22%2F%3E%3Cpath%20class%3D%22lucha-base%22%20d%3D%22M15%2017H8v1h1v1h2v1h2v-1h2v-1h1v-1z%22%2F%3E%3Cpath%20class%3D%22lucha-base%22%20d%3D%22M9%2021H8v2H7v1h4v-3h-1zM16%2023v-2h-3v3h4v-1z%22%2F%3E%3C%2Fsvg%3E" class="token-svg"></div>
         <!---->
         <!----><span class="v-card__underlay"></span>
       </div>
