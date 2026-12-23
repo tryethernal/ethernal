@@ -58,11 +58,11 @@
                                     </div>
                                     <div class="mock-field">
                                         <div class="mock-field-label">OptimismPortal Address</div>
-                                        <div class="mock-field-input">0x49048044D57e1C92A77f79988d21Fa8fAF36F97B</div>
+                                        <div class="mock-field-input">0x49048044D57e1C92A77f79988d21Fa8fAF74E97e</div>
                                     </div>
                                     <div class="mock-field">
                                         <div class="mock-field-label">Batch Inbox Address</div>
-                                        <div class="mock-field-input">0xFF00000000000000000000000000000008453</div>
+                                        <div class="mock-field-input">0xFf00000000000000000000000000000000008453</div>
                                     </div>
                                     <div class="mock-settings-btn">Create Configuration</div>
                                 </div>
@@ -166,7 +166,7 @@
                         <div class="step-number">3</div>
                         <div>
                             <h3 style="color: var(--text-primary); font-weight: 600; margin-bottom: 4px;">Configure OP Stack bridge monitoring</h3>
-                            <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6;">Enter your OptimismPortal (<code class="code-inline">0x49048044D57e1C92A77f79988d21Fa8fAF36F97B</code>) and Batch Inbox addresses. Ethernal starts monitoring deposits, withdrawals, and batches automatically.</p>
+                            <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6;">Enter your OptimismPortal (<code class="code-inline">0x49048044D57e1C92A77f79988d21Fa8fAF74E97e</code>) and Batch Inbox addresses. Ethernal starts monitoring deposits, withdrawals, and batches automatically.</p>
                         </div>
                     </div>
                     <div class="setup-step">
@@ -379,7 +379,7 @@ useHead({
                 "step": [
                     { "@type": "HowToStep", "name": "Create a workspace", "text": "Sign up at app.tryethernal.com and create a new workspace with Public Explorer type." },
                     { "@type": "HowToStep", "name": "Connect your Base RPC", "text": "Paste your Base RPC endpoint (e.g. https://mainnet.base.org) into the workspace settings." },
-                    { "@type": "HowToStep", "name": "Configure OP Stack bridge", "text": "Enter the OptimismPortal (0x49048044D57e1C92A77f79988d21Fa8fAF36F97B) and Batch Inbox addresses." },
+                    { "@type": "HowToStep", "name": "Configure OP Stack bridge", "text": "Enter the OptimismPortal (0x49048044D57e1C92A77f79988d21Fa8fAF74E97e) and Batch Inbox addresses." },
                     { "@type": "HowToStep", "name": "Go live", "text": "Point your custom domain to your Ethernal workspace. Your explorer is live." }
                 ]
             })
