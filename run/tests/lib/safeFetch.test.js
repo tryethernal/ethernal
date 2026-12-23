@@ -4,6 +4,7 @@
 
 const dns = require('dns');
 const http = require('http');
+const net = require('net');
 
 // What the machine's resolver would answer, set per test. Installed before the module under test is loaded.
 const realLookup = dns.lookup;
@@ -46,6 +47,8 @@ describe('safeFetch', () => {
         process.env.NODE_ENV = originalEnv.NODE_ENV;
         server.close(done);
     });
+
+    afterEach(() => { jest.restoreAllMocks(); });
 
     beforeEach(() => {
         delete process.env.SELF_HOSTED;
@@ -134,8 +137,71 @@ describe('safeFetch', () => {
         });
     });
 
-    describe('when the guard is off (self-hosted)', () => {
-        beforeEach(() => { process.env.SELF_HOSTED = 'true'; });
+    describe('on self-hosted installs', () => {
+        beforeEach(() => {
+            process.env.SELF_HOSTED = 'true';
+            process.env.NODE_ENV = 'production';
+        });
+
+        it.each([
+            ['loopback', () => `http://127.0.0.1:${port}/meta`],
+            ['a private address', () => 'http://192.168.1.10/meta'],
+            ['a link-local address', () => 'http://169.254.169.254/meta'],
+            ['a container name', () => 'http://redis/meta']
+        ])('Should refuse %s without connecting', async (_, getUrl) => {
+            const spy = jest.spyOn(require('axios'), 'get');
+
+            expect(await fetchMetadata(getUrl())).toEqual({});
+            expect(spy).not.toHaveBeenCalled();
+            spy.mockRestore();
+        });
+
+        it('Should refuse a name that resolves to a private address', async () => {
+            dnsAnswers['nft.example.com'] = ['127.0.0.1'];
+
+            expect(await fetchMetadata(`http://nft.example.com:${port}/meta`)).toEqual({});
+            expect(hits).toEqual([]);
+        });
+
+        it('Should refuse a redirect to a private address', async () => {
+            const spy = jest.spyOn(require('axios'), 'get')
+                .mockResolvedValueOnce({ status: 302, headers: { location: `http://127.0.0.1:${port}/meta` }, data: '' });
+
+            expect(await fetchMetadata('https://meta.example.com/1.json')).toEqual({});
+            expect(hits).toEqual([]);
+            spy.mockRestore();
+        });
+
+        it('Should refuse a redirect to a name that resolves to a private address', async () => {
+            dnsAnswers['nft.example.com'] = ['127.0.0.1'];
+            const spy = jest.spyOn(require('axios'), 'get')
+                .mockResolvedValueOnce({ status: 302, headers: { location: `http://nft.example.com:${port}/meta` }, data: '' });
+
+            expect(await fetchMetadata('https://meta.example.com/1.json')).toEqual({});
+            expect(hits).toEqual([]);
+            spy.mockRestore();
+        });
+
+        it.each([
+            ['a public URL', 'https://meta.example.com/1.json'],
+            ['an IPFS gateway URL', 'https://ipfs.io/ipfs/QmTokenHash/1.json']
+        ])('Should fetch %s, checking DNS answers', async (_, url) => {
+            const spy = jest.spyOn(require('axios'), 'get').mockResolvedValue({ status: 200, headers: {}, data: { name: 'Token' } });
+
+            expect(await fetchMetadata(url)).toEqual({ name: 'Token' });
+            expect(spy.mock.calls[0][1].httpsAgent.options.lookup).toEqual(expect.any(Function));
+            spy.mockRestore();
+        });
+    });
+
+    describe('in development', () => {
+        beforeEach(() => { process.env.NODE_ENV = 'development'; });
+
+        it('Should fetch a private address on a self-hosted install too', async () => {
+            process.env.SELF_HOSTED = 'true';
+
+            expect(await fetchMetadata(`http://127.0.0.1:${port}/meta`)).toEqual({ name: 'Token' });
+        });
 
         it('Should fetch a private address', async () => {
             expect(await fetchMetadata(`http://127.0.0.1:${port}/meta`)).toEqual({ name: 'Token' });
@@ -183,4 +249,102 @@ describe('safeFetch', () => {
             expect(await fetchMetadata(`http://127.0.0.1:${port}/meta`)).toEqual({});
         });
     });
+
+    describe.each([['hosted', undefined], ['self-hosted', 'true']])('URLs that URL parsers read differently (%s)', (_, selfHosted) => {
+        let connections, connectSpy;
+        const countConnection = () => connections++;
+
+        beforeEach(() => {
+            if (selfHosted) process.env.SELF_HOSTED = selfHosted;
+            process.env.NODE_ENV = 'production';
+            dnsAnswers = { localhost: ['127.0.0.1'], redis: ['127.0.0.1'], 'priv.example.test': ['127.0.0.1'] };
+            connections = 0;
+            server.on('connection', countConnection);
+            // These forms dial the default port, where a test cannot listen: send those dials to the local server
+            const connect = net.Socket.prototype.connect;
+            connectSpy = jest.spyOn(net.Socket.prototype, 'connect').mockImplementation(function(...args) {
+                const options = Array.isArray(args[0]) ? args[0][0] : args[0];
+                if (Number(options.port) === 80)
+                    options.port = port;
+                return connect.apply(this, args);
+            });
+        });
+
+        afterEach(() => {
+            connectSpy.mockRestore();
+            server.off('connection', countConnection);
+        });
+
+        const urls = [
+            ...['\'', '"', ';', '`', '{', '}', '%7b'].map(character => `http://127.0.0.1${character}.example.com/a`),
+            'http://redis;.example.com/a',
+            'http://priv.example.test;.example.com/a',
+            'http:///pub.example.com/a',
+            'http:///8.8.8.8/a'
+        ];
+
+        it.each(urls)('Should not connect for %s', async (url) => {
+            expect(await fetchMetadata(url, { timeout: 2000 })).toEqual({});
+            expect(connections).toEqual(0);
+        });
+
+        it.each(urls.filter(url => !url.startsWith('http:///')))('Should not connect for a redirect to %s', async (location) => {
+            const spy = jest.spyOn(require('axios'), 'get')
+                .mockResolvedValueOnce({ status: 302, headers: { location }, data: '' });
+
+            expect(await fetchMetadata('https://meta.example.com/1.json', { timeout: 2000 })).toEqual({});
+            expect(spy).toHaveBeenCalledTimes(2);
+            expect(connections).toEqual(0);
+            spy.mockRestore();
+        });
+    });
+
+    describe.each([['hosted', undefined], ['self-hosted', 'true']])('with a proxy in the environment (%s)', (_, selfHosted) => {
+        const proxyVariables = ['http_proxy', 'HTTP_PROXY'];
+        let proxy, proxied, saved;
+
+        beforeAll(done => {
+            proxy = http.createServer((req, res) => {
+                proxied.push(req.url);
+                res.end(JSON.stringify({ name: 'From the proxy' }));
+            });
+            proxy.listen(0, '127.0.0.1', done);
+        });
+        afterAll(done => { proxy.close(done); });
+
+        beforeEach(() => {
+            if (selfHosted) process.env.SELF_HOSTED = selfHosted;
+            process.env.NODE_ENV = 'production';
+            proxied = [];
+            saved = proxyVariables.map(name => process.env[name]);
+            proxyVariables.forEach(name => { process.env[name] = `http://127.0.0.1:${proxy.address().port}`; });
+        });
+        afterEach(() => {
+            proxyVariables.forEach((name, i) => {
+                if (saved[i] === undefined) delete process.env[name]; else process.env[name] = saved[i];
+            });
+        });
+
+        it('Should fetch a public URL directly', async () => {
+            // A public name, checked as such, then served by the local server
+            dnsAnswers['nft.example.com'] = ['8.8.8.8'];
+            const connect = net.Socket.prototype.connect;
+            jest.spyOn(net.Socket.prototype, 'connect').mockImplementation(function(...args) {
+                const options = Array.isArray(args[0]) ? args[0][0] : args[0];
+                const { lookup } = options;
+                if (options.host === 'nft.example.com')
+                    options.lookup = (host, lookupOptions, callback) => lookup(host, lookupOptions, error => {
+                        if (error) return callback(error);
+                        if (lookupOptions.all) return callback(null, [{ address: '127.0.0.1', family: 4 }]);
+                        callback(null, '127.0.0.1', 4);
+                    });
+                return connect.apply(this, args);
+            });
+
+            expect(await fetchMetadata(`http://nft.example.com:${port}/meta`)).toEqual({ name: 'Token' });
+            expect(hits).toEqual(['/meta']);
+            expect(proxied).toEqual([]);
+        });
+    });
 });
+
