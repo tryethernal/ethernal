@@ -282,7 +282,9 @@ module.exports = (sequelize, DataTypes) => {
             if (workspace.public) {
                 // A block that is not counted against the plan's allowance (see Workspace#safeCreatePartialBlock) is not billed either
                 const skipBillingQuota = options.skipBillingQuota ? { skipBillingQuota: true } : {};
-                await enqueue('removeStalledBlock', `removeStalledBlock-${this.id}`, { blockId: this.id, workspaceId: this.workspaceId, ...skipBillingQuota }, null, null, STALLED_BLOCK_REMOVAL_DELAY);
+                // No ID: the block was already stored and the insert was skipped, its jobs were queued back then
+                if (this.id)
+                    await enqueue('removeStalledBlock', `removeStalledBlock-${this.id}`, { blockId: this.id, workspaceId: this.workspaceId, ...skipBillingQuota }, null, null, STALLED_BLOCK_REMOVAL_DELAY);
 
                 if (isTracingEnabled(workspace.tracing) && workspace.tracing != 'hardhat') {
                     // Skip transaction trace job creation in afterCreate hook when running within safeCreatePartialBlock
@@ -310,7 +312,8 @@ module.exports = (sequelize, DataTypes) => {
                     await enqueue('integrityCheck', `integrityCheck-${this.workspaceId}`, { workspaceId: this.workspaceId });
                 }
 
-                return enqueue('processBlock', `processBlock-${this.id}`, { blockId: this.id, workspaceId: this.workspaceId });
+                if (this.id)
+                    return enqueue('processBlock', `processBlock-${this.id}`, { blockId: this.id, workspaceId: this.workspaceId });
             }
         };
 
