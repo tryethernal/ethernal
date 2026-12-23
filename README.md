@@ -112,11 +112,29 @@ If you need additional endpoints or have suggestions for improvements, **pull re
 
 ---
 
+## ⬆️ Upgrading
+
+```bash
+git fetch --tags
+git checkout <tag>   # the release you want
+make update
+```
+
+Your Caddy (web server) settings are in `Caddyfile.selfhosted`, which upgrades leave untouched.
+
+**One time only, if you have no `Caddyfile.selfhosted` file:** your install was made by an earlier release, which wrote your settings over the repository's `Caddyfile` (`git status` shows it as modified). Move them to their own file before the commands above:
+
+```bash
+test -e Caddyfile.selfhosted || cp Caddyfile Caddyfile.selfhosted && git checkout -- Caddyfile
+```
+
+---
+
 ## 🛠️ Useful Makefile Commands
 
 - `make start` – Start or restart Ethernal (with env/config generation)
 - `make stop` – Stop and clean up all containers and networks
-- `make update` – Pull the images of the checked-out release and apply migrations/seeds. To upgrade, check out the new release tag first (`git fetch --tags && git checkout <tag>`)
+- `make update` – Pull the images of the checked-out release and apply migrations/seeds (see "Upgrading" above)
 - `make nuke` – Remove all containers, volumes, and generated config files (all data will be lost)
 - `make info` – Display connection details and setup URLs
 

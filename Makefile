@@ -1,4 +1,12 @@
-start:
+# An install made before the Caddy settings had their own file must move them there first (README, "Upgrading").
+# Checked before anything is stopped: Docker would otherwise create an empty directory in place of the file.
+check-caddyfile:
+	@if [ -f run/.env.prod ] && [ -f pm2-server/.env.prod ] && [ -f .env.docker-compose.prod ] && [ ! -f Caddyfile.selfhosted ]; then \
+		echo "Caddyfile.selfhosted is missing. Follow the \"Upgrading\" section of README.md, then run this again."; \
+		exit 1; \
+	fi
+
+start: check-caddyfile
 	@if [ -n "$$(docker compose -f docker-compose.prod.yml ps -q)" ]; then \
 		echo "Stopping and removing running containers..."; \
 		docker compose -f docker-compose.prod.yml --env-file .env.docker-compose.prod down --remove-orphans; \
@@ -36,9 +44,9 @@ nuke:
 	rm -f run/.env.prod pm2-server/.env.prod
 	rm -f .env.docker-compose.prod .env.postgres.prod .env.soketi.prod
 	rm -f pgbouncer/.env.pgbouncer.prod pgbouncer/userlist.txt pgbouncer/pgbouncer.ini
-	rm -f Caddyfile
+	rm -f Caddyfile.selfhosted
 
-update:
+update: check-caddyfile
 	@echo "Pulling images for all services..."
 	docker compose -f docker-compose.prod.yml pull
 	@echo "Recreating containers..."
