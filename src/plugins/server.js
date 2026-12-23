@@ -364,7 +364,7 @@ export default {
                 if (isPublicExplorerPage(explorerStore) && anonymizeWorkspaceRequest(config))
                     return config;
 
-                const apiToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                const apiToken = localStorage.getItem('apiToken');
                 if (apiToken)
                     config.headers['Authorization'] = `Bearer ${apiToken}`;
                 return config;
@@ -1265,6 +1265,16 @@ export default {
             signIn(email, password, explorerToken) {
                 const resource = `${envStore.apiRoot}/api/users/signin`;
                 return axios.post(resource, { email, password, explorerToken });
+            },
+
+            createSigninHandoff() {
+                const resource = `${envStore.apiRoot}/api/users/signinHandoff`;
+                return axios.post(resource);
+            },
+
+            exchangeSigninHandoff() {
+                const resource = `${envStore.apiRoot}/api/users/signinHandoff/exchange`;
+                return axios.post(resource);
             },
 
             /**

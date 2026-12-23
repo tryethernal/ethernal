@@ -231,9 +231,24 @@ const resetEmail = () => {
     errorMessage.value = null;
 }
 
-const goToExplorer = () => {
-    document.location.href = `//app.${envStore.mainDomain}/auth?apiToken=${userStore.apiToken}&path=/explorers/${explorerId.value}`;
-}
+/**
+ * Opens a page of the app, signed in as the user signed in here.
+ * The app shows its sign-in page if the hand-off can't be created.
+ * @param {string} path - Page of the app to land on
+ * @param {string} [explorerToken] - Demo explorer token to carry over
+ * @returns {Promise<void>}
+ */
+const openOnApp = (path, explorerToken) => {
+    const params = new URLSearchParams({ handoff: '1', path });
+    if (explorerToken)
+        params.set('explorerToken', explorerToken);
+
+    return server.createSigninHandoff()
+        .catch(error => console.log(error))
+        .then(() => window.location.assign(`//app.${envStore.mainDomain}/auth?${params}`));
+};
+
+const goToExplorer = () => openOnApp(`/explorers/${explorerId.value}`);
 
 const checkEmail = async (event) => {
     // Vuetify's submit event resolves with the validation result: the email is validated on submit
@@ -266,10 +281,10 @@ const signIn = () => {
     errorMessage.value = null;
     server.signIn(email.value, password.value)
         .then(({ data: { user }}) => {
-            if (!user.canTrial)
-                return document.location.href = `//app.${envStore.mainDomain}/auth?explorerToken=${jwtToken.value}&path=/transactions&apiToken=${user.apiToken}`;
-
             userStore.updateUser(user);
+            if (!user.canTrial)
+                return openOnApp('/transactions', jwtToken.value);
+
             migrateExplorer(user.apiToken);
         })
         .catch(error => {

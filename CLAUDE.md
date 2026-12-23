@@ -96,6 +96,7 @@ User → Workspace (many) → Explorer (1), Block/Transaction/Contract/TokenTran
 - Landing CTAs with `?flow=public` or `?flow=private` skip sign-in and enter wizard directly
 - Sign-in returns a JWT token via `POST /api/users/signin`
 - Onboarding creates user+workspace+explorer atomically via `POST /api/onboarding/setup`
+- Demo explorers send a signed-in user to the app with a sign-in hand-off: `POST /api/users/signinHandoff` sets a short-lived HttpOnly cookie, then `/auth?handoff=1&path=...` on the app exchanges it (`POST /api/users/signinHandoff/exchange`, app host only) before loading the current user. The account that just signed in replaces a different one signed in on the app.
 
 ### Authorization Flow
 

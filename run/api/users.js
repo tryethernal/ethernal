@@ -5,19 +5,22 @@
  *
  * @route POST /signup - Create new user account
  * @route POST /signin - Authenticate user
+ * @route POST /signinHandoff - Start a sign-in hand-off to the app
+ * @route POST /signinHandoff/exchange - Complete a sign-in hand-off
  * @route GET /me - Get current user profile
  * @route PUT /me - Update user settings
  * @route POST /apiToken - Generate API token
  * @route POST /resetPassword - Send password reset email
  */
 
-const { getStripeSecretKey } = require('../lib/env');
+const { getStripeSecretKey, getAppDomain, getAppUrl } = require('../lib/env');
 const stripe = require('stripe')(getStripeSecretKey());
 const Analytics = require('../lib/analytics');
 const { isStripeEnabled, isMailjetEnabled, isFirebaseAuthEnabled } = require('../lib/flags');
 const { getAuth } = require('firebase-admin/auth');
 const uuidAPIKey = require('uuid-apikey');
 const express = require('express');
+const cookie = require('cookie');
 const router = express.Router();
 const db = require('../lib/firebase');
 const { enqueue } = require('../lib/queue');
@@ -45,6 +48,42 @@ const getSignupContext = ({ source, flow }) => {
         return undefined;
 
     return CLIENT_SIGNUP_FLOWS.includes(flow) ? { source, flow } : { source };
+};
+
+const SIGNIN_HANDOFF_COOKIE = 'signin_handoff';
+const SIGNIN_HANDOFF_PURPOSE = 'signin-handoff';
+const SIGNIN_HANDOFF_TTL_SECONDS = 60;
+
+/**
+ * Attributes of the sign-in hand-off cookie, shared by the calls that set and clear it.
+ * @returns {Object} Express cookie options
+ */
+const getSigninHandoffCookieOptions = () => ({
+    httpOnly: true,
+    sameSite: 'strict',
+    path: '/api/users/signinHandoff',
+    domain: getAppDomain()?.split(':')[0],
+    secure: new URL(getAppUrl()).protocol === 'https:'
+});
+
+/**
+ * Reads the pending sign-in hand-off sent with a request.
+ * @param {Object} req - Express request
+ * @returns {string|null} The user's auth id, or null if there is no valid hand-off
+ */
+const readSigninHandoff = (req) => {
+    const value = cookie.parse(req.headers.cookie || '')[SIGNIN_HANDOFF_COOKIE];
+    if (!value)
+        return null;
+
+    try {
+        const { purpose, firebaseUserId } = decode(value);
+        return purpose === SIGNIN_HANDOFF_PURPOSE && firebaseUserId || null;
+    } catch(error) {
+        // Expired and badly signed values are both JsonWebTokenError
+        if (error.name !== 'JsonWebTokenError' && error.name !== 'TokenExpiredError') throw error;
+        return null;
+    }
 };
 
 const findUser = async (email, nextPageToken) => {
@@ -156,6 +195,43 @@ router.post('/signin', localAuth, async (req, res, next) => {
         const token = encode({ firebaseUserId: req.user.firebaseUserId, apiKey: decrypt(req.user.apiKey) });
 
         res.status(200).json({ user: req.user, token });
+    } catch(error) {
+        unmanagedError(error, req, next);
+    }
+});
+
+router.post('/signinHandoff', authMiddleware, async (req, res, next) => {
+    try {
+        // Only a session sent in the header can start a hand-off
+        if (!req.headers['authorization'])
+            return res.status(401).send('You must be signed in to do this.');
+
+        const exp = Math.floor(Date.now() / 1000) + SIGNIN_HANDOFF_TTL_SECONDS;
+        const handoff = encode({ firebaseUserId: req.body.data.uid, purpose: SIGNIN_HANDOFF_PURPOSE, exp });
+
+        res.cookie(SIGNIN_HANDOFF_COOKIE, handoff, { ...getSigninHandoffCookieOptions(), maxAge: SIGNIN_HANDOFF_TTL_SECONDS * 1000 });
+        res.sendStatus(204);
+    } catch(error) {
+        unmanagedError(error, req, next);
+    }
+});
+
+router.post('/signinHandoff/exchange', async (req, res, next) => {
+    try {
+        if (req.headers.host !== new URL(getAppUrl()).host)
+            return res.status(403).send('Forbidden.');
+
+        res.clearCookie(SIGNIN_HANDOFF_COOKIE, getSigninHandoffCookieOptions());
+        res.set('Cache-Control', 'no-store');
+
+        const firebaseUserId = readSigninHandoff(req);
+        const user = firebaseUserId && await db.getUser(firebaseUserId, ['apiKey']);
+        if (!user)
+            return res.status(401).send('Please sign in again.');
+
+        const token = encode({ firebaseUserId, apiKey: decrypt(user.apiKey) });
+
+        res.status(200).json({ token, firebaseUserId });
     } catch(error) {
         unmanagedError(error, req, next);
     }

@@ -6,7 +6,6 @@ import vuetify from './plugins/vuetify';
 import { createPinia } from 'pinia'
 import router from './plugins/router';
 import demoRouter from './plugins/demoRouter';
-import ssoRouter from './plugins/ssoRouter';
 import embeddedRouter from './plugins/embeddedRouter';
 import serverPlugin from './plugins/server';
 import posthogPlugin from "./plugins/posthog";
@@ -19,7 +18,6 @@ import userMixin from './mixins/user';
 
 import App from './App.vue';
 import Demo from './Demo.vue';
-import SSO from './SSO.vue';
 import Embedded from './Embedded.vue';
 import SetupRoot from './SetupRoot.vue';
 import setupRouter from './plugins/setupRouter';
@@ -86,8 +84,6 @@ if (!import.meta.env.VITE_IS_SELF_HOSTED && window.location.pathname.startsWith(
     createVueApp(Demo, { router: demoRouter }).mount('#app');
 else if (window.location.pathname.startsWith('/embedded') && !import.meta.env.VITE_IS_SELF_HOSTED)
     createVueApp(Embedded, { router: embeddedRouter, provided: { embedded: true } }).mount('#app');
-else if (window.location.pathname.endsWith('/sso'))
-    createVueApp(SSO, { router: ssoRouter }).mount('#app');
 else if (window.location.pathname.startsWith('/setup') && import.meta.env.VITE_IS_SELF_HOSTED)
     createVueApp(SetupRoot, { router: setupRouter }).mount('#app');
 else
