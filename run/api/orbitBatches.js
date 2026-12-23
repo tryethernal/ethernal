@@ -14,6 +14,7 @@ const router = express.Router();
 const workspaceAuthMiddleware = require('../middlewares/workspaceAuth');
 const db = require('../lib/firebase');
 const { unmanagedError } = require('../lib/errors');
+const { sanitizePagination } = require('../lib/utils');
 
 /**
  * Get paginated list of transactions for a specific batch
@@ -28,7 +29,8 @@ router.get('/:batchNumber/transactions', workspaceAuthMiddleware, async (req, re
     const data = { ...req.query, ...req.params };
 
     try {
-        const { total, items } = await db.getWorkspaceOrbitBatchTransactions(data.workspace.id, data.batchNumber, data.page, data.itemsPerPage, data.order, data.orderBy);
+        const { page, itemsPerPage, order } = sanitizePagination(data.page, data.itemsPerPage, data.order);
+        const { total, items } = await db.getWorkspaceOrbitBatchTransactions(data.workspace.id, data.batchNumber, page, itemsPerPage, order, data.orderBy);
 
         res.status(200).json({ total, items });
     } catch (error) {
@@ -48,7 +50,8 @@ router.get('/:batchNumber/blocks', workspaceAuthMiddleware, async (req, res, nex
     const data = { ...req.query, ...req.params };
 
     try {
-        const { rows: blocks, count: total } = await db.getOrbitBatchBlocks(data.workspace.id, data.batchNumber, data.page, data.itemsPerPage, data.order);
+        const { page, itemsPerPage, order } = sanitizePagination(data.page, data.itemsPerPage, data.order);
+        const { rows: blocks, count: total } = await db.getOrbitBatchBlocks(data.workspace.id, data.batchNumber, page, itemsPerPage, order);
 
         res.status(200).json({ total, items: blocks });
     } catch (error) {
@@ -84,7 +87,7 @@ router.get('/', workspaceAuthMiddleware, async (req, res, next) => {
     const data = { ...req.query, ...req.params };
 
     try {
-        const { page, itemsPerPage, order } = data;
+        const { page, itemsPerPage, order } = sanitizePagination(data.page, data.itemsPerPage, data.order);
 
         const { rows: items, count: total } = await db.getWorkspaceOrbitBatches(data.workspace.id, page, itemsPerPage, order);
 

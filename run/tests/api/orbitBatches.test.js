@@ -73,14 +73,32 @@ describe('OrbitBatches API', () => {
                     expect(db.getWorkspaceOrbitBatchTransactions).toHaveBeenCalledWith(
                         1,
                         '123',
-                        '1',
-                        '10',
-                        'desc',
+                        1,
+                        10,
+                        'DESC',
                         'time'
                     );
                     done();
                 })
                 .catch(done);
+        });
+
+        it.each(['/123/transactions', '/123/blocks', ''])('should normalise pagination on "%s"', async (path) => {
+            db.getWorkspaceOrbitBatchTransactions.mockResolvedValue({ total: 0, items: [] });
+            db.getOrbitBatchBlocks.mockResolvedValue({ rows: [], count: 0 });
+            db.getWorkspaceOrbitBatches.mockResolvedValue({ rows: [], count: 0 });
+
+            await request.get(`${BASE_URL}${path}`)
+                .query({ page: 'x', itemsPerPage: 5000, order: 'sideways' })
+                .expect(200);
+
+            const mock = {
+                '/123/transactions': db.getWorkspaceOrbitBatchTransactions,
+                '/123/blocks': db.getOrbitBatchBlocks,
+                '': db.getWorkspaceOrbitBatches
+            }[path];
+            const args = mock.mock.calls[0].slice(path ? 2 : 1);
+            expect(args.slice(0, 3)).toEqual([1, 100, 'DESC']);
         });
 
         it('should handle errors when fetching transactions', (done) => {
@@ -125,9 +143,9 @@ describe('OrbitBatches API', () => {
                     expect(db.getOrbitBatchBlocks).toHaveBeenCalledWith(
                         1,
                         '123',
-                        '1',
-                        '10',
-                        'asc'
+                        1,
+                        10,
+                        'ASC'
                     );
                     done();
                 })
@@ -214,9 +232,9 @@ describe('OrbitBatches API', () => {
                     });
                     expect(db.getWorkspaceOrbitBatches).toHaveBeenCalledWith(
                         1,
-                        '1',
-                        '10',
-                        'desc'
+                        1,
+                        10,
+                        'DESC'
                     );
                     done();
                 })
@@ -255,9 +273,9 @@ describe('OrbitBatches API', () => {
                     });
                     expect(db.getWorkspaceOrbitBatches).toHaveBeenCalledWith(
                         1,
-                        undefined,
-                        undefined,
-                        undefined
+                        1,
+                        10,
+                        'DESC'
                     );
                     done();
                 })
