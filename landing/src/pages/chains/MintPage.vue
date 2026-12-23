@@ -34,8 +34,8 @@
                                 <div class="mock-settings">
                                     <div class="mock-settings-title">OP Stack Configuration</div>
                                     <div class="mock-field"><div class="mock-field-label">L1 Parent Chain</div><div class="mock-field-select"><span>Ethereum Mainnet</span><v-icon size="14" style="color: var(--text-muted);">mdi-chevron-down</v-icon></div></div>
-                                    <div class="mock-field"><div class="mock-field-label">OptimismPortal Address</div><div class="mock-field-input">0x59625d1FE0Eeb8114a4d13c863978F39b3Cb2B57</div></div>
-                                    <div class="mock-field"><div class="mock-field-label">Batch Inbox Address</div><div class="mock-field-input">0xFF00000000000000000000000000000000000185</div></div>
+                                    <div class="mock-field"><div class="mock-field-label">OptimismPortal Address</div><div class="mock-field-input">0x59625d1FE0Eeb8114a4d13c863978F39b3471781</div></div>
+                                    <div class="mock-field"><div class="mock-field-label">Batch Inbox Address</div><div class="mock-field-input">0x4e31448a098393727b786e25B54E59DcA1b77FE1</div></div>
                                     <div class="mock-settings-btn">Create Configuration</div>
                                 </div>
                             </div>

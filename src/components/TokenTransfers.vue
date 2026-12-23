@@ -125,7 +125,7 @@
             <template v-else-if="isNFT(item)">
                 <div class="d-flex flex-row align-center py-2 token-cell">
                     <router-link class="text-decoration-none" :to="`/token/${item.token}/${item.tokenId}`">
-                        <v-img v-if="!imageData(item)"
+                        <v-img v-if="!imageUrl(item)"
                             max-height="50"
                             max-width="50"
                             rounded="lg"
@@ -137,15 +137,15 @@
                                 </div>
                             </template>
                         </v-img>
-                        <v-img v-else-if="!imageData(item).startsWith('<img')"
-                            :src="getImageTag(imageData(item))"
+                        <v-img v-else-if="!isImgMarkup(item)"
+                            :src="imageUrl(item)"
                             rounded="lg"
-                            max-height="50"
-                            max-width="50"
+                            width="50"
+                            height="50"
                             cover>
                         </v-img>
                         <div v-else class="image-container">
-                            <span v-html="getImageTag(imageData(item))"></span>
+                            <span><img :key="imageUrl(item)" :src="imageUrl(item)" @error="hideBrokenImage"></span>
                         </div>
                     </router-link>
                     <div class="ml-2 d-flex flex-column text-truncate">
@@ -234,6 +234,7 @@ import { ref, computed, watch, inject } from 'vue';
 import { formatContractPattern } from '@/lib/utils';
 import HashLink from './HashLink.vue';
 import MethodDetailsChip from './MethodDetailsChip.vue';
+import { toImageUrl } from '@/lib/safeMedia';
 
 // Component props
 const props = defineProps({
@@ -308,22 +309,29 @@ const imageData = (item) => {
     return tokenMetadata.value[item.token] && tokenMetadata.value[item.token][item.tokenId] ? tokenMetadata.value[item.token][item.tokenId].metadata.image : null;
 };
 
-const getImageTag = (image) => {
-    if (!image)
-        return null;
-    else if (image.startsWith('ipfs://')) {
-        return `https://gateway.pinata.cloud/ipfs/${image.slice(7, image.length)}`;
-    }
-    else if (image.startsWith('<img')) {
-        return image;
-    }
-    else if (image.startsWith('http')) {
-        return image;
-    }
-    return `<img width="50" height="50" src="${image}" />`;
-};
+/**
+ * Gets the address of a transferred token's image.
+ * @param {Object} item - Token transfer
+ * @returns {string|null} Image address, or null if there is nothing to display
+ */
+const imageUrl = (item) => toImageUrl(imageData(item), 'https://gateway.pinata.cloud/ipfs/');
+
+/**
+ * Tells if a token's image is <img> markup, which gets the fixed-size frame. Anything else gets v-img.
+ * @param {Object} item - Token transfer
+ * @returns {boolean}
+ */
+const isImgMarkup = (item) => String(imageData(item)).trim().startsWith('<img');
 
 // Methods
+/**
+ * Hides an image that failed to load, keeping the space it occupies.
+ * @param {Event} event - Error event of the <img>
+ */
+const hideBrokenImage = (event) => {
+    event.target.style.visibility = 'hidden';
+};
+
 const updateOptions = ({ page, itemsPerPage, sortBy }) => {
     if (props.loading)
         return;

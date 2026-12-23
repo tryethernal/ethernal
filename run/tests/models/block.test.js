@@ -427,4 +427,12 @@ describe('Block#afterCreate stalled block check', () => {
 
         expect(enqueue).toHaveBeenCalledWith('removeStalledBlock', `removeStalledBlock-${BLOCK_ID}`, { blockId: BLOCK_ID, workspaceId: WORKSPACE_ID, skipBillingQuota: true }, null, null, expect.any(Number));
     });
+
+    it('Should not queue any job for a block that was already stored', async () => {
+        const block = Block.build({ workspaceId: WORKSPACE_ID, number: 5, timestamp: 0 });
+
+        await block.afterCreate({ cachedWorkspace });
+
+        expect(enqueue).not.toHaveBeenCalled();
+    });
 });

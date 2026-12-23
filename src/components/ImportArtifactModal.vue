@@ -4,8 +4,8 @@
         <v-card-title class="text-h5">Update Contract Metadata</v-card-title>
 
         <v-card-text>
-            <v-alert type="success" v-if="successMessage" v-html="successMessage"></v-alert>
-            <v-alert type="error" v-if="errorMessage" v-html="errorMessage"></v-alert>
+            <v-alert type="success" v-if="successMessage" v-text="successMessage"></v-alert>
+            <v-alert type="error" v-if="errorMessage" v-text="String(errorMessage)"></v-alert>
             <div class="mb-3">
                 Edit the name and the ABI of this contract to be able to interact with its read/write methods, decode functions calls & events emitted.<br>
                 Only the formatting of the ABI is checked, it's up to you to make sure it is valid for the current address. If it's not, calls will fail.

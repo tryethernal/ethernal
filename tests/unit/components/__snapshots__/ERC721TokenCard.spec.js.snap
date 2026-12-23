@@ -20,7 +20,7 @@ exports[`ERC721TokenCard.vue > Should display an erc721 token card in address mo
   <!---->
   <!---->
   <!-- Image Section -->
-  <div data-v-cd2ba4fc="" class="image-container"><span data-v-cd2ba4fc=""><img class="rounded-lg" src="http://image"></span></div><!-- Content Section -->
+  <div data-v-cd2ba4fc="" class="image-container"><span data-v-cd2ba4fc=""><img data-v-cd2ba4fc="" class="rounded-lg" src="http://image"></span></div><!-- Content Section -->
   <div data-v-cd2ba4fc="" class="v-card-text pa-0 pt-2 d-flex flex-column card-content">
     <!-- Default slot for custom content -->
     <!-- Default content -->
@@ -64,7 +64,7 @@ exports[`ERC721TokenCard.vue > Should display an erc721 token card in collection
   <!---->
   <!---->
   <!-- Image Section -->
-  <div data-v-cd2ba4fc="" class="image-container"><span data-v-cd2ba4fc=""><img class="rounded-lg" src="http://image"></span></div><!-- Content Section -->
+  <div data-v-cd2ba4fc="" class="image-container"><span data-v-cd2ba4fc=""><img data-v-cd2ba4fc="" class="rounded-lg" src="http://image"></span></div><!-- Content Section -->
   <div data-v-cd2ba4fc="" class="v-card-text pa-0 pt-2 d-flex flex-column card-content">
     <!-- Default slot for custom content -->
     <!-- Default content -->

@@ -1,17 +1,19 @@
 jest.mock('axios', () => ({
-    get: jest.fn().mockResolvedValue({
-        data: {
-            message: 'OK',
-            result: [
-                {
-                    ContractName: 'Contract',
-                    ABI: JSON.stringify([{ my: 'function' }]),
-                    SourceCode: ''
-                }
-            ],
-            Proxy: '0'
-        }
-    })
+    get: jest.fn(url => Promise.resolve({
+        data: url.includes('action=eth_getCode') ?
+            { jsonrpc: '2.0', id: 1, result: '0x1234' } :
+            {
+                message: 'OK',
+                result: [
+                    {
+                        ContractName: 'Contract',
+                        ABI: JSON.stringify([{ my: 'function' }]),
+                        SourceCode: ''
+                    }
+                ],
+                Proxy: '0'
+            }
+    }))
 }));
 const mockContractFn = jest.fn();
 jest.mock('../../lib/codeRunner', () => ({
@@ -34,6 +36,10 @@ const logger = require('../../lib/logger');
 const { getScannerKey } = require('../../lib/env');
 const { ContractConnector, ERC721Connector } = require('../../lib/rpc');
 
+// Not part of the shared models mock. The job reads it when loaded, so it must be set before.
+const models = require('../../models');
+models.ContractVerification = { findOne: jest.fn() };
+
 const processContract = require('../../jobs/processContract');
 
 beforeEach(() => jest.clearAllMocks());
@@ -42,10 +48,11 @@ describe('processContract', () => {
     describe('Etherscan lookup', () => {
         /**
          * Mocks a public workspace and its contract connector.
-         * @param {string|undefined} chain - Scanner chain to use for the workspace
+         * @param {string|undefined} chain - Scanner chain label of the workspace
+         * @param {string} [networkId='1'] - Network id of the workspace
          * @returns {void}
          */
-        const mockPublicWorkspace = (chain) => {
+        const mockPublicWorkspace = (chain, networkId = '1') => {
             jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
                 address: '0x123',
                 workspace: {
@@ -53,6 +60,7 @@ describe('processContract', () => {
                     name: 'My Workspace',
                     public: true,
                     chain,
+                    networkId,
                     user: { id: 1, firebaseUserId: '123' }
                 },
             });
@@ -79,8 +87,19 @@ describe('processContract', () => {
             ['bsc', 56],
             ['matic', 137],
             ['avax', 43114]
-        ])('Should query the Etherscan V2 API with the chain id and the single Etherscan key (chain: %s)', async (chain, chainId) => {
-            mockPublicWorkspace(chain);
+        ])('Should query the Etherscan V2 API with the chain id of the private workspace label (chain: %s)', async (chain, chainId) => {
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                address: '0x123',
+                bytecode: '0x1234',
+                workspace: {
+                    id: 1,
+                    name: 'My Workspace',
+                    public: false,
+                    chain,
+                    networkId: '31337',
+                    user: { id: 1, firebaseUserId: '123' }
+                },
+            });
 
             await processContract({ data: { contractId: 2 }});
 
@@ -156,6 +175,7 @@ describe('processContract', () => {
                 id: 1,
                 name: 'My Workspace',
                 public: true,
+                networkId: '1',
                 user: { id: 1, firebaseUserId: '123' }
             },
         });
@@ -217,6 +237,7 @@ describe('processContract', () => {
                 id: 1,
                 name: 'My Workspace',
                 public: true,
+                networkId: '1',
                 user: { id: 1, firebaseUserId: '123' }
             },
         });
@@ -278,6 +299,7 @@ describe('processContract', () => {
                 id: 1,
                 name: 'My Workspace',
                 public: true,
+                networkId: '1',
                 user: { id: 1, firebaseUserId: '123' }
             },
         });
@@ -302,6 +324,7 @@ describe('processContract', () => {
                 id: 1,
                 name: 'My Workspace',
                 public: true,
+                networkId: '1',
                 user: { id: 1, firebaseUserId: '123' }
             },
         });
@@ -353,6 +376,7 @@ describe('processContract', () => {
                 id: 1,
                 name: 'My Workspace',
                 public: true,
+                networkId: '1',
                 user: { id: 1, firebaseUserId: '123' }
             },
         });
@@ -401,6 +425,7 @@ describe('processContract', () => {
                 id: 1,
                 name: 'My Workspace',
                 public: true,
+                networkId: '1',
                 user: { id: 1, firebaseUserId: '123' },
                 customFields: [{ function: 'fn' }]
             }
@@ -444,6 +469,7 @@ describe('processContract', () => {
                 id: 1,
                 name: 'My Workspace',
                 public: true,
+                networkId: '1',
                 user: { id: 1, firebaseUserId: '123' }
             },
         });
@@ -482,13 +508,14 @@ describe('processContract', () => {
     });
 
     describe('scanner selection', () => {
-        const processForChain = async (chain) => {
+        const processForChain = async (chain, networkId = '1') => {
             jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
                 address: '0x123',
                 workspace: {
                     id: 1,
                     name: 'My Workspace',
                     chain,
+                    networkId,
                     public: true,
                     user: { id: 1, firebaseUserId: '123' }
                 },
@@ -510,11 +537,375 @@ describe('processContract', () => {
             expect(db.storeContractData).toHaveBeenCalled();
         });
 
-        it('Should still query the Etherscan V2 API with the chain id for a supported chain', async () => {
-            await processForChain('bsc');
+        it('Should still query the Etherscan V2 API with the chain id for a supported network', async () => {
+            await processForChain('ethereum', '56');
+
+            expect(axios.get).toHaveBeenCalledTimes(2);
+            expect(axios.get.mock.calls[0][0]).toContain('https://api.etherscan.io/v2/api?chainid=56&module=contract&action=getsourcecode&address=0x123');
+        });
+    });
+
+    describe('public explorer scanner lookups', () => {
+        const SOURCE_URL = (chainId) => `https://api.etherscan.io/v2/api?chainid=${chainId}&module=contract&action=getsourcecode&address=0x123&apikey=key`;
+        const CODE_URL = (chainId) => `https://api.etherscan.io/v2/api?chainid=${chainId}&module=proxy&action=eth_getCode&address=0x123&tag=latest&apikey=key`;
+        const verifiedSource = {
+            status: '1',
+            message: 'OK',
+            result: [{
+                SourceCode: 'contract Token {}',
+                ContractName: 'Token',
+                CompilerVersion: 'v0.8.20+commit.a1b79de6',
+                Runs: '200',
+                ConstructorArguments: '',
+                EVMVersion: 'paris',
+                ABI: JSON.stringify([{ my: 'function' }]),
+                Library: '',
+                Proxy: '1',
+                Implementation: '0x456'
+            }]
+        };
+        const storedWithoutScannerData = {
+            patterns: [],
+            asm: 'asm',
+            bytecode: '0xabcd',
+            hashedBytecode: expect.any(String)
+        };
+
+        /**
+         * Runs the job for a contract of a workspace, with the scanner answering as described.
+         * @param {Object} options
+         * @param {Object} [options.workspace] - Workspace fields overriding a public mainnet explorer
+         * @param {string|null} [options.rpcCode='0xabcd'] - Code returned by the explorer's RPC
+         * @param {string|null} [options.storedCode='0xabcd'] - Code already stored for the contract
+         * @param {Object|Error} [options.source] - Scanner source code answer, or the error the request fails with
+         * @param {Object|Error} [options.code] - Scanner code answer, or the error the request fails with
+         * @param {Object} [options.token] - Token detection results of the contract connector
+         * @param {Object} [options.contract] - Extra contract fields
+         * @returns {Promise<void>}
+         */
+        const run = async ({ workspace = {}, rpcCode = '0xabcd', storedCode = '0xabcd', source = verifiedSource, code = { jsonrpc: '2.0', id: 1, result: '0xabcd' }, token = {}, contract = {} } = {}) => {
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                address: '0x123',
+                bytecode: storedCode,
+                ...contract,
+                workspace: {
+                    id: 1,
+                    name: 'My Workspace',
+                    public: true,
+                    chain: 'ethereum',
+                    networkId: '1',
+                    user: { id: 1, firebaseUserId: '123' },
+                    ...workspace
+                }
+            });
+            jest.spyOn(db, 'getContractByHashedBytecode').mockResolvedValueOnce(null);
+            ContractConnector.mockImplementation(() => ({
+                isErc20: jest.fn().mockResolvedValue(!!token.isErc20),
+                isErc721: jest.fn().mockResolvedValue(false),
+                isErc1155: jest.fn().mockResolvedValue(false),
+                isProxy: jest.fn().mockResolvedValue(false),
+                decimals: jest.fn().mockResolvedValue(null),
+                symbol: jest.fn().mockResolvedValue(token.symbol),
+                name: jest.fn().mockResolvedValue(null),
+                totalSupply: jest.fn().mockResolvedValue(null),
+                getBytecode: jest.fn().mockResolvedValue(rpcCode)
+            }));
+            const defaultGet = axios.get.getMockImplementation();
+            axios.get.mockImplementation(async url => {
+                const answer = url.includes('action=eth_getCode') ? code : source;
+                if (answer instanceof Error)
+                    throw answer;
+                return { data: answer };
+            });
+            try {
+                await processContract({ data: { contractId: 2 } });
+            } finally {
+                axios.get.mockImplementation(defaultGet);
+            }
+        };
+
+        const expectNothingImported = () => {
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+            expect(db.storeContractData).toHaveBeenCalledTimes(1);
+            expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x123', storedWithoutScannerData);
+        };
+
+        const expectImported = () => {
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({ contractName: 'Token' }));
+            expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x456', { address: '0x456' });
+            expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x123', expect.objectContaining({ name: 'Token', abi: [{ my: 'function' }], proxy: '0x456' }));
+        };
+
+        it.each([
+            ['31337', 'ethereum'],
+            ['10', 'ethereum'],
+            ['8453', 'arbitrum'],
+            ['31337', null],
+            [null, 'ethereum']
+        ])('Should make no scanner call for network %s (chain label: %s)', async (networkId, chain) => {
+            await run({ workspace: { networkId, chain } });
+
+            expect(axios.get).not.toHaveBeenCalled();
+            expectNothingImported();
+        });
+
+        it.each([1, 42161, 56, 137, 43114])('Should look up network %s by its id and import when the code matches', async (chainId) => {
+            await run({ workspace: { networkId: String(chainId), chain: null } });
+
+            expect(axios.get.mock.calls.map(([url]) => url)).toEqual([SOURCE_URL(chainId), CODE_URL(chainId)]);
+            expectImported();
+        });
+
+        it('Should compare code regardless of hex letter case', async () => {
+            await run({ code: { jsonrpc: '2.0', id: 1, result: '0xABCD' } });
+
+            expectImported();
+        });
+
+        it.each([
+            ['different', '0xbeef'],
+            ['missing', '0x']
+        ])('Should import nothing when the code on the scanner is %s', async (_, result) => {
+            await run({ code: { jsonrpc: '2.0', id: 1, result } });
+
+            expectNothingImported();
+        });
+
+        it.each([
+            ['plan', 'Free API access is not supported for this chain. Please upgrade your api plan for full chain coverage.'],
+            ['API key', 'Invalid API Key (#err2)'],
+            ['repeated bad key', 'Too many invalid api key attempts, please try again later'],
+            ['daily limit', 'Max daily rate limit reached. 110000 (100%) of 100000 day/limit'],
+            ['shared pool', 'Community Free API limit reached. Resets 2026-06-24 12:00:00 UTC.']
+        ])('Should import nothing and complete the job without retry on a %s refusal', async (_, result) => {
+            const refusal = { status: '0', message: 'NOTOK', result };
+
+            await run({ code: refusal });
+            expectNothingImported();
+            expect(logger.error).toHaveBeenCalledWith(
+                expect.stringContaining('Scanner code lookup failed for 0x123'),
+                expect.objectContaining({ location: 'jobs.contractProcessing.hasSameCodeOnScanner' })
+            );
+
+            jest.clearAllMocks();
+            await run({ source: refusal });
+            expect(axios.get).toHaveBeenCalledTimes(1);
+            expectNothingImported();
+        });
+
+        const httpError = status => Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data: '' } });
+
+        const temporaryFailures = [
+            ['per second rate limit', { status: '0', message: 'NOTOK', result: 'Max calls per sec rate limit reached (3/sec)' }],
+            ['rate limit', { status: '0', message: 'NOTOK', result: 'Max rate limit reached' }],
+            ['server timeout', { status: '0', message: 'NOTOK', result: 'Unexpected err, timeout occurred or server too busy. Please try again later' }],
+            ['request timeout', new Error('timeout of 30000ms exceeded')],
+            ['network error', new Error('getaddrinfo ENOTFOUND api.etherscan.io')],
+            ['HTTP 429', httpError(429)],
+            ['HTTP 502', httpError(502)]
+        ];
+
+        describe.each(['source', 'code'])('temporary failure of the %s lookup', call => {
+            it.each(temporaryFailures)('Should store code and token data, fail the job, then import on retry (%s)', async (_, failure) => {
+                const token = {
+                    isErc20: true,
+                    symbol: 'ETL'
+                };
+
+                await expect(run({ [call]: failure, token })).rejects.toThrow(/Scanner request (failed|refused)/);
+                expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+                expect(db.storeContractData).toHaveBeenCalledTimes(1);
+                expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x123', {
+                    ...storedWithoutScannerData,
+                    patterns: ['erc20'],
+                    tokenSymbol: 'ETL'
+                });
+
+                jest.clearAllMocks();
+                await run({ token });
+                expectImported();
+            });
+        });
+
+        const hidden = { public: false, explorer: { id: 1 } };
+
+        it.each(['31337', '10', null])('Should make no scanner call for a hidden explorer on network %s', async (networkId) => {
+            await run({ workspace: { ...hidden, networkId } });
+
+            expect(axios.get).not.toHaveBeenCalled();
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+
+        it('Should look up a hidden explorer by its network id and import when the code matches', async () => {
+            await run({ workspace: { ...hidden, networkId: '56' } });
+
+            expect(axios.get.mock.calls.map(([url]) => url)).toEqual([SOURCE_URL(56), CODE_URL(56)]);
+            expectImported();
+        });
+
+        it('Should import nothing into a hidden explorer when the code differs', async () => {
+            await run({ workspace: hidden, code: { result: '0xbeef' } });
+
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+            expect(db.storeContractData).toHaveBeenCalledTimes(1);
+        });
+
+        it('Should neither read the RPC nor delete a contract of a hidden explorer with no stored code', async () => {
+            const safeDestroy = jest.fn();
+
+            await run({ workspace: hidden, storedCode: null, rpcCode: '0x', contract: { safeDestroy } });
+
+            expect(ContractConnector).not.toHaveBeenCalled();
+            expect(safeDestroy).not.toHaveBeenCalled();
+        });
+
+        it('Should import nothing when the code could not be read from the explorer RPC', async () => {
+            await run({ rpcCode: null });
+
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+            expect(db.storeContractData).toHaveBeenCalledTimes(1);
+            expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x123', { patterns: [] });
+        });
+
+        it('Should not look up the code of a contract without verified source', async () => {
+            await run({ source: { status: '1', message: 'OK', result: [{ ContractName: '' }] } });
 
             expect(axios.get).toHaveBeenCalledTimes(1);
-            expect(axios.get.mock.calls[0][0]).toContain('https://api.etherscan.io/v2/api?chainid=56&module=contract&action=getsourcecode&address=0x123');
+            expectNothingImported();
+        });
+
+        it('Should import into a private workspace by its chain label without comparing code', async () => {
+            await run({ workspace: { public: false, networkId: '31337' }, code: { result: '0xbeef' } });
+
+            expect(axios.get.mock.calls.map(([url]) => url)).toEqual([SOURCE_URL(1)]);
+            expectImported();
+        });
+
+        it('Should make no scanner call for a public buildbear workspace even on a supported network', async () => {
+            await run({ workspace: { chain: 'buildbear' } });
+
+            expect(axios.get).not.toHaveBeenCalled();
+            expectNothingImported();
+        });
+    });
+
+    describe('ABI of a local contract with the same code', () => {
+        const otherAbi = [{ other: 'function' }];
+
+        /**
+         * Runs the job on a private workspace where another contract has the same code.
+         * @param {Array|null} abi - ABI the processed contract already has
+         * @returns {Promise<Array>} ABIs written on the processed contract
+         */
+        const run = async (abi) => {
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                id: 2,
+                address: '0x123',
+                bytecode: '0x1234',
+                abi,
+                workspace: {
+                    id: 1,
+                    name: 'My Workspace',
+                    public: false,
+                    chain: 'buildbear',
+                    user: { id: 1, firebaseUserId: '123' }
+                }
+            });
+            db.getContractByHashedBytecode.mockReset().mockResolvedValueOnce({ address: '0x456', abi: otherAbi });
+
+            await processContract({ data: { contractId: 2 } });
+
+            return db.storeContractData.mock.calls.map(([, , , data]) => data.abi).filter(Boolean);
+        };
+
+        it('Should never give a contract with its own ABI the other one', async () => {
+            const ownAbi = [{ own: 'function' }];
+
+            const written = await run(ownAbi);
+
+            expect(written).toEqual([ownAbi]);
+        });
+
+        it('Should copy the ABI to a contract with none', async () => {
+            expect(await run(null)).toEqual([otherAbi]);
+        });
+    });
+
+    describe('verification completing while the job runs', () => {
+        const verifiedFields = { name: expect.anything(), abi: expect.anything() };
+
+        afterEach(() => models.ContractVerification.findOne.mockReset());
+
+        /**
+         * Runs the job on a mainnet explorer. The contract's verification, if any, is stored while the job is running:
+         * when the scanner is called, after the job read the contract.
+         * @param {Object} options
+         * @param {boolean} options.verified - Whether a verification lands during the job
+         * @param {Object|null} [options.sameCode=null] - Local contract with the same code
+         * @returns {Promise<Object>} Data written on the contract, in order
+         */
+        const run = async ({ verified, sameCode = null }) => {
+            let verification = null;
+            models.ContractVerification.findOne.mockImplementation(async () => verification);
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                id: 2,
+                address: '0x123',
+                workspace: {
+                    id: 1,
+                    name: 'My Workspace',
+                    public: true,
+                    networkId: '1',
+                    user: { id: 1, firebaseUserId: '123' }
+                }
+            });
+            // Reset: earlier tests leave unused one-time answers behind
+            db.getContractByHashedBytecode.mockReset().mockResolvedValueOnce(sameCode);
+            ContractConnector.mockImplementation(() => ({
+                isErc20: jest.fn().mockResolvedValue(false),
+                isErc721: jest.fn().mockResolvedValue(false),
+                isErc1155: jest.fn().mockResolvedValue(false),
+                getBytecode: jest.fn().mockImplementation(async () => {
+                    if (verified)
+                        verification = { id: 1 };
+                    return '0x1234';
+                })
+            }));
+
+            await processContract({ data: { contractId: 2 } });
+
+            return db.storeContractData.mock.calls.filter(([, , address]) => address === '0x123').map(([, , , data]) => data);
+        };
+
+        it('Should not overwrite the name or ABI, scanned or copied, of a contract verified in the meantime', async () => {
+            const writes = await run({ verified: true, sameCode: { address: '0x456', abi: [{ other: 'function' }] } });
+
+            expect(writes).toHaveLength(2);
+            for (const data of writes) {
+                expect(data).not.toHaveProperty('name');
+                expect(data).not.toHaveProperty('abi');
+            }
+            expect(writes[1]).toEqual(expect.objectContaining({ bytecode: '0x1234' }));
+        });
+
+        it('Should lock the contract before checking for a verification, and store in the same transaction', async () => {
+            const transaction = { id: 'transaction' };
+            models.sequelize.transaction.mockImplementationOnce(callback => callback(transaction));
+
+            await run({ verified: false });
+
+            // The first call is the job's initial read
+            expect(Contract.findByPk).toHaveBeenNthCalledWith(2, 2, expect.objectContaining({ lock: true, transaction }));
+            expect(models.ContractVerification.findOne).toHaveBeenCalledWith(expect.objectContaining({ transaction }));
+            expect(db.storeContractData.mock.calls[0][4]).toBe(transaction);
+            expect(Contract.findByPk.mock.invocationCallOrder[1]).toBeLessThan(models.ContractVerification.findOne.mock.invocationCallOrder[0]);
+        });
+
+        it('Should save the name, ABI and verification of its own import on an unverified contract', async () => {
+            const writes = await run({ verified: false });
+
+            expect(writes).toEqual([expect.objectContaining(verifiedFields)]);
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({ contractName: 'Contract' }));
+            expect(db.storeContractData.mock.invocationCallOrder[0]).toBeLessThan(db.storeContractVerificationData.mock.invocationCallOrder[0]);
         });
     });
 });

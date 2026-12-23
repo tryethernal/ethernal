@@ -44,14 +44,14 @@ services:
   frontend:
     networks:
       - ethernal
-    image: antoinedc44/ethernal-frontend:5.19.36
+    image: antoinedc44/ethernal-frontend:5.19.42
     container_name: frontend
     restart: always
 
   backend:
     networks:
       - ethernal
-    image: antoinedc44/ethernal-backend:5.19.36
+    image: antoinedc44/ethernal-backend:5.19.42
     container_name: backend
     depends_on:
       - postgres
@@ -67,7 +67,7 @@ services:
       - postgres
       - redis
     restart: always
-    image: antoinedc44/ethernal-backend:5.19.36
+    image: antoinedc44/ethernal-backend:5.19.42
     command: node workers/highPriority.js
     env_file: ./run/.env.prod
 
@@ -79,7 +79,7 @@ services:
       - postgres
       - redis
     restart: always
-    image: antoinedc44/ethernal-backend:5.19.36
+    image: antoinedc44/ethernal-backend:5.19.42
     command: node workers/mediumPriority.js
     env_file: ./run/.env.prod
 
@@ -91,14 +91,14 @@ services:
       - postgres
       - redis
     restart: always
-    image: antoinedc44/ethernal-backend:5.19.36
+    image: antoinedc44/ethernal-backend:5.19.42
     command: node workers/lowPriority.js
     env_file: ./run/.env.prod
 
   pm2:
     networks:
       - ethernal
-    image: antoinedc44/ethernal-pm2:5.19.36
+    image: antoinedc44/ethernal-pm2:5.19.42
     container_name: pm2
     env_file: ./pm2-server/.env.prod
     depends_on:

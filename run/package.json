@@ -68,7 +68,11 @@
     "vm2": "^3.9.14",
     "web3": "^1.8.2",
     "web3js-quorum": "^22.4.0",
-    "winston": "^3.8.2"
+    "winston": "^3.8.2",
+    "ws": "^8.23.0"
+  },
+  "overrides": {
+    "ws": "$ws"
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "^10.1.1",

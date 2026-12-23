@@ -4,6 +4,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.42] - 2026-12-23
+### Fixed
+- fix(sync): queue no follow-up job for a block that is already stored (#1482)
+
+
+## [5.19.41] - 2026-12-23
+### Changed
+- NFT names and images are loaded from public addresses over a direct connection on every install: self-hosted servers that only reach the internet through a proxy no longer load them
+- Self-hosted servers no longer accept RPC URLs on link-local addresses (169.254.0.0/16, fe80::/10)
+- SVG images of NFTs no longer load outside resources, and interactive NFTs are limited
+- NFT images served as a generic file type, or wrapped in other HTML, show a placeholder
+- Updated the websocket library
+
+### Fixed
+- NFT images show in the token transfer list
+- Checking a websocket RPC closes its connection when the check ends
+
+## [5.19.40] - 2026-12-23
+### Changed
+- Contract verification runs in a separate process, with limits on time, memory and number of attempts
+- An existing contract verification is only replaced when an exact match supersedes a looser one
+
+### Fixed
+- Contract names and source code are looked up by the explorer's network ID
+- Signing in returns you to the page you came from on the same site
+
+## [5.19.38] - 2026-12-23
+### Fixed
+- API routes consistently use the signed-in user and the selected workspace
+
+## [5.19.37] - 2026-12-23
+### Fixed
+- Corrected contract addresses on the Base, Base Sepolia, Cyber, Degen, Mint, ProofOfPlay Apex and Redstone pages
+- Paging and sorting on Orbit batch pages handle unexpected values consistently
+
 ## [5.19.36] - 2026-12-19
 ### Fixed
 - The Anvil page now says internal calls are recorded and shown under Internal Transactions

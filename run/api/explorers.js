@@ -1076,7 +1076,7 @@ router.post('/:id/cryptoSubscription', [authMiddleware, stripeMiddleware], async
 });
 
 router.delete('/:id', authMiddleware, async (req, res, next) => {
-    const data = { ...req.body.data, ...req.query };
+    const data = { ...req.body.data, ...req.query, user: req.body.data.user, uid: req.body.data.uid };
 
     logger.error('Deleting explorer', { location: 'delete.api.explorers', data });
 
@@ -1493,7 +1493,7 @@ router.get('/:id', authMiddleware, async (req, res, next) => {
 });
 
 router.get('/', authMiddleware, async (req, res, next) => {
-    const data = { ...req.body.data, ...req.query };
+    const data = { ...req.body.data, ...req.query, user: req.body.data.user, uid: req.body.data.uid };
 
     try {
         const explorers = await db.getUserExplorers(data.user.id, data.page, data.itemsPerPage, data.order, data.orderBy)

@@ -1,12 +1,5 @@
 import flushPromises from 'flush-promises';
 
-// Mock highlight.js to avoid actual highlighting during tests
-vi.mock('highlight.js', () => ({
-    default: {
-        highlight: vi.fn().mockReturnValue({ code: 'highlighted code' })
-    }
-}));
-
 import ContractCode from '@/components/ContractCode.vue';
 
 // Stub child components to isolate ContractCode.vue testing
@@ -17,6 +10,15 @@ const stubs = [
 ];
 
 describe('ContractCode.vue', () => {
+    it('Should show markup in the assembly as text', async () => {
+        const asm = 'PUSH1 0x60 <img src=x onerror="mark()">';
+        const wrapper = mount(ContractCode, { props: { contract: { asm } }, global: { stubs } });
+        await flushPromises();
+
+        expect(wrapper.find('.hljs').element.textContent).toEqual(asm);
+        expect(wrapper.find('.hljs img').exists()).toBe(false);
+    });
+
     it('Should show loading state initially', async () => {
         const wrapper = mount(ContractCode, {
             props: {

@@ -7,7 +7,7 @@
 const express = require('express');
 const router = express.Router();
 const rateLimit = require('express-rate-limit');
-const { ProviderConnector } = require('../lib/rpc');
+const { ProviderConnector, fetchWebSocketNetworkId } = require('../lib/rpc');
 const { withTimeout } = require('../lib/utils');
 const { managedError, unmanagedError } = require('../lib/errors');
 
@@ -33,16 +33,21 @@ router.post('/validate', validateRateLimit, async (req, res, next) => {
         if (!rpcServer)
             return managedError(new Error('Missing parameter.'), req, res);
 
+        let protocol;
         try {
-            new URL(rpcServer);
+            ({ protocol } = new URL(rpcServer));
         } catch {
             return managedError(new Error('Invalid RPC URL.'), req, res);
         }
 
         let networkId;
         try {
-            const provider = new ProviderConnector(rpcServer);
-            networkId = await withTimeout(provider.fetchNetworkId());
+            if (protocol === 'ws:' || protocol === 'wss:')
+                networkId = await fetchWebSocketNetworkId(rpcServer);
+            else {
+                const provider = new ProviderConnector(rpcServer);
+                networkId = await withTimeout(provider.fetchNetworkId());
+            }
         } catch {
             return managedError(new Error("Our servers can't query this RPC. Please use an RPC that is reachable from the internet."), req, res);
         }
