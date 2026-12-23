@@ -297,4 +297,53 @@ describe('safeFetch', () => {
             spy.mockRestore();
         });
     });
+
+    describe.each([['hosted', undefined], ['self-hosted', 'true']])('with a proxy in the environment (%s)', (_, selfHosted) => {
+        const proxyVariables = ['http_proxy', 'HTTP_PROXY'];
+        let proxy, proxied, saved;
+
+        beforeAll(done => {
+            proxy = http.createServer((req, res) => {
+                proxied.push(req.url);
+                res.end(JSON.stringify({ name: 'From the proxy' }));
+            });
+            proxy.listen(0, '127.0.0.1', done);
+        });
+        afterAll(done => { proxy.close(done); });
+
+        beforeEach(() => {
+            if (selfHosted) process.env.SELF_HOSTED = selfHosted;
+            process.env.NODE_ENV = 'production';
+            proxied = [];
+            saved = proxyVariables.map(name => process.env[name]);
+            proxyVariables.forEach(name => { process.env[name] = `http://127.0.0.1:${proxy.address().port}`; });
+        });
+        afterEach(() => {
+            proxyVariables.forEach((name, i) => {
+                if (saved[i] === undefined) delete process.env[name]; else process.env[name] = saved[i];
+            });
+        });
+
+        it('Should fetch a public URL directly', async () => {
+            // A public name, checked as such, then served by the local server
+            dnsAnswers['nft.example.com'] = ['8.8.8.8'];
+            const connect = net.Socket.prototype.connect;
+            jest.spyOn(net.Socket.prototype, 'connect').mockImplementation(function(...args) {
+                const options = Array.isArray(args[0]) ? args[0][0] : args[0];
+                const { lookup } = options;
+                if (options.host === 'nft.example.com')
+                    options.lookup = (host, lookupOptions, callback) => lookup(host, lookupOptions, error => {
+                        if (error) return callback(error);
+                        if (lookupOptions.all) return callback(null, [{ address: '127.0.0.1', family: 4 }]);
+                        callback(null, '127.0.0.1', 4);
+                    });
+                return connect.apply(this, args);
+            });
+
+            expect(await fetchMetadata(`http://nft.example.com:${port}/meta`)).toEqual({ name: 'Token' });
+            expect(hits).toEqual(['/meta']);
+            expect(proxied).toEqual([]);
+        });
+    });
 });
+

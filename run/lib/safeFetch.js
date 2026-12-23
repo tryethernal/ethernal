@@ -4,6 +4,7 @@
  * the address policy is the one of lib/ssrfPolicy (shared with the RPC URL guard), applied by the agents to the
  * address the connection is actually made to (IP literals when the connection is created, names through their
  * DNS lookup, which also covers rebinding), on every redirect hop. Responses are limited in size and time.
+ * Proxy environment variables are ignored (except in development).
  *
  * The address checks apply on every install, self-hosted included; only development turns them off.
  * This is independent of the RPC URL rules of lib/ssrfGuard: an RPC may be private, a metadata document may not.
@@ -112,7 +113,8 @@ const fetchMetadata = async (url, { timeout = TIMEOUT_MS } = {}) => {
                 maxContentLength: MAX_RESPONSE_BYTES,
                 maxBodyLength: MAX_RESPONSE_BYTES,
                 validateStatus: status => status >= 200 && status < 400,
-                ...(guardEnabled ? getGuardedAgents() : {})
+                // Direct connection: through a proxy, the proxy and not these agents would pick the address
+                ...(guardEnabled ? { ...getGuardedAgents(), proxy: false } : {})
             });
 
             if (!REDIRECT_STATUSES.includes(response.status))
