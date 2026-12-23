@@ -36,6 +36,10 @@ const logger = require('../../lib/logger');
 const { getScannerKey } = require('../../lib/env');
 const { ContractConnector, ERC721Connector } = require('../../lib/rpc');
 
+// Not part of the shared models mock. The job reads it when loaded, so it must be set before.
+const models = require('../../models');
+models.ContractVerification = { findOne: jest.fn() };
+
 const processContract = require('../../jobs/processContract');
 
 beforeEach(() => jest.clearAllMocks());
@@ -572,14 +576,18 @@ describe('processContract', () => {
          * @param {Object} options
          * @param {Object} [options.workspace] - Workspace fields overriding a public mainnet explorer
          * @param {string|null} [options.rpcCode='0xabcd'] - Code returned by the explorer's RPC
-         * @param {Object} [options.source] - Scanner source code answer
+         * @param {string|null} [options.storedCode='0xabcd'] - Code already stored for the contract
+         * @param {Object|Error} [options.source] - Scanner source code answer, or the error the request fails with
          * @param {Object|Error} [options.code] - Scanner code answer, or the error the request fails with
+         * @param {Object} [options.token] - Token detection results of the contract connector
+         * @param {Object} [options.contract] - Extra contract fields
          * @returns {Promise<void>}
          */
-        const run = async ({ workspace = {}, rpcCode = '0xabcd', source = verifiedSource, code = { jsonrpc: '2.0', id: 1, result: '0xabcd' } } = {}) => {
+        const run = async ({ workspace = {}, rpcCode = '0xabcd', storedCode = '0xabcd', source = verifiedSource, code = { jsonrpc: '2.0', id: 1, result: '0xabcd' }, token = {}, contract = {} } = {}) => {
             jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
                 address: '0x123',
-                bytecode: '0xabcd',
+                bytecode: storedCode,
+                ...contract,
                 workspace: {
                     id: 1,
                     name: 'My Workspace',
@@ -592,18 +600,22 @@ describe('processContract', () => {
             });
             jest.spyOn(db, 'getContractByHashedBytecode').mockResolvedValueOnce(null);
             ContractConnector.mockImplementation(() => ({
-                isErc20: jest.fn().mockResolvedValue(false),
+                isErc20: jest.fn().mockResolvedValue(!!token.isErc20),
                 isErc721: jest.fn().mockResolvedValue(false),
                 isErc1155: jest.fn().mockResolvedValue(false),
+                isProxy: jest.fn().mockResolvedValue(false),
+                decimals: jest.fn().mockResolvedValue(null),
+                symbol: jest.fn().mockResolvedValue(token.symbol),
+                name: jest.fn().mockResolvedValue(null),
+                totalSupply: jest.fn().mockResolvedValue(null),
                 getBytecode: jest.fn().mockResolvedValue(rpcCode)
             }));
             const defaultGet = axios.get.getMockImplementation();
             axios.get.mockImplementation(async url => {
-                if (!url.includes('action=eth_getCode'))
-                    return { data: source };
-                if (code instanceof Error)
-                    throw code;
-                return { data: code };
+                const answer = url.includes('action=eth_getCode') ? code : source;
+                if (answer instanceof Error)
+                    throw answer;
+                return { data: answer };
             });
             try {
                 await processContract({ data: { contractId: 2 } });
@@ -660,16 +672,91 @@ describe('processContract', () => {
         });
 
         it.each([
-            ['the request fails', new Error('getaddrinfo ENOTFOUND api.etherscan.io')],
-            ['the request is rejected', { status: '0', message: 'NOTOK', result: 'Max rate limit reached' }]
-        ])('Should import nothing, log and complete the job when %s during the code lookup', async (_, code) => {
-            await run({ code });
+            ['plan', 'Free API access is not supported for this chain. Please upgrade your api plan for full chain coverage.'],
+            ['API key', 'Invalid API Key (#err2)'],
+            ['repeated bad key', 'Too many invalid api key attempts, please try again later'],
+            ['daily limit', 'Max daily rate limit reached. 110000 (100%) of 100000 day/limit'],
+            ['shared pool', 'Community Free API limit reached. Resets 2026-06-24 12:00:00 UTC.']
+        ])('Should import nothing and complete the job without retry on a %s refusal', async (_, result) => {
+            const refusal = { status: '0', message: 'NOTOK', result };
 
+            await run({ code: refusal });
             expectNothingImported();
             expect(logger.error).toHaveBeenCalledWith(
                 expect.stringContaining('Scanner code lookup failed for 0x123'),
                 expect.objectContaining({ location: 'jobs.contractProcessing.hasSameCodeOnScanner' })
             );
+
+            jest.clearAllMocks();
+            await run({ source: refusal });
+            expect(axios.get).toHaveBeenCalledTimes(1);
+            expectNothingImported();
+        });
+
+        const httpError = status => Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data: '' } });
+
+        const temporaryFailures = [
+            ['per second rate limit', { status: '0', message: 'NOTOK', result: 'Max calls per sec rate limit reached (3/sec)' }],
+            ['rate limit', { status: '0', message: 'NOTOK', result: 'Max rate limit reached' }],
+            ['server timeout', { status: '0', message: 'NOTOK', result: 'Unexpected err, timeout occurred or server too busy. Please try again later' }],
+            ['request timeout', new Error('timeout of 30000ms exceeded')],
+            ['network error', new Error('getaddrinfo ENOTFOUND api.etherscan.io')],
+            ['HTTP 429', httpError(429)],
+            ['HTTP 502', httpError(502)]
+        ];
+
+        describe.each(['source', 'code'])('temporary failure of the %s lookup', call => {
+            it.each(temporaryFailures)('Should store code and token data, fail the job, then import on retry (%s)', async (_, failure) => {
+                const token = {
+                    isErc20: true,
+                    symbol: 'ETL'
+                };
+
+                await expect(run({ [call]: failure, token })).rejects.toThrow(/Scanner request (failed|refused)/);
+                expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+                expect(db.storeContractData).toHaveBeenCalledTimes(1);
+                expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x123', {
+                    ...storedWithoutScannerData,
+                    patterns: ['erc20'],
+                    tokenSymbol: 'ETL'
+                });
+
+                jest.clearAllMocks();
+                await run({ token });
+                expectImported();
+            });
+        });
+
+        const hidden = { public: false, explorer: { id: 1 } };
+
+        it.each(['31337', '10', null])('Should make no scanner call for a hidden explorer on network %s', async (networkId) => {
+            await run({ workspace: { ...hidden, networkId } });
+
+            expect(axios.get).not.toHaveBeenCalled();
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+
+        it('Should look up a hidden explorer by its network id and import when the code matches', async () => {
+            await run({ workspace: { ...hidden, networkId: '56' } });
+
+            expect(axios.get.mock.calls.map(([url]) => url)).toEqual([SOURCE_URL(56), CODE_URL(56)]);
+            expectImported();
+        });
+
+        it('Should import nothing into a hidden explorer when the code differs', async () => {
+            await run({ workspace: hidden, code: { result: '0xbeef' } });
+
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+            expect(db.storeContractData).toHaveBeenCalledTimes(1);
+        });
+
+        it('Should neither read the RPC nor delete a contract of a hidden explorer with no stored code', async () => {
+            const safeDestroy = jest.fn();
+
+            await run({ workspace: hidden, storedCode: null, rpcCode: '0x', contract: { safeDestroy } });
+
+            expect(ContractConnector).not.toHaveBeenCalled();
+            expect(safeDestroy).not.toHaveBeenCalled();
         });
 
         it('Should import nothing when the code could not be read from the explorer RPC', async () => {
@@ -699,6 +786,126 @@ describe('processContract', () => {
 
             expect(axios.get).not.toHaveBeenCalled();
             expectNothingImported();
+        });
+    });
+
+    describe('ABI of a local contract with the same code', () => {
+        const otherAbi = [{ other: 'function' }];
+
+        /**
+         * Runs the job on a private workspace where another contract has the same code.
+         * @param {Array|null} abi - ABI the processed contract already has
+         * @returns {Promise<Array>} ABIs written on the processed contract
+         */
+        const run = async (abi) => {
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                id: 2,
+                address: '0x123',
+                bytecode: '0x1234',
+                abi,
+                workspace: {
+                    id: 1,
+                    name: 'My Workspace',
+                    public: false,
+                    chain: 'buildbear',
+                    user: { id: 1, firebaseUserId: '123' }
+                }
+            });
+            db.getContractByHashedBytecode.mockReset().mockResolvedValueOnce({ address: '0x456', abi: otherAbi });
+
+            await processContract({ data: { contractId: 2 } });
+
+            return db.storeContractData.mock.calls.map(([, , , data]) => data.abi).filter(Boolean);
+        };
+
+        it('Should never give a contract with its own ABI the other one', async () => {
+            const ownAbi = [{ own: 'function' }];
+
+            const written = await run(ownAbi);
+
+            expect(written).toEqual([ownAbi]);
+        });
+
+        it('Should copy the ABI to a contract with none', async () => {
+            expect(await run(null)).toEqual([otherAbi]);
+        });
+    });
+
+    describe('verification completing while the job runs', () => {
+        const verifiedFields = { name: expect.anything(), abi: expect.anything() };
+
+        afterEach(() => models.ContractVerification.findOne.mockReset());
+
+        /**
+         * Runs the job on a mainnet explorer. The contract's verification, if any, is stored while the job is running:
+         * when the scanner is called, after the job read the contract.
+         * @param {Object} options
+         * @param {boolean} options.verified - Whether a verification lands during the job
+         * @param {Object|null} [options.sameCode=null] - Local contract with the same code
+         * @returns {Promise<Object>} Data written on the contract, in order
+         */
+        const run = async ({ verified, sameCode = null }) => {
+            let verification = null;
+            models.ContractVerification.findOne.mockImplementation(async () => verification);
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                id: 2,
+                address: '0x123',
+                workspace: {
+                    id: 1,
+                    name: 'My Workspace',
+                    public: true,
+                    networkId: '1',
+                    user: { id: 1, firebaseUserId: '123' }
+                }
+            });
+            // Reset: earlier tests leave unused one-time answers behind
+            db.getContractByHashedBytecode.mockReset().mockResolvedValueOnce(sameCode);
+            ContractConnector.mockImplementation(() => ({
+                isErc20: jest.fn().mockResolvedValue(false),
+                isErc721: jest.fn().mockResolvedValue(false),
+                isErc1155: jest.fn().mockResolvedValue(false),
+                getBytecode: jest.fn().mockImplementation(async () => {
+                    if (verified)
+                        verification = { id: 1 };
+                    return '0x1234';
+                })
+            }));
+
+            await processContract({ data: { contractId: 2 } });
+
+            return db.storeContractData.mock.calls.filter(([, , address]) => address === '0x123').map(([, , , data]) => data);
+        };
+
+        it('Should not overwrite the name or ABI, scanned or copied, of a contract verified in the meantime', async () => {
+            const writes = await run({ verified: true, sameCode: { address: '0x456', abi: [{ other: 'function' }] } });
+
+            expect(writes).toHaveLength(2);
+            for (const data of writes) {
+                expect(data).not.toHaveProperty('name');
+                expect(data).not.toHaveProperty('abi');
+            }
+            expect(writes[1]).toEqual(expect.objectContaining({ bytecode: '0x1234' }));
+        });
+
+        it('Should lock the contract before checking for a verification, and store in the same transaction', async () => {
+            const transaction = { id: 'transaction' };
+            models.sequelize.transaction.mockImplementationOnce(callback => callback(transaction));
+
+            await run({ verified: false });
+
+            // The first call is the job's initial read
+            expect(Contract.findByPk).toHaveBeenNthCalledWith(2, 2, expect.objectContaining({ lock: true, transaction }));
+            expect(models.ContractVerification.findOne).toHaveBeenCalledWith(expect.objectContaining({ transaction }));
+            expect(db.storeContractData.mock.calls[0][4]).toBe(transaction);
+            expect(Contract.findByPk.mock.invocationCallOrder[1]).toBeLessThan(models.ContractVerification.findOne.mock.invocationCallOrder[0]);
+        });
+
+        it('Should save the name, ABI and verification of its own import on an unverified contract', async () => {
+            const writes = await run({ verified: false });
+
+            expect(writes).toEqual([expect.objectContaining(verifiedFields)]);
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({ contractName: 'Contract' }));
+            expect(db.storeContractData.mock.invocationCallOrder[0]).toBeLessThan(db.storeContractVerificationData.mock.invocationCallOrder[0]);
         });
     });
 });

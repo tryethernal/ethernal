@@ -13,7 +13,7 @@ const { contractFn } = require('../lib/codeRunner');
 const db = require('../lib/firebase');
 const { detectStandard } = require('../lib/abi');
 const { ContractConnector, ERC721Connector } = require('../lib/rpc');
-const { Workspace, Contract, CustomField } = require('../models');
+const { Workspace, Contract, ContractVerification, CustomField, sequelize } = require('../models');
 const { getScannerKey } = require('../lib/env');
 const logger = require('../lib/logger');
 const { trigger } = require('../lib/pusher');
@@ -98,15 +98,32 @@ const ETHERSCAN_V2_CHAIN_IDS = {
 };
 
 /**
+ * A hidden workspace with an explorer attached can be made public again, so it follows the explorer rules.
+ *
+ * @param {Object} workspace - Workspace, with its explorer loaded
+ * @returns {boolean}
+ */
+const isExplorer = (workspace) => workspace.public || !!workspace.explorer;
+
+/**
+ * Tells whether a scanner refusal is worth retrying: per-second rate limits and server timeouts are,
+ * plan, API key and daily limit refusals are not.
+ *
+ * @param {string} refusal - Refusal message of the scanner
+ * @returns {boolean}
+ */
+const isTemporaryRefusal = (refusal) => /rate limit|timeout|too busy/i.test(refusal) && !/daily|day limit|\/day/i.test(refusal);
+
+/**
  * Picks the chain to query on the scanner.
  * A private workspace goes by its chain label (mainnet by default), so mainnet contracts can be imported into a local workspace.
- * A public explorer goes by its network id: the label is not a reliable indication of the network it serves.
+ * An explorer goes by its network id: the label is not a reliable indication of the network it serves.
  *
  * @param {Object} workspace - Workspace of the contract
  * @returns {number|null} Scanner chain id, or null if there is nothing to look up
  */
 const getScannerChainId = (workspace) => {
-    if (!workspace.public)
+    if (!isExplorer(workspace))
         return ETHERSCAN_V2_CHAIN_IDS[workspace.chain] || ETHERSCAN_V2_CHAIN_IDS.ethereum;
 
     return Object.values(ETHERSCAN_V2_CHAIN_IDS).find(chainId => String(chainId) === String(workspace.networkId)) || null;
@@ -118,7 +135,7 @@ const getScannerChainId = (workspace) => {
  * @param {string} query - Query string parameters of the call (module, action, ...)
  * @param {number} chainId - Scanner chain id
  * @returns {Promise<Object|null>} Response body, the error response for an HTTP status >= 400, or null without an API key
- * @throws {Error} If the request gets no response
+ * @throws {Error} If the request fails in a way worth retrying: no response, timeout, rate limit or server error
  */
 const queryEtherscan = async (query, chainId) => {
     const apiKey = getScannerKey('ETHERSCAN');
@@ -127,48 +144,52 @@ const queryEtherscan = async (query, chainId) => {
     if (!apiKey)
         return null;
 
+    let data;
     try {
         const response = await withTimeout(
             axios.get(endpoint, { timeout: SCANNER_TIMEOUT }),
             SCANNER_TIMEOUT
         );
-        return response ? response.data : null;
+        data = response ? response.data : null;
     } catch (error) {
-        if (error.response && error.response.status >= 400)
+        const status = error.response && error.response.status;
+        if (status >= 400 && status < 500 && status !== 408 && status !== 429)
             return error.response;
 
-        throw error;
+        // A new error: the axios one carries the request URL, which holds the API key.
+        throw new Error(`Scanner request failed: ${error.message}`);
     }
+
+    const refusal = data && (data.message === 'NOTOK' ? data.result : data.error && data.error.message);
+    if (typeof refusal === 'string' && isTemporaryRefusal(refusal))
+        throw new Error(`Scanner request refused: ${refusal}`);
+
+    return data;
 };
 
 /**
  * Tells whether the scanner has the same code at the contract address as the explorer's RPC.
- * A failed lookup is logged and answers false, so that nothing gets imported without a match.
+ * A refused lookup is logged and answers false, so that nothing gets imported without a match.
  *
  * @param {string|null} bytecode - Code read from the explorer's RPC
  * @param {Object} contract - Contract being processed
  * @param {Object} workspace - Workspace of the contract
  * @param {number} chainId - Scanner chain id
  * @returns {Promise<boolean>}
+ * @throws {Error} If the lookup is worth retrying
  */
 const hasSameCodeOnScanner = async (bytecode, contract, workspace, chainId) => {
     if (!bytecode)
         return false;
 
-    let failure;
-    try {
-        const data = await queryEtherscan(`module=proxy&action=eth_getCode&address=${contract.address}&tag=latest`, chainId);
-        const code = data && data.result;
+    const data = await queryEtherscan(`module=proxy&action=eth_getCode&address=${contract.address}&tag=latest`, chainId);
+    const code = data && data.result;
 
-        // A rejected request (rate limit, bad key...) has a message in `result` instead of hex code.
-        if (typeof code === 'string' && code.startsWith('0x'))
-            return code.toLowerCase() === bytecode.toLowerCase();
+    // A rejected request (bad key, plan...) has a message in `result` instead of hex code.
+    if (typeof code === 'string' && code.startsWith('0x'))
+        return code.toLowerCase() === bytecode.toLowerCase();
 
-        failure = code || 'no code in the response';
-    } catch (error) {
-        failure = error.message;
-    }
-
+    const failure = code || 'no code in the response';
     logger.error(`Scanner code lookup failed for ${contract.address}: ${failure}`, { location: 'jobs.contractProcessing.hasSameCodeOnScanner', data: { contractId: contract.id, workspaceId: workspace.id } });
     return false;
 };
@@ -194,7 +215,7 @@ const findScannerMetadata = async (workspace, contract, bytecode) => {
 
     if (scannerData && scannerData.message != 'NOTOK' && scannerData.result[0].ContractName != '') {
         // The same address can hold different code on the explorer's RPC: import nothing unless both match.
-        if (workspace.public && !await hasSameCodeOnScanner(bytecode, contract, workspace, chainId))
+        if (isExplorer(workspace) && !await hasSameCodeOnScanner(bytecode, contract, workspace, chainId))
             return {};
 
         const abi = JSON.parse(scannerData.result[0].ABI || '[]');
@@ -233,6 +254,33 @@ const findScannerMetadata = async (workspace, contract, bytecode) => {
     }
     else
         return {};
+};
+
+/**
+ * Stores data on the processed contract, leaving out the name and ABI if it has a verification: those come from the
+ * verification, which can complete while the job runs. The contract row is locked so that none can be stored between
+ * the check and the write.
+ *
+ * @param {Object} contract - Contract being processed, with its workspace and user
+ * @param {Object} data - Contract data
+ * @returns {Promise<Object|null>}
+ */
+const storeProcessedData = (contract, data) => {
+    const { workspace } = contract;
+    const store = (fields, ...transaction) => db.storeContractData(workspace.user.firebaseUserId, workspace.name, contract.address, fields, ...transaction);
+
+    if (!data.name && !data.abi)
+        return store(data);
+
+    // The transaction is forwarded as received from Sequelize
+    return sequelize.transaction(async (...transaction) => {
+        const [t] = transaction;
+        await Contract.findByPk(contract.id, { attributes: ['id'], lock: true, transaction: t });
+        const verification = await ContractVerification.findOne({ attributes: ['id'], where: { contractId: contract.id }, transaction: t });
+
+        const { name, abi, ...unverifiable } = data;
+        return store(verification ? unverifiable : data, ...transaction);
+    });
 };
 
 module.exports = async job => {
@@ -287,15 +335,21 @@ module.exports = async job => {
 
     const matchingLocalContract = hashedBytecode ? await db.getContractByHashedBytecode(workspace.id, hashedBytecode) : null;
 
-    if (matchingLocalContract && matchingLocalContract.address != contract.address) {
-        await db.storeContractData(user.firebaseUserId, workspace.name, contract.address, {
-            abi: matchingLocalContract.abi,
-        });
+    // An ABI change queues this job again: two contracts replacing each other's ABI would never stop
+    if (!contract.abi && matchingLocalContract && matchingLocalContract.address != contract.address) {
+        await storeProcessedData(contract, { abi: matchingLocalContract.abi });
     }
 
-    let scannerMetadata = await findScannerMetadata(workspace, contract, bytecode);
+    // A failed lookup fails the job so that it is retried, but only once everything read from the chain is stored:
+    // the retries can run out.
+    let scannerMetadata, scannerError;
+    try {
+        scannerMetadata = await findScannerMetadata(workspace, contract, bytecode);
+    } catch (error) {
+        scannerError = error;
+    }
 
-    if (scannerMetadata && scannerMetadata.status >= 400)
+    if (!scannerMetadata || scannerMetadata.status >= 400)
         scannerMetadata = {};
 
     const abi = contract.abi || scannerMetadata.abi;
@@ -321,9 +375,6 @@ module.exports = async job => {
     if (metadata.proxy)
         await db.storeContractData(user.firebaseUserId, workspace.name, metadata.proxy, { address: metadata.proxy });
 
-    if (scannerMetadata.verificationData)
-        await db.storeContractVerificationData(workspace.id, contract.address, scannerMetadata.verificationData);
-
     if (workspace.customFields && workspace.customFields.length > 0) {
         for (const customField of workspace.customFields) {
             const extraFields = await contractFn(customField.function, contract, metadata);
@@ -332,7 +383,14 @@ module.exports = async job => {
         }
     }
 
-    await db.storeContractData(user.firebaseUserId, workspace.name, contract.address, metadata);
+    await storeProcessedData(contract, metadata);
 
-    return trigger(`private-contracts;workspace=${contract.workspaceId};address=${contract.address}`, 'updated', null);
+    // Stored after the name and ABI, which are not written once the contract has a verification
+    if (scannerMetadata.verificationData)
+        await db.storeContractVerificationData(workspace.id, contract.address, scannerMetadata.verificationData);
+
+    await trigger(`private-contracts;workspace=${contract.workspaceId};address=${contract.address}`, 'updated', null);
+
+    if (scannerError)
+        throw scannerError;
 };
