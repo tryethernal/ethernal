@@ -104,3 +104,20 @@ describe('GET /spenders', () => {
             });
     });
 });
+
+describe.each([
+    ['consumers', 'getLatestGasConsumers'],
+    ['spenders', 'getLatestGasSpenders']
+])('GET /%s row limit', (route, query) => {
+    it.each([
+        ['?limit=1000000', 100],
+        ['?limit=20', 20],
+        ['', undefined]
+    ])('caps "%s"', async (queryString, expected) => {
+        jest.spyOn(db, query).mockResolvedValueOnce([]);
+
+        await request.get(`${BASE_URL}/${route}${queryString}`).expect(200);
+
+        expect(db[query].mock.calls.at(-1)[2]).toBe(expected);
+    });
+});

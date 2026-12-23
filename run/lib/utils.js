@@ -597,6 +597,20 @@ const sanitizePagination = (page, itemsPerPage, order, options = {}) => {
 };
 
 /**
+ * Bounds, in place, the `page` and `itemsPerPage` a request provides. Absent parameters stay absent so
+ * that each route keeps its own default, and values stay strings like any query parameter.
+ * @param {Object} query - Request query
+ * @returns {void}
+ */
+const boundPaginationParams = (query) => {
+    const { page, itemsPerPage } = sanitizePagination(query.page, query.itemsPerPage);
+    if (query.page !== undefined)
+        query.page = String(page);
+    if (query.itemsPerPage !== undefined)
+        query.itemsPerPage = String(itemsPerPage);
+};
+
+/**
  * Runs `fn` once the outermost transaction commits, or right away when there is no transaction.
  *
  * Sequelize runs `findOrCreate` inside a nested (savepoint) transaction when called with an outer
@@ -634,5 +648,6 @@ module.exports = {
     avg,
     eToNumber,
     toWeiString,
-    sanitizePagination
+    sanitizePagination,
+    boundPaginationParams
 };
