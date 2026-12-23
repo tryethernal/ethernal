@@ -20,7 +20,7 @@ dns.lookup = (hostname, options, callback) => {
 };
 afterAll(() => { dns.lookup = realLookup; });
 
-const { guardRpcUrl, isPublicIp, BlockedRpcUrlError } = require('../../lib/ssrfGuard');
+const { guardRpcUrl, guardRpcUrlResolved, isPublicIp, BlockedRpcUrlError } = require('../../lib/ssrfGuard');
 
 const originalEnv = { SELF_HOSTED: process.env.SELF_HOSTED, NODE_ENV: process.env.NODE_ENV };
 beforeEach(() => {
@@ -191,12 +191,90 @@ describe('connection-time DNS check', () => {
     it('Should let a public RPC through to the connection (control for the refusals above)', async () => {
         const url = `http://control.example.test:${port}`;
         dnsAnswers['control.example.test'] = ['127.0.0.1'];
-        // Same host and same answer, but on a self-hosted install the guard is not armed
+        // Same host and same answer, but self-hosted installs accept private addresses
         process.env.SELF_HOSTED = 'true';
         guardRpcUrl(url);
         const provider = new ethers.providers.JsonRpcProvider({ url, timeout: 3000 }, 1);
 
         await expect(provider.send('eth_chainId', [])).resolves.toBe('0x1');
         expect(hits).toBe(1);
+    });
+});
+
+describe('self-hosted installs', () => {
+    beforeEach(() => {
+        process.env.SELF_HOSTED = 'true';
+        process.env.NODE_ENV = 'production';
+    });
+
+    const lookup = (hostname, options = {}) => new Promise((resolve, reject) =>
+        dns.lookup(hostname, options, (error, address, family) => error ? reject(error) : resolve({ address, family }))
+    );
+
+    it.each([
+        'http://169.254.169.254/latest/meta-data/',
+        'http://169.254.0.1:8545',
+        'http://169.254.255.254:8545',
+        'http://2852039166/',
+        'ws://[fe80::1]:8546',
+        'http://[febf::1]:8545',
+        'http://[::ffff:169.254.169.254]:8545',
+        'http://[64:ff9b::a9fe:a9fe]:8545'
+    ])('refuses the link-local URL %s', (url) => {
+        expect(() => guardRpcUrl(url)).toThrow(BlockedRpcUrlError);
+    });
+
+    it.each([
+        'http://192.168.1.10:8545',
+        'http://10.0.0.5:8545',
+        'http://172.20.0.2:8545',
+        'http://127.0.0.1:8545',
+        'http://[::1]:8545',
+        'http://[fd00::5]:8545',
+        'http://169.253.0.1:8545',
+        'http://169.255.0.1:8545',
+        'http://[fec0::1]:8545',
+        'http://localhost:8545',
+        'http://hardhat:8545',
+        'https://rpc.example.com',
+        'ftp://rpc.example.com',
+        'not a url'
+    ])('accepts %s', (url) => {
+        expect(() => guardRpcUrl(url)).not.toThrow();
+    });
+
+    it('Should say that only link-local addresses are blocked', () => {
+        expect(() => guardRpcUrl('http://169.254.169.254')).toThrow('link-local addresses');
+        expect(() => guardRpcUrl('http://169.254.169.254')).not.toThrow(/publicly reachable/);
+    });
+
+    it.each([
+        ['metadata.example.test', ['169.254.169.254']],
+        ['v6.example.test', ['fe80::1']],
+        ['mixed-local.example.test', ['192.168.1.10', '169.254.0.7']],
+        ['linklocal-container', ['169.254.0.7']]
+    ])('Should refuse %s, which resolves to a link-local address', async (hostname, answers) => {
+        dnsAnswers[hostname] = answers;
+        guardRpcUrl(`http://${hostname}:8545`);
+
+        await expect(lookup(hostname)).rejects.toThrow(BlockedRpcUrlError);
+        await expect(lookup(hostname, { all: true })).rejects.toThrow(BlockedRpcUrlError);
+        await expect(guardRpcUrlResolved(`http://${hostname}:8545`)).rejects.toThrow(BlockedRpcUrlError);
+    });
+
+    it.each([
+        ['anvil-node', '172.18.0.4'],
+        ['rpc.lan.example.test', '192.168.1.10']
+    ])('Should keep resolving %s to its private address', async (hostname, address) => {
+        dnsAnswers[hostname] = [address];
+
+        await expect(guardRpcUrlResolved(`http://${hostname}:8545`)).resolves.toBeUndefined();
+        await expect(lookup(hostname)).resolves.toEqual({ address, family: 4 });
+    });
+
+    it('Should leave development unchanged', () => {
+        process.env.NODE_ENV = 'development';
+
+        expect(() => guardRpcUrl('http://169.254.169.254')).not.toThrow();
     });
 });

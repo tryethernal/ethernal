@@ -5,7 +5,8 @@
  * connection is actually made to (custom DNS lookup on the agents, which also covers rebinding), on every
  * redirect hop. Responses are limited in size and time.
  *
- * The address checks are off on self-hosted and development installs (see ssrfGuard.isGuardEnabled).
+ * The address checks apply on every install, self-hosted included; only development turns them off.
+ * This is independent of the RPC URL rules of lib/ssrfGuard: an RPC may be private, a metadata document may not.
  *
  * @module lib/safeFetch
  */
@@ -16,7 +17,7 @@ const https = require('https');
 const net = require('net');
 const axios = require('axios');
 const logger = require('./logger');
-const { isGuardEnabled } = require('./ssrfGuard');
+const { isDevelopmentEnvironment } = require('./flags');
 const { isPublicIp, checkUrl } = require('./ssrfPolicy');
 
 const ALLOWED_PROTOCOLS = ['http:', 'https:'];
@@ -78,7 +79,7 @@ const getGuardedAgents = () => {
  * @returns {Promise<Object|string>} The parsed document, or `{}` if it could not be fetched
  */
 const fetchMetadata = async (url, { timeout = TIMEOUT_MS } = {}) => {
-    const guardEnabled = isGuardEnabled();
+    const guardEnabled = !isDevelopmentEnvironment();
     const signal = AbortSignal.timeout(timeout);
     let current = url;
 

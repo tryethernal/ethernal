@@ -134,8 +134,71 @@ describe('safeFetch', () => {
         });
     });
 
-    describe('when the guard is off (self-hosted)', () => {
-        beforeEach(() => { process.env.SELF_HOSTED = 'true'; });
+    describe('on self-hosted installs', () => {
+        beforeEach(() => {
+            process.env.SELF_HOSTED = 'true';
+            process.env.NODE_ENV = 'production';
+        });
+
+        it.each([
+            ['loopback', () => `http://127.0.0.1:${port}/meta`],
+            ['a private address', () => 'http://192.168.1.10/meta'],
+            ['a link-local address', () => 'http://169.254.169.254/meta'],
+            ['a container name', () => 'http://redis/meta']
+        ])('Should refuse %s without connecting', async (_, getUrl) => {
+            const spy = jest.spyOn(require('axios'), 'get');
+
+            expect(await fetchMetadata(getUrl())).toEqual({});
+            expect(spy).not.toHaveBeenCalled();
+            spy.mockRestore();
+        });
+
+        it('Should refuse a name that resolves to a private address', async () => {
+            dnsAnswers['nft.example.com'] = ['127.0.0.1'];
+
+            expect(await fetchMetadata(`http://nft.example.com:${port}/meta`)).toEqual({});
+            expect(hits).toEqual([]);
+        });
+
+        it('Should refuse a redirect to a private address', async () => {
+            const spy = jest.spyOn(require('axios'), 'get')
+                .mockResolvedValueOnce({ status: 302, headers: { location: `http://127.0.0.1:${port}/meta` }, data: '' });
+
+            expect(await fetchMetadata('https://meta.example.com/1.json')).toEqual({});
+            expect(hits).toEqual([]);
+            spy.mockRestore();
+        });
+
+        it('Should refuse a redirect to a name that resolves to a private address', async () => {
+            dnsAnswers['nft.example.com'] = ['127.0.0.1'];
+            const spy = jest.spyOn(require('axios'), 'get')
+                .mockResolvedValueOnce({ status: 302, headers: { location: `http://nft.example.com:${port}/meta` }, data: '' });
+
+            expect(await fetchMetadata('https://meta.example.com/1.json')).toEqual({});
+            expect(hits).toEqual([]);
+            spy.mockRestore();
+        });
+
+        it.each([
+            ['a public URL', 'https://meta.example.com/1.json'],
+            ['an IPFS gateway URL', 'https://ipfs.io/ipfs/QmTokenHash/1.json']
+        ])('Should fetch %s, checking DNS answers', async (_, url) => {
+            const spy = jest.spyOn(require('axios'), 'get').mockResolvedValue({ status: 200, headers: {}, data: { name: 'Token' } });
+
+            expect(await fetchMetadata(url)).toEqual({ name: 'Token' });
+            expect(spy.mock.calls[0][1].httpsAgent.options.lookup).toEqual(expect.any(Function));
+            spy.mockRestore();
+        });
+    });
+
+    describe('in development', () => {
+        beforeEach(() => { process.env.NODE_ENV = 'development'; });
+
+        it('Should fetch a private address on a self-hosted install too', async () => {
+            process.env.SELF_HOSTED = 'true';
+
+            expect(await fetchMetadata(`http://127.0.0.1:${port}/meta`)).toEqual({ name: 'Token' });
+        });
 
         it('Should fetch a private address', async () => {
             expect(await fetchMetadata(`http://127.0.0.1:${port}/meta`)).toEqual({ name: 'Token' });
