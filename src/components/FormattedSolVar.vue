@@ -151,13 +151,16 @@ export default {
             if (this.input.type != 'string') return false;
             return typeof this.value == 'string' && this.value.startsWith('data:application/json;base64,');
         },
+        /** @returns {string|null} Link address if the value is one */
         linkUrl: function() {
             return toLinkUrl(this.safeValue);
         },
+        /** @returns {boolean} True if the value is an SVG document */
         isSvg: function() {
             // An SVG document may open with an XML declaration, a doctype or comments
             return typeof this.safeValue == 'string' && /^\s*(<[?!][^>]*>\s*)*<svg\b/i.test(this.safeValue);
         },
+        /** @returns {string|null} Image address if the value is an image */
         imageUrl: function() {
             if (this.isSvg || (typeof this.safeValue == 'string' && this.safeValue.startsWith('data:image')))
                 return toImageUrl(this.safeValue);

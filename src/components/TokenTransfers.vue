@@ -309,9 +309,18 @@ const imageData = (item) => {
     return tokenMetadata.value[item.token] && tokenMetadata.value[item.token][item.tokenId] ? tokenMetadata.value[item.token][item.tokenId].metadata.image : null;
 };
 
+/**
+ * Gets the address of a transferred token's image.
+ * @param {Object} item - Token transfer
+ * @returns {string|null} Image address, or null if there is nothing to display
+ */
 const imageUrl = (item) => toImageUrl(imageData(item), 'https://gateway.pinata.cloud/ipfs/');
 
-// <img> markup gets the fixed-size frame, anything else gets v-img
+/**
+ * Tells if a token's image is <img> markup, which gets the fixed-size frame. Anything else gets v-img.
+ * @param {Object} item - Token transfer
+ * @returns {boolean}
+ */
 const isImgMarkup = (item) => String(imageData(item)).trim().startsWith('<img');
 
 // Methods

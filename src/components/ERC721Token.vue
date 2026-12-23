@@ -297,12 +297,16 @@ const tokenStandard = computed(() => {
     else return 'Unknown';
 });
 
+/** @returns {string|undefined} Image of the token as sent by its metadata: an address or markup */
 const imageSource = computed(() => {
     const { metadata, attributes } = token.value;
     return metadata?.image_data || metadata?.image || attributes.image_data;
 });
+/** @returns {string|null} Image address, or null if there is nothing to display */
 const imageUrl = computed(() => toImageUrl(imageSource.value));
+/** @returns {boolean} True if the image comes from markup other than an <img> tag */
 const isSvgMarkup = computed(() => !!imageUrl.value && /^<(?!img)/i.test(String(imageSource.value).trim()));
+/** @returns {string|null} Background color of the token as hexadecimal digits */
 const backgroundColor = computed(() => toHexColor(token.value.attributes.background_color));
 
 const hasAnyAttributes = computed(() => {
