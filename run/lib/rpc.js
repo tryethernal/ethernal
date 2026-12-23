@@ -127,6 +127,98 @@ const getBalanceChange = async (address, token, blockNumber, rpcServer) => {
 /** @type {Object<string, ethers.providers.Provider>} Cache of provider instances by URL */
 let providers = {};
 
+/** Delay between two pings of a websocket. It is dropped if nothing at all was received in between */
+const WS_HEARTBEAT_INTERVAL = 30000;
+
+/** Time a new websocket has to connect and answer the network detection, as long as the longest call timeout */
+const WS_READY_TIMEOUT = 30000;
+
+/**
+ * Removes a provider from the cache, under every key it is stored at. A newer provider for the same URL stays.
+ *
+ * @param {ethers.providers.Provider} provider - Provider to forget
+ */
+const dropProvider = (provider) => {
+    for (const key of Object.keys(providers))
+        if (providers[key] === provider)
+            delete providers[key];
+};
+
+/**
+ * Creates a websocket provider that leaves the cache as soon as its connection can't be used anymore, so that
+ * the next getProvider() call opens a new one (ethers v5 does not reconnect). Nothing reconnects in the background.
+ * A connection is unusable when it errors or closes, when it has not answered the network detection in time
+ * (ethers never retries it), or when nothing was received from it between two pings (half-open connection).
+ * Pings are answered by the server's protocol layer, so slow calls don't make a healthy connection look dead.
+ * A server that ignores pings is only kept while it sends messages.
+ *
+ * @param {string} url - ws or wss RPC endpoint URL
+ * @returns {ethers.providers.WebSocketProvider} Provider instance
+ */
+const createWebSocketProvider = (url) => {
+    // ethers starts a 1s "poll" interval that it never clears, not even in destroy(): keep its handle
+    const originalSetInterval = global.setInterval;
+    let pollInterval, provider;
+    global.setInterval = (...args) => (pollInterval = originalSetInterval(...args));
+    try {
+        provider = new ethers.providers.WebSocketProvider(url);
+    } finally {
+        global.setInterval = originalSetInterval;
+    }
+
+    const socket = provider.websocket;
+    let heartbeat, socketError;
+    let heard = true;
+
+    const readyTimeout = setTimeout(() => socket.terminate(), WS_READY_TIMEOUT);
+    readyTimeout.unref();
+    // A failed detection is cached by ethers for the life of the provider. Callers still get the rejection
+    provider.detectNetwork().then(() => clearTimeout(readyTimeout), () => socket.terminate());
+
+    socket.on('open', () => {
+        heartbeat = setInterval(() => {
+            if (!heard)
+                return socket.terminate();
+            heard = false;
+            socket.ping();
+        }, WS_HEARTBEAT_INTERVAL);
+        heartbeat.unref();
+    });
+    socket.on('pong', () => heard = true);
+    socket.on('message', () => heard = true);
+
+    // Without a listener, a socket error crashes the process. 'close' always follows
+    socket.on('error', (error) => {
+        socketError = error;
+        dropProvider(provider);
+    });
+
+    socket.on('close', (code) => {
+        dropProvider(provider);
+        clearTimeout(readyTimeout);
+        clearInterval(heartbeat);
+        clearInterval(pollInterval);
+
+        const error = new Error('WebSocket connection closed');
+        // Same treatment as a timeout: retried, and not counted towards disabling the explorer's sync
+        error.code = 'TRANSIENT_RPC_ERROR';
+        error.sentryIgnore = true;
+        error.originalError = socketError;
+        logger.warn('WebSocket RPC connection dropped', { location: 'lib.rpc.createWebSocketProvider', code, error: socketError && socketError.message });
+
+        // ethers would leave these unanswered forever: fail the pending calls, and the ones made by whoever still holds the provider
+        provider.send = () => Promise.reject(error);
+        for (const [id, request] of Object.entries(provider._requests)) {
+            delete provider._requests[id];
+            request.callback(error);
+        }
+        // Lets the lookups that ethers retries on each "poll" reach send() one last time and fail
+        provider.emit('poll');
+    });
+
+    return provider;
+};
+
 /**
  * Gets or creates a cached ethers provider for an RPC URL.
  * Supports HTTP, HTTPS, WS, and WSS protocols with optional basic auth.
@@ -138,6 +230,10 @@ let providers = {};
 const getProvider = function(url, timeout) {
     // User-supplied URL: refuse private/internal targets before anything connects (also arms the DNS check)
     guardRpcUrl(url);
+
+    // A websocket that is closing may not have emitted 'close' yet: don't hand it out
+    if (providers[url] && providers[url].websocket && providers[url].websocket.readyState >= WebSocket.CLOSING)
+        dropProvider(providers[url]);
 
     // Use different cache keys for different timeouts to avoid mixing providers
     const cacheKey = timeout ? `${url}#timeout=${timeout}` : url;
@@ -159,7 +255,7 @@ const getProvider = function(url, timeout) {
         // For WebSocket, timeout has no effect on WebSocket connections; cache under the base URL to avoid duplicate connections
         const wsKey = url;
         if (!providers[wsKey]) {
-            providers[wsKey] = new provider(url);
+            providers[wsKey] = createWebSocketProvider(url);
         }
         providers[cacheKey] = providers[wsKey]; // alias so future lookups also hit the cache
     } else {
