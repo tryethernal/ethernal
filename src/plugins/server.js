@@ -1267,11 +1267,19 @@ export default {
                 return axios.post(resource, { email, password, explorerToken });
             },
 
+            /**
+             * Starts a sign-in hand-off: the current session can be opened in the app for a short time.
+             * @returns {Promise<object>} Response without a body (204)
+             */
             createSigninHandoff() {
                 const resource = `${envStore.apiRoot}/api/users/signinHandoff`;
                 return axios.post(resource);
             },
 
+            /**
+             * Exchanges the pending sign-in hand-off for a session.
+             * @returns {Promise<{ data: { token: string, firebaseUserId: string } }>}
+             */
             exchangeSigninHandoff() {
                 const resource = `${envStore.apiRoot}/api/users/signinHandoff/exchange`;
                 return axios.post(resource);
