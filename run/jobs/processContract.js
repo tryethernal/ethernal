@@ -13,7 +13,7 @@ const { contractFn } = require('../lib/codeRunner');
 const db = require('../lib/firebase');
 const { detectStandard } = require('../lib/abi');
 const { ContractConnector, ERC721Connector } = require('../lib/rpc');
-const { Workspace, Contract, CustomField } = require('../models');
+const { Workspace, Contract, ContractVerification, CustomField, sequelize } = require('../models');
 const { getScannerKey } = require('../lib/env');
 const logger = require('../lib/logger');
 const { trigger } = require('../lib/pusher');
@@ -256,6 +256,49 @@ const findScannerMetadata = async (workspace, contract, bytecode) => {
         return {};
 };
 
+let guardedWrites = Promise.resolve();
+
+/**
+ * Runs a function once the previous ones are done. Each guarded write holds a database connection while it needs
+ * another one: running the 20 concurrent jobs of a worker at once could use up the whole pool.
+ *
+ * @param {Function} fn - Async function to run
+ * @returns {Promise<*>} Result of the function
+ */
+const oneAtATime = (fn) => {
+    const run = guardedWrites.then(fn);
+    // The caller gets the error; the next write must run regardless
+    guardedWrites = run.then(() => {}, () => {});
+    return run;
+};
+
+/**
+ * Stores data on the processed contract, leaving out the name and ABI if it has a verification: those come from the
+ * verification, which can complete while the job runs. The contract row is locked so that none can be stored between
+ * the check and the write.
+ *
+ * @param {Object} contract - Contract being processed, with its workspace and user
+ * @param {Object} data - Contract data
+ * @returns {Promise<Object|null>}
+ */
+const storeProcessedData = (contract, data) => {
+    const { workspace } = contract;
+    const store = (fields, ...transaction) => db.storeContractData(workspace.user.firebaseUserId, workspace.name, contract.address, fields, ...transaction);
+
+    if (!data.name && !data.abi)
+        return store(data);
+
+    // The transaction is forwarded as received from Sequelize
+    return oneAtATime(() => sequelize.transaction(async (...transaction) => {
+        const [t] = transaction;
+        await Contract.findByPk(contract.id, { attributes: ['id'], lock: true, transaction: t });
+        const verification = await ContractVerification.findOne({ attributes: ['id'], where: { contractId: contract.id }, transaction: t });
+
+        const { name, abi, ...unverifiable } = data;
+        return store(verification ? unverifiable : data, ...transaction);
+    }));
+};
+
 module.exports = async job => {
     const data = job.data;
 
@@ -313,9 +356,7 @@ module.exports = async job => {
     const matchingLocalContract = hashedBytecode ? await db.getContractByHashedBytecode(workspace.id, hashedBytecode) : null;
 
     if (matchingLocalContract && matchingLocalContract.address != contract.address) {
-        await db.storeContractData(user.firebaseUserId, workspace.name, contract.address, {
-            abi: matchingLocalContract.abi,
-        });
+        await storeProcessedData(contract, { abi: matchingLocalContract.abi });
     }
 
     // A failed lookup fails the job so that it is retried, but only once everything read from the chain is stored:
@@ -353,9 +394,6 @@ module.exports = async job => {
     if (metadata.proxy)
         await db.storeContractData(user.firebaseUserId, workspace.name, metadata.proxy, { address: metadata.proxy });
 
-    if (scannerMetadata.verificationData)
-        await db.storeContractVerificationData(workspace.id, contract.address, scannerMetadata.verificationData);
-
     if (workspace.customFields && workspace.customFields.length > 0) {
         for (const customField of workspace.customFields) {
             const extraFields = await contractFn(customField.function, contract, metadata);
@@ -364,7 +402,11 @@ module.exports = async job => {
         }
     }
 
-    await db.storeContractData(user.firebaseUserId, workspace.name, contract.address, metadata);
+    await storeProcessedData(contract, metadata);
+
+    // Stored after the name and ABI, which are not written once the contract has a verification
+    if (scannerMetadata.verificationData)
+        await db.storeContractVerificationData(workspace.id, contract.address, scannerMetadata.verificationData);
 
     await trigger(`private-contracts;workspace=${contract.workspaceId};address=${contract.address}`, 'updated', null);
 

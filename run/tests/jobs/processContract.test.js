@@ -36,6 +36,10 @@ const logger = require('../../lib/logger');
 const { getScannerKey } = require('../../lib/env');
 const { ContractConnector, ERC721Connector } = require('../../lib/rpc');
 
+// Not part of the shared models mock. The job reads it when loaded, so it must be set before.
+const models = require('../../models');
+models.ContractVerification = { findOne: jest.fn() };
+
 const processContract = require('../../jobs/processContract');
 
 beforeEach(() => jest.clearAllMocks());
@@ -777,6 +781,79 @@ describe('processContract', () => {
 
             expect(axios.get).not.toHaveBeenCalled();
             expectNothingImported();
+        });
+    });
+
+    describe('verification completing while the job runs', () => {
+        const verifiedFields = { name: expect.anything(), abi: expect.anything() };
+
+        afterEach(() => models.ContractVerification.findOne.mockReset());
+
+        /**
+         * Runs the job on a mainnet explorer. The contract's verification, if any, is stored while the job is running:
+         * when the scanner is called, after the job read the contract.
+         * @param {Object} options
+         * @param {boolean} options.verified - Whether a verification lands during the job
+         * @param {Object|null} [options.sameCode=null] - Local contract with the same code
+         * @returns {Promise<Object>} Data written on the contract, in order
+         */
+        const run = async ({ verified, sameCode = null }) => {
+            let verification = null;
+            models.ContractVerification.findOne.mockImplementation(async () => verification);
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                id: 2,
+                address: '0x123',
+                workspace: {
+                    id: 1,
+                    name: 'My Workspace',
+                    public: true,
+                    networkId: '1',
+                    user: { id: 1, firebaseUserId: '123' }
+                }
+            });
+            // Reset: earlier tests leave unused one-time answers behind
+            db.getContractByHashedBytecode.mockReset().mockResolvedValueOnce(sameCode);
+            ContractConnector.mockImplementation(() => ({
+                isErc20: jest.fn().mockResolvedValue(false),
+                isErc721: jest.fn().mockResolvedValue(false),
+                isErc1155: jest.fn().mockResolvedValue(false),
+                getBytecode: jest.fn().mockImplementation(async () => {
+                    if (verified)
+                        verification = { id: 1 };
+                    return '0x1234';
+                })
+            }));
+
+            await processContract({ data: { contractId: 2 } });
+
+            return db.storeContractData.mock.calls.filter(([, , address]) => address === '0x123').map(([, , , data]) => data);
+        };
+
+        it('Should not overwrite the name or ABI, scanned or copied, of a contract verified in the meantime', async () => {
+            const writes = await run({ verified: true, sameCode: { address: '0x456', abi: [{ other: 'function' }] } });
+
+            expect(writes).toHaveLength(2);
+            for (const data of writes) {
+                expect(data).not.toHaveProperty('name');
+                expect(data).not.toHaveProperty('abi');
+            }
+            expect(writes[1]).toEqual(expect.objectContaining({ bytecode: '0x1234' }));
+        });
+
+        it('Should lock the contract before checking for a verification', async () => {
+            await run({ verified: false });
+
+            // The first call is the job's initial read
+            expect(Contract.findByPk).toHaveBeenNthCalledWith(2, 2, expect.objectContaining({ lock: true }));
+            expect(Contract.findByPk.mock.invocationCallOrder[1]).toBeLessThan(models.ContractVerification.findOne.mock.invocationCallOrder[0]);
+        });
+
+        it('Should save the name, ABI and verification of its own import on an unverified contract', async () => {
+            const writes = await run({ verified: false });
+
+            expect(writes).toEqual([expect.objectContaining(verifiedFields)]);
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({ contractName: 'Contract' }));
+            expect(db.storeContractData.mock.invocationCallOrder[0]).toBeLessThan(db.storeContractVerificationData.mock.invocationCallOrder[0]);
         });
     });
 });
