@@ -232,6 +232,20 @@ describe('backfill', () => {
         expect(blockJobs).toEqual([]);
     });
 
+    it('Should queue nothing for a job from an earlier pass', async () => {
+        createRow(1, 10);
+        const [first] = driverJobs;
+        await tick();
+        explorer.shouldSync = false;
+        await tick(); // the window is dropped
+        explorer.shouldSync = true;
+        blockJobs = [];
+
+        await batchBlockSync({ data: first });
+
+        expect(blockJobs).toEqual([]);
+    });
+
     it.each([
         ['the RPC is unreachable', () => { workspace.rpcHealthCheckEnabled = true; workspace.rpcHealthCheck = { isReachable: false }; }],
         ['there is no subscription', () => { explorer.stripeSubscription = null; }],
