@@ -9,7 +9,6 @@ const SRC = path.resolve(__dirname, '../../src');
 
 const REVIEWED = {
     'App.vue': 1,
-    'components/ContractCode.vue': 1,
     'components/CreateWorkspace.vue': 1,
     'components/WorkspaceList.vue': 1
 };
@@ -20,7 +19,7 @@ describe('Raw HTML rendering', () => {
         for (const file of readdirSync(SRC, { recursive: true })) {
             if (!/\.(vue|js)$/.test(file))
                 continue;
-            const uses = readFileSync(path.join(SRC, file), 'utf8').match(/v-html/g);
+            const uses = readFileSync(path.join(SRC, file), 'utf8').match(/v-html|innerHTML|outerHTML|insertAdjacentHTML|srcdoc/gi);
             if (uses)
                 found[file.split(path.sep).join('/')] = uses.length;
         }

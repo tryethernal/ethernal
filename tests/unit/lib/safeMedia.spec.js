@@ -40,6 +40,42 @@ describe('toImageUrl', () => {
         expect(toImageUrl('<svg><text>\ud800</text></svg>')).toContain('data:image/svg+xml');
     });
 
+    const parses = url => new DOMParser().parseFromString(decodeSvg(url), 'image/svg+xml').getElementsByTagName('parsererror').length === 0;
+
+    it('Should keep svg markup with a double dash in a comment displayable', () => {
+        const url = toImageUrl('<svg viewBox="0 0 2 2"><!-- a -- b --><g><!-- c -- --><rect width="2" height="2"/></g></svg>');
+
+        expect(parses(url)).toBe(true);
+        expect(decodeSvg(url)).not.toContain('<!--');
+        expect(decodeSvg(url)).toContain('<rect width="2" height="2"');
+    });
+
+    it('Should drop attributes and elements with an undeclared prefix', () => {
+        const url = toImageUrl('<svg viewBox="0 0 2 2" inkscape:version="1"><sodipodi:namedview/><rect sodipodi:role="line" width="2" height="2"/></svg>');
+
+        expect(parses(url)).toBe(true);
+        expect(decodeSvg(url)).not.toMatch(/inkscape|sodipodi/);
+        expect(decodeSvg(url)).toContain('<rect width="2" height="2"');
+    });
+
+    it('Should keep attributes and elements with a declared prefix', () => {
+        const url = toImageUrl('<svg xmlns:a="urn:a" a:x="1" xml:space="preserve"><g xmlns:b="urn:b"><b:note a:y="2"/></g></svg>');
+
+        expect(parses(url)).toBe(true);
+        for (const kept of ['a:x="1"', 'xml:space="preserve"', 'b:note', 'a:y="2"'])
+            expect(decodeSvg(url)).toContain(kept);
+    });
+
+    it('Should return null for svg markup that cannot be parsed', () => {
+        expect(toImageUrl('<svg><rect a"b="1"/></svg>')).toBeNull();
+    });
+
+    it('Should resolve an address without a protocol as https', () => {
+        expect(toImageUrl('//example.com/a.png')).toEqual('https://example.com/a.png');
+        expect(toImageUrl('<img src="//example.com/a.png">')).toEqual('https://example.com/a.png');
+        expect(toImageUrl('//')).toBeNull();
+    });
+
     it('Should only keep the source of img markup', () => {
         expect(toImageUrl('<img style="height: 100%" src="https://example.com/a.png" />')).toEqual('https://example.com/a.png');
         expect(toImageUrl('<img src="ipfs://Qm123">')).toEqual('https://ipfs.io/ipfs/Qm123');
@@ -72,8 +108,12 @@ describe('toHexColor', () => {
         expect(toHexColor('A1b2C3d4')).toEqual('A1b2C3d4');
     });
 
+    it('Should accept hex digits sent as a number', () => {
+        expect(toHexColor(112233)).toEqual('112233');
+    });
+
     it('Should return null for anything else', () => {
-        for (const value of [null, 123456, 'ff', 'fffffffff', '#fff', 'red', 'fff; width: 100%'])
+        for (const value of [null, 12, {}, ['fff'], 'ff', 'fffffffff', '#fff', 'red', 'fff; width: 100%'])
             expect(toHexColor(value)).toBeNull();
     });
 });

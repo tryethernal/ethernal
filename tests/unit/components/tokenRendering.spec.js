@@ -90,7 +90,8 @@ describe.each(Object.keys(views))('Token image in the %s', view => {
         ['ipfs', 'ipfs://Qm123', /^https:\/\/(ipfs\.io|gateway\.pinata\.cloud)\/ipfs\/Qm123$/],
         ['base64 png', PNG, /^data:image\/png;base64,/],
         ['base64 svg', 'data:image/svg+xml;base64,PHN2Zy8+', /^data:image\/svg\+xml;base64,/],
-        ['img markup', '<img src="https://example.com/b.png">', /^https:\/\/example\.com\/b\.png$/]
+        ['img markup', '<img src="https://example.com/b.png">', /^https:\/\/example\.com\/b\.png$/],
+        ['protocol-relative', '//example.com/c.png', /^https:\/\/example\.com\/c\.png$/]
     ])('Should display a %s image', async (_, image, expected) => {
         const wrapper = await views[view]({ image });
 
@@ -125,6 +126,30 @@ describe('Token background color', () => {
         await flushPromises();
 
         expect(wrapper.html()).not.toContain('width: 1px');
+    });
+});
+
+describe('Token page background color', () => {
+    const cardColor = async background_color => {
+        const data = token({ image: 'https://example.com/a.png' });
+        data.attributes.background_color = background_color;
+        vi.spyOn(server, 'getErc721TokenById').mockResolvedValueOnce({ data });
+
+        const wrapper = mount(ERC721Token, {
+            props: { hash: '0x123', tokenId: '1' },
+            global: { stubs: ['ERC721-Token-Transfer-Modal', 'Hash-Link', 'ERC721-Token-Transfers'] }
+        });
+        await flushPromises();
+
+        return wrapper.find('.v-col-md-5').findComponent({ name: 'VCard' }).props('color');
+    };
+
+    it('Should ignore a value that is not a hex color', async () => {
+        expect(await cardColor('fff; width: 1px')).toEqual('');
+    });
+
+    it('Should apply a color sent as a number', async () => {
+        expect(await cardColor(112233)).toEqual('#112233');
     });
 });
 
