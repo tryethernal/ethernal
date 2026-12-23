@@ -62,6 +62,27 @@ describe(`GET ${BASE_URL}/:id/status`, () => {
             });
     });
 
+    it('Should count the pairs of the signed-in user', (done) => {
+        jest.spyOn(db, 'getExplorerV2Dex').mockResolvedValueOnce({
+            id: 1,
+            explorer: {
+                workspace: { rpcServer: 'server' },
+                stripeSubscription: { status: 'active' }
+            }
+        });
+        jest.spyOn(db, 'getV2DexPairCount').mockResolvedValueOnce(1);
+        DexFactoryConnector.mockImplementation(() => ({
+            allPairsLength: jest.fn().mockResolvedValueOnce('10')
+        }));
+
+        request.get(`${BASE_URL}/1/status?user[id]=2&uid=456`)
+            .expect(200)
+            .then(() => {
+                expect(db.getV2DexPairCount).toHaveBeenCalledWith(1, '1');
+                done();
+            });
+    });
+
     it('Should throw an error if could not find dex', (done) => {
         jest.spyOn(db, 'getExplorerV2Dex').mockResolvedValueOnce(null);
         request.get(`${BASE_URL}/1/status`)

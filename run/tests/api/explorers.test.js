@@ -1219,6 +1219,34 @@ describe(`DELETE ${BASE_URL}/:id`, () => {
     });
 });
 
+describe(`Signed-in user in ${BASE_URL} routes`, () => {
+    beforeEach(() => jest.clearAllMocks());
+
+    it('Should delete using the signed-in user', (done) => {
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, workspaceId: 1 });
+        jest.spyOn(db, 'deleteExplorer').mockResolvedValueOnce();
+
+        request.delete(`${BASE_URL}/1?user[id]=2&uid=456`)
+            .expect(200)
+            .then(() => {
+                expect(db.getExplorerById).toHaveBeenCalledWith(1, '1');
+                expect(db.deleteExplorer).toHaveBeenCalledWith(1, 1);
+                done();
+            });
+    });
+
+    it('Should list the explorers of the signed-in user with the query options', (done) => {
+        jest.spyOn(db, 'getUserExplorers').mockResolvedValueOnce({ items: [], total: 0 });
+
+        request.get(`${BASE_URL}?user[id]=2&uid=456&page=2&itemsPerPage=5&order=ASC&orderBy=name`)
+            .expect(200)
+            .then(() => {
+                expect(db.getUserExplorers).toHaveBeenCalledWith(1, '2', '5', 'ASC', 'name');
+                done();
+            });
+    });
+});
+
 describe(`GET ${BASE_URL}/plans`, () => {
     it('Should return plans', (done) => {
         jest.spyOn(db, 'getExplorerPlans').mockResolvedValueOnce([{ slug: 'my-plan' }]);

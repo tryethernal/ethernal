@@ -65,6 +65,26 @@ describe(`POST ${BASE_URL}/:address/:index/reload`, () => {
     });
 });
 
+describe(`Authorized workspace in ${BASE_URL}/:address/:index/reload`, () => {
+    beforeEach(() => jest.clearAllMocks());
+
+    it('Should reload the token in the authorized workspace', (done) => {
+        jest.spyOn(db, 'getWorkspaceByNameAuth').mockResolvedValue({ id: 2 });
+        request.post(`${BASE_URL}/0x123/0/reload`)
+            .send({ data: { workspace: 'Other' }})
+            .expect(200)
+            .then(() => {
+                expect(enqueue).toHaveBeenCalledWith('reloadErc721Token', 'reloadErc721Token-1-0x123-0', {
+                    workspaceId: 1,
+                    address: '0x123',
+                    tokenId: '0'
+                });
+                db.getWorkspaceByNameAuth.mockReset();
+                done();
+            });
+    });
+});
+
 describe(`GET ${BASE_URL}/:address/tokenIndex/:tokenIndex`, () => {
     beforeEach(() => jest.clearAllMocks());
 

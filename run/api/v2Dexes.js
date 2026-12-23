@@ -19,7 +19,7 @@ const authMiddleware = require('../middlewares/auth');
 const { managedError, unmanagedError } = require('../lib/errors');
 
 router.get('/:id/status', authMiddleware, async (req, res, next) => {
-    const data = { ...req.body.data, ...req.query };
+    const data = { ...req.body.data, ...req.query, user: req.body.data.user, uid: req.body.data.uid };
 
     try {
         const dex = await db.getExplorerV2Dex(req.params.id);
