@@ -39,6 +39,7 @@ const { ProviderConnector, DexConnector } = require('../lib/rpc');
 const { enqueue } = require('../lib/queue');
 const logger = require('../lib/logger');
 const { managedError, unmanagedError } = require('../lib/errors');
+const { BannerTooLongError } = require('../lib/sanitizeBanner');
 const { Explorer } = require('../models');
 const { withTimeout, validateBNString, sanitize, boundPaginationParams } = require('../lib/utils');
 const { bulkEnqueue } = require('../lib/queue');
@@ -1183,6 +1184,9 @@ router.post('/:id/branding', authMiddleware, async (req, res, next) => {
 
         res.sendStatus(200);
     } catch(error) {
+        if (error instanceof BannerTooLongError)
+            return managedError(error, req, res);
+
         unmanagedError(error, req, next);
     }
 });

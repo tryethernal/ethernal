@@ -1,0 +1,64 @@
+{
+    "kept": [
+        ["plain text", "Welcome to our explorer", "Welcome to our explorer"],
+        ["ampersand in plain text", "Fish & chips", "Fish & chips"],
+        ["non-breaking space in plain text", "Hello&nbsp;there", "Hello&nbsp;there"],
+        [
+            "text with a link opening a new tab",
+            "New chain:&nbsp;<a href=\"https://example.com\" target=\"_blank\">Name</a>!",
+            "New chain:&nbsp;<a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\">Name</a>!"
+        ],
+        [
+            "link inside a span",
+            "<span>text&nbsp;<a target='_blank' href='https://example.com'>link</a></span>",
+            "<span>text&nbsp;<a target=\"_blank\" href=\"https://example.com\" rel=\"noopener noreferrer\">link</a></span>"
+        ],
+        [
+            "linked image with pixel dimensions",
+            "<a href=\"https://example.com\"> <img style=\"width:218px;height:54px\" src=\"https://example.com/logo.svg\" alt=\"Logo\" /> </a>",
+            "<a href=\"https://example.com\"> <img style=\"width:218px;height:54px\" src=\"https://example.com/logo.svg\" alt=\"Logo\"> </a>"
+        ],
+        ["basic formatting", "<b>a</b> <strong>b</strong> <i>c</i> <em>d</em><br>e", "<b>a</b> <strong>b</strong> <i>c</i> <em>d</em><br>e"],
+        ["image width and height attributes", "<img src=\"https://example.com/a.png\" width=\"20\" height=\"10\" alt=\"a\">", "<img src=\"https://example.com/a.png\" width=\"20\" height=\"10\" alt=\"a\">"],
+        ["mailto link", "<a href=\"mailto:hi@example.com\">mail</a>", "<a href=\"mailto:hi@example.com\">mail</a>"],
+        ["http link", "<a href=\"http://example.com\">site</a>", "<a href=\"http://example.com\">site</a>"],
+        ["placeholder link", "<a href=\"#\">here</a>", "<a href=\"#\">here</a>"]
+    ],
+    "cleaned": [
+        ["ampersand and less-than in markup-like text", "Fish & chips < 5", "Fish &amp; chips &lt; 5"],
+        ["script", "<script>alert(1)</script>Hi", "Hi"],
+        ["event handler", "<img src=\"https://example.com/a.png\" onerror=\"alert(1)\">", "<img src=\"https://example.com/a.png\">"],
+        ["script link", "<a href=\"javascript:alert(1)\">x</a>", "<a>x</a>"],
+        ["disguised script link", "<a href=\" JaVaScRiPt:alert(1)\">x</a>", "<a>x</a>"],
+        ["data link", "<a href=\"data:text/html,hi\">x</a>", "<a>x</a>"],
+        ["relative link", "<a href=\"/path\">x</a>", "<a>x</a>"],
+        ["protocol-relative link", "<a href=\"//example.com\">x</a>", "<a>x</a>"],
+        ["other link target and rel", "<a href=\"https://example.com\" target=\"_self\" rel=\"opener\">x</a>", "<a href=\"https://example.com\">x</a>"],
+        ["upper-case new-tab target", "<a href=\"https://example.com\" target=\"_BLANK\">x</a>", "<a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\">x</a>"],
+        ["other elements keep their text", "<div style=\"position:fixed\">text</div>", "text"],
+        ["styling and naming attributes", "<span style=\"position:fixed;top:0\" class=\"x\" id=\"y\" title=\"t\">text</span>", "<span>text</span>"],
+        ["image style beyond pixel dimensions", "<img src=\"https://example.com/a.png\" style=\"position:fixed;width:10px;height:100%;background:url(https://example.com/b.png)\">", "<img src=\"https://example.com/a.png\" style=\"width:10px\">"],
+        ["non-numeric image dimensions", "<img src=\"https://example.com/a.png\" width=\"100%\" height=\"x\">", "<img src=\"https://example.com/a.png\">"],
+        ["http image", "<img src=\"http://example.com/a.png\" alt=\"a\">", "<img alt=\"a\">"],
+        ["data image", "<img src=\"data:image/png;base64,AAAA\" alt=\"a\">", "<img alt=\"a\">"],
+        ["image with a second source list", "<img src=\"https://example.com/a.png\" srcset=\"https://example.com/b.png 2x\">", "<img src=\"https://example.com/a.png\">"],
+        ["frame", "<iframe src=\"https://example.com\"></iframe>ok", "ok"],
+        ["vector graphics", "<svg><a href=\"https://example.com\"><text>x</text></a></svg>ok", "ok"],
+        ["aria and data attributes", "<span aria-label=\"a\" data-x=\"1\">text</span>", "<span>text</span>"],
+        [
+            "migration attributes",
+            "<a data-vue-action=\"openMigrationModal\" data-jwt=\"aaa.bbb.ccc\" href=\"#\">click here</a>",
+            "<a href=\"#\">click here</a>"
+        ]
+    ],
+    "demo": [
+        [
+            "demo banner",
+            "This is a demo explorer and is limited to 5,000 txs.&nbsp;<a data-vue-action=\"openMigrationModal\" data-jwt=\"aaa.bbb.ccc\" href=\"#\">click here</a>.",
+            "This is a demo explorer and is limited to 5,000 txs.&nbsp;<a data-vue-action=\"openMigrationModal\" data-jwt=\"aaa.bbb.ccc\" href=\"#\">click here</a>."
+        ],
+        ["migration attributes outside a link", "<span data-vue-action=\"openMigrationModal\" data-jwt=\"aaa\">x</span>", "<span>x</span>"],
+        ["unknown action", "<a data-vue-action=\"other\" href=\"#\">x</a>", "<a href=\"#\">x</a>"]
+    ],
+    "nonStrings": [123, true, {}, ["<b>a</b>"], null]
+}

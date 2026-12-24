@@ -57,6 +57,7 @@ import RpcConnector from './components/RpcConnector.vue';
 import PrivateExplorerFooter from './components/PrivateExplorerFooter.vue';
 import PublicExplorerFooter from './components/PublicExplorerFooter.vue';
 import { sameOriginUrl } from '@/lib/sameOriginUrl';
+import { sanitizeBanner } from '@/lib/sanitizeBanner';
 
 import { useRoute } from 'vue-router';
 
@@ -262,7 +263,7 @@ function setupPublicExplorer(explorer) {
         if (explorer.themes.links)
             links.value = explorer.themes.links;
         if (explorer.themes.banner)
-            banner.value = explorer.themes.banner;
+            banner.value = sanitizeBanner(explorer.themes.banner, { allowMigrationLink: explorer.isDemo });
         const customThemeKeys = Object.keys(lightTheme);
 
         const customTheme = { ...theme.global.current.value.colors };

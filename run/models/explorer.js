@@ -22,6 +22,7 @@ const {
 } = require('sequelize');
 const ethers = require('ethers');
 const { sanitize, slugify } = require('../lib/utils');
+const { sanitizeBanner } = require('../lib/sanitizeBanner');
 const { isStripeEnabled } = require('../lib/flags');
 const { getDemoUserId, getAppDomain } = require('../lib/env');
 const { DEMO_ALREADY_CLAIMED } = require('../lib/demoLifecycle');
@@ -924,6 +925,12 @@ module.exports = (sequelize, DataTypes) => {
     enrichment: DataTypes.JSON
   }, {
     hooks: {
+        // Every instance write of the themes goes through here, whichever method made it
+        beforeSave(explorer) {
+            const themes = explorer.themes;
+            if (explorer.changed('themes') && themes && themes.banner !== undefined && themes.banner !== null)
+                explorer.themes = { ...themes, banner: sanitizeBanner(themes.banner, { allowMigrationLink: explorer.isDemo }) };
+        },
         afterCreate(explorer, options) {
             const afterCreateFn = () => {
                 if (!explorer.isDemo) {
