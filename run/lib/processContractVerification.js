@@ -15,25 +15,6 @@ const PUSH32 = 0x7f;
 const IMMUTABLE_LENGTH = 32;
 
 /**
- * Strips metadata from bytecode, handling nested contract bytecodes.
- * @param {string} baseBytecode - The base bytecode to strip
- * @param {Array<Object>} includedBytecodes - Array of nested contract bytecode info
- * @returns {string} Bytecode with metadata removed
- * @private
- */
-const stripBytecodeMetadata = (baseBytecode, includedBytecodes) => {
-    let baseBytecodeCopy = baseBytecode;
-    for (let i = 0; i < includedBytecodes.length; i++) {
-        const includedBytecodeIndex = baseBytecodeCopy.indexOf(includedBytecodes[i].data);
-        if (includedBytecodeIndex > -1) {
-            baseBytecodeCopy = removeMetadata(baseBytecodeCopy.substring(0, includedBytecodeIndex)) + baseBytecodeCopy.substring(includedBytecodeIndex + includedBytecodes[i].metadataLength);
-        }
-    }
-    const strippedBytecode = removeMetadata(baseBytecodeCopy);
-    return strippedBytecode
-}
-
-/**
  * Allowed keys of the Solidity metadata CBOR map and the kind of value each one carries.
  * @private
  */
@@ -45,87 +26,99 @@ const METADATA_VALUE_KINDS = new Map([
     ['experimental', 'bool']
 ]);
 
+/** How every metadata section starts: a map of 1 to 5 entries, then one of the known keys as a text string. */
+const METADATA_START = new RegExp(`a[1-5](?:${[...METADATA_VALUE_KINDS.keys()]
+    .map(key => (0x60 + key.length).toString(16) + Buffer.from(key).toString('hex')).join('|')})`);
+
 /**
- * Reads a CBOR item head (major type + argument) at the given offset.
+ * Reads a CBOR item head (major type + argument) at the given position of a hex string.
  * Only definite-length heads with an argument of up to 4 bytes are accepted, and the argument must use
  * its shortest encoding. Anything else (indefinite lengths, 8-byte arguments, non-minimal encodings) returns null.
- * @param {Buffer} bytes - CBOR bytes
- * @param {number} offset - Offset of the item head
- * @returns {{major: number, value: number, next: number}|null} Parsed head, or null if invalid
+ * @param {string} hex - Hex string holding the CBOR bytes
+ * @param {number} offset - Position (in hex characters) of the item head
+ * @returns {{major: number, value: number, next: number}|null} Parsed head (next is in hex characters), or null if invalid
  * @private
  */
-const readCborHead = (bytes, offset) => {
-    if (offset >= bytes.length)
+const readCborHead = (hex, offset) => {
+    // A head is at most 5 bytes. Decoding stops at the first character that is not hex.
+    const bytes = Buffer.from(hex.slice(offset, offset + 10), 'hex');
+    if (!bytes.length)
         return null;
 
-    const major = bytes[offset] >> 5;
-    const info = bytes[offset] & 0x1f;
+    const major = bytes[0] >> 5;
+    const info = bytes[0] & 0x1f;
     if (info < 24)
-        return { major, value: info, next: offset + 1 };
+        return { major, value: info, next: offset + 2 };
 
     const size = { 24: 1, 25: 2, 26: 4 }[info];
-    if (!size || offset + 1 + size > bytes.length)
+    if (!size || 1 + size > bytes.length)
         return null;
 
-    const value = bytes.readUIntBE(offset + 1, size);
+    const value = bytes.readUIntBE(1, size);
     const minimum = { 1: 24, 2: 0x100, 4: 0x10000 }[size];
     if (value < minimum)
         return null;
 
-    return { major, value, next: offset + 1 + size };
+    return { major, value, next: offset + (1 + size) * 2 };
 };
 
 /**
- * Checks that hex-encoded bytes are exactly one complete CBOR map, as emitted by solc: 1 to 5 entries,
- * keys are distinct text strings from the Solidity metadata set (ipfs, bzzr0, bzzr1, solc, experimental),
- * ipfs / bzzr0 / bzzr1 values are byte strings, solc is a byte string or text string, experimental is a boolean,
- * and no byte is left over after the map.
- * @param {string} hex - Candidate metadata section (without the trailing 2 length bytes)
- * @returns {boolean} True if the bytes are a valid Solidity metadata map
+ * Reads one CBOR map, as emitted by solc, at the given position: 1 to 5 entries, keys are distinct text strings from
+ * the Solidity metadata set (ipfs, bzzr0, bzzr1, solc, experimental), ipfs / bzzr0 / bzzr1 values are byte strings,
+ * solc is a byte string or text string, experimental is a boolean. The map itself says where it ends, and nothing
+ * beyond it is read. The content of the string values is skipped: callers check that it is hex.
+ * @param {string} hex - Hex string holding the map
+ * @param {number} offset - Position (in hex characters) of the map
+ * @returns {number|null} Position (in hex characters) right after the map, or null if there is no valid map
  * @private
  */
-const isSolidityMetadata = (hex) => {
-    if (hex.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(hex))
-        return false;
-
-    const bytes = Buffer.from(hex, 'hex');
-    const mapHead = readCborHead(bytes, 0);
+const getMetadataMapEnd = (hex, offset) => {
+    const mapHead = readCborHead(hex, offset);
     if (!mapHead || mapHead.major !== 5 || mapHead.value < 1 || mapHead.value > METADATA_VALUE_KINDS.size)
-        return false;
+        return null;
 
     const seenKeys = new Set();
-    let offset = mapHead.next;
+    let position = mapHead.next;
     for (let i = 0; i < mapHead.value; i++) {
-        const keyHead = readCborHead(bytes, offset);
-        if (!keyHead || keyHead.major !== 3 || keyHead.next + keyHead.value > bytes.length)
-            return false;
+        const keyHead = readCborHead(hex, position);
+        if (!keyHead || keyHead.major !== 3 || keyHead.next + keyHead.value * 2 > hex.length)
+            return null;
 
-        const key = bytes.toString('utf8', keyHead.next, keyHead.next + keyHead.value);
+        const keyEnd = keyHead.next + keyHead.value * 2;
+        const key = Buffer.from(hex.slice(keyHead.next, keyEnd), 'hex').toString('utf8');
         const kind = METADATA_VALUE_KINDS.get(key);
         if (!kind || seenKeys.has(key))
-            return false;
+            return null;
         seenKeys.add(key);
 
-        const valueHead = readCborHead(bytes, keyHead.next + keyHead.value);
+        const valueHead = readCborHead(hex, keyEnd);
         if (!valueHead)
-            return false;
+            return null;
 
         if (kind === 'bool') {
             if (valueHead.major !== 7 || (valueHead.value !== 20 && valueHead.value !== 21))
-                return false;
-            offset = valueHead.next;
+                return null;
+            position = valueHead.next;
         }
         else {
             const isBytes = valueHead.major === 2;
             const isText = valueHead.major === 3;
-            if (!(isBytes || (isText && kind === 'bytesOrText')) || valueHead.next + valueHead.value > bytes.length)
-                return false;
-            offset = valueHead.next + valueHead.value;
+            if (!(isBytes || (isText && kind === 'bytesOrText')) || valueHead.next + valueHead.value * 2 > hex.length)
+                return null;
+            position = valueHead.next + valueHead.value * 2;
         }
     }
 
-    return offset === bytes.length;
+    return position;
 };
+
+/**
+ * Checks that a hex string is exactly one complete Solidity metadata map, with no byte left over.
+ * @param {string} hex - Candidate metadata section (without the trailing 2 length bytes)
+ * @returns {boolean} True if the bytes are a valid Solidity metadata map
+ * @private
+ */
+const isSolidityMetadata = (hex) => /^[0-9a-fA-F]+$/.test(hex) && getMetadataMapEnd(hex, 0) === hex.length;
 
 /**
  * Returns the size (in hex characters, including the 2 length bytes) of the CBOR metadata section
@@ -153,6 +146,26 @@ const getMetadataSectionLength = (bytecode) => {
 };
 
 /**
+ * Returns the size (in hex characters, including the 2 length bytes) of the metadata section starting at the given
+ * position, or 0 if there is none: a valid Solidity metadata map immediately followed by its own length.
+ * @param {string} bytecode - Lowercased bytecode
+ * @param {number} offset - Position (in hex characters) where the section would start
+ * @returns {number} Number of hex characters of the section, or 0
+ * @private
+ */
+const getLeadingMetadataSectionLength = (bytecode, offset) => {
+    const end = getMetadataMapEnd(bytecode, offset);
+    if (end === null)
+        return 0;
+
+    const length = (end - offset) / 2;
+    if (length > 0xffff || bytecode.slice(end, end + 4) !== length.toString(16).padStart(4, '0'))
+        return 0;
+
+    return isSolidityMetadata(bytecode.slice(offset, end)) ? length * 2 + 4 : 0;
+};
+
+/**
  * Removes CBOR-encoded metadata from the end of bytecode.
  * Bytecode that does not end with valid metadata is returned unchanged.
  * @param {string} bytecode - Contract bytecode
@@ -164,23 +177,47 @@ const removeMetadata = (bytecode) => {
 };
 
 /**
- * Strips metadata from bytecode, repeating while the result still ends with a metadata marker.
- * The number of passes is bounded (one per included bytecode, plus one) and the loop stops as soon as
- * a pass leaves the bytecode unchanged, so it always terminates.
- * @param {string} bytecode - The bytecode to strip
- * @param {Array<Object>} includedBytecodes - Array of nested contract bytecode info
- * @returns {string} Lowercased bytecode with metadata removed
+ * Lists the metadata sections ending the codes of this compilation: a code embedding one of these contracts holds its
+ * section.
+ * @param {Array<string>} codes - Lowercased codes of the contracts
+ * @returns {Set<string>} Sections, each one with its 2 length bytes
  * @private
  */
-const stripAllBytecodeMetadata = (bytecode, includedBytecodes) => {
-    let stripped = stripBytecodeMetadata(bytecode, includedBytecodes).toLowerCase();
-    for (let i = 0; i < includedBytecodes.length + 1 && stripped.endsWith('0033'); i++) {
-        const next = stripBytecodeMetadata(stripped, includedBytecodes).toLowerCase();
-        if (next === stripped)
-            break;
-        stripped = next;
+const getMetadataSections = (codes) =>
+    new Set(codes.map(code => code.slice(code.length - getMetadataSectionLength(code))).filter(Boolean));
+
+/**
+ * Compares a deployed code with the compiled one. Only metadata may differ, as it changes between builds of the same
+ * code: the closing section, and the sections of nested contracts. The latter are found in the compiled code, and the
+ * deployed code must have a section of the same size at the same position. Everything else must be equal.
+ * The compiled code is scanned once.
+ * @param {string} compiled - Compiled code
+ * @param {string} deployed - Code on chain
+ * @param {Set<string>} sections - Metadata sections this compilation produced
+ * @returns {boolean} True if the codes only differ in metadata
+ * @private
+ */
+const isSameCode = (compiled, deployed, sections) => {
+    const expected = removeMetadata(compiled.toLowerCase().replace(/^0x/, ''));
+    const actual = removeMetadata(deployed.toLowerCase().replace(/^0x/, ''));
+    // Compiler settings are the same for all contracts, so there are very few different sizes
+    const sizes = [...new Set([...sections].map(section => section.length))];
+    const starts = new RegExp(METADATA_START, 'g');
+
+    let copied = 0;
+    let match;
+    while ((match = starts.exec(expected))) {
+        const { index } = match;
+        const size = index % 2 === 0 && sizes.find(length => sections.has(expected.slice(index, index + length)));
+        if (!size) {
+            starts.lastIndex = index + 1;
+            continue;
+        }
+        if (expected.slice(copied, index) !== actual.slice(copied, index) || getLeadingMetadataSectionLength(actual, index) !== size)
+            return false;
+        copied = starts.lastIndex = index + size;
     }
-    return stripped;
+    return expected.slice(copied) === actual.slice(copied);
 };
 
 /**
@@ -216,6 +253,119 @@ const maskImmutableReferences = (bytecode, immutableReferences) => {
             bytes.fill(0, start, start + length);
     }
     return bytes.toString('hex');
+};
+
+/** Far above what a real project submits: linking takes time for each library and each character of its name */
+const MAX_LIBRARIES = 1000;
+const MAX_LIBRARY_NAME_LENGTH = 1000;
+
+/**
+ * Refuses more libraries, or longer names, than any real project has.
+ * @param {Object} libraries - Submitted addresses, in the formats of linkLibraries
+ * @returns {number} How many there are; a file without any counts as one, as it is read too
+ * @throws {Error} If there are too many libraries or a name is too long
+ * @private
+ */
+const checkLibraries = (libraries) => {
+    const tooMany = () => new Error(`Too many libraries: the maximum is ${MAX_LIBRARIES}.`);
+    const keys = Object.keys(libraries);
+    if (keys.length > MAX_LIBRARIES)
+        throw tooMany();
+
+    let count = 0;
+    for (const key of keys) {
+        const value = libraries[key];
+        const names = value && typeof value == 'object' && !Array.isArray(value) ? Object.keys(value).map(name => key.length + 1 + name.length) : [key.length];
+        count += names.length || 1;
+        if (count > MAX_LIBRARIES)
+            throw tooMany();
+        if (key.length > MAX_LIBRARY_NAME_LENGTH || names.some(length => length > MAX_LIBRARY_NAME_LENGTH))
+            throw new Error(`Library name too long: the maximum is ${MAX_LIBRARY_NAME_LENGTH} characters, file name included.`);
+    }
+    return count;
+};
+
+/**
+ * Links compiled codes with the submitted libraries, with the same rules as solc's linker (solc/linker linkBytecode):
+ * same placeholders, address checks and precedence. That linker is not used, as it hashes every submitted name on each
+ * call and rebuilds the code for each occurrence. Here each code is scanned once, and only the names that can match one
+ * of its placeholders are kept and hashed: a `__$hash$__` placeholder can only be for a library of the compilation.
+ * @param {Object} libraries - Submitted addresses: {name: address}, {"file:name": address} or {file: {name: address}}
+ * @param {Object} contracts - solc's output contracts, by file then name
+ * @param {Array<string>} codes - Codes to link
+ * @returns {Array<string>} The codes with the placeholders of the submitted libraries replaced
+ * @throws {Error} If a library has no address or an invalid one
+ * @private
+ */
+const linkLibraries = (libraries, contracts, codes) => {
+    const entries = Object.entries(libraries);
+    for (const [key, value] of entries)
+        if (value == null)
+            throw new Error(`No address provided for library ${key}`);
+
+    // A placeholder holds 36 characters between underscores: the start of a name, or the hash of one
+    const placeholders = /__(.{36})__/gs;
+    const wanted = new Set(codes.flatMap(code => Array.from(code.matchAll(placeholders), match => match[1])));
+    // A longer name can't be a submitted one (see checkLibraries), and comparing very long names is slow
+    const compiled = new Set();
+    for (const [file, names] of Object.entries(contracts))
+        for (const name of Object.keys(names)) {
+            if (name.length <= MAX_LIBRARY_NAME_LENGTH)
+                compiled.add(name);
+            if (file.length + 1 + name.length <= MAX_LIBRARY_NAME_LENGTH)
+                compiled.add(`${file}:${name}`);
+        }
+
+    /** Lists every name solc's linker would read, in its order, with the address given for it. */
+    const forEachName = (callback) => {
+        for (const [key, value] of entries) {
+            // Standard JSON format: {"lib.sol": {"L": "0x..."}}
+            if (typeof value == 'object' && !Array.isArray(value)) {
+                for (const [name, address] of Object.entries(value)) {
+                    callback(name, address);
+                    callback(`${key}:${name}`, address);
+                }
+                continue;
+            }
+            // Old compilers did not use file names
+            const parsed = key.match(/^[^:]+:(.+)$/);
+            if (parsed)
+                callback(parsed[1], value);
+            callback(key, value);
+        }
+    };
+    const isInvalid = address => !address.startsWith('0x') || address.length > 42;
+
+    // A name given twice keeps its first position and its last address, as in solc's linker
+    const candidates = new Map();
+    const faulty = new Set();
+    forEachName((name, address) => {
+        if (typeof address != 'string' || isInvalid(address))
+            faulty.add(name);
+        if (compiled.has(name) || wanted.has(name.slice(0, 36).padEnd(36, '_')))
+            candidates.set(name, address);
+    });
+
+    // Only the last address of a name counts
+    if (faulty.size) {
+        const given = new Map();
+        forEachName((name, address) => faulty.has(name) && given.set(name, address));
+        for (const [name, address] of given)
+            if (isInvalid(address))
+                throw new Error(`Invalid address specified for ${name}`);
+    }
+
+    // The first name matching a placeholder wins
+    const addresses = new Map();
+    const addPlaceholder = (label, address) => addresses.has(label) || addresses.set(label, address);
+    for (const [name, address] of candidates) {
+        const hex = address.slice(2).padStart(40, '0');
+        addPlaceholder(name.slice(0, 36).padEnd(36, '_'), hex);
+        if (compiled.has(name))
+            addPlaceholder(`$${ethers.utils.id(name).slice(2, 36)}$`, hex);
+    }
+
+    return codes.map(code => code.replace(placeholders, (placeholder, label) => addresses.get(label) ?? placeholder));
 };
 
 /**
@@ -265,11 +415,12 @@ const getUsedSources = (metadata, sources, imports) => {
  */
 module.exports = async function(db, payload, { signal } = {}) {
     const VALID_EVM_VERSIONS = ['homestead', 'tangerineWhistle', 'spuriousDragon', 'byzantium', 'constantinople', 'petersburg', 'istanbul', 'berlin', 'london', 'paris', 'shanghai', 'cancun'];
-    const linker = require('solc/linker');
     const code = payload.code;
 
     if (!code.sources)
         throw new Error('Missing source code.');
+
+    const hasLibraries = typeof code.libraries == 'object' && checkLibraries(code.libraries) > 0;
 
     const imports = payload.code.imports || {};
     const compilerVersion = payload.compilerVersion;
@@ -354,24 +505,32 @@ module.exports = async function(db, payload, { signal } = {}) {
 
     const abi = parsedCompiledCode.contracts[contractFile][contractName].abi;
 
-    let bytecode = parsedCompiledCode.contracts[contractFile][contractName].evm.bytecode.object;
-    if (typeof code.libraries == 'object' && Object.keys(code.libraries).length > 0) {
-        const linkedBytecode = linker.linkBytecode(bytecode, code.libraries);
-        bytecode = linkedBytecode;
-    }
+    const { bytecode: creationOutput } = parsedCompiledCode.contracts[contractFile][contractName].evm;
+    const deployedBytecodeOutput = parsedCompiledCode.contracts[contractFile][contractName].evm.deployedBytecode || {};
+    const compiledCodes = [creationOutput.object, deployedBytecodeOutput.object || ''];
+    const [creationCode, runtimeCode] = hasLibraries
+        ? linkLibraries(code.libraries, parsedCompiledCode.contracts, compiledCodes)
+        : compiledCodes;
+
+    let bytecode = creationCode;
+    const runtimeBytecode = runtimeCode.replace(/^0x/, '');
 
     if (!bytecode.startsWith('0x'))
         bytecode = `0x${bytecode}`;
 
-    const includedBytecodes = [];
-    for (const [name, data] of Object.entries(parsedCompiledCode.contracts[contractFile])) {
-        if (name != contractName && data.evm.bytecode.object.length > 0) {
-            const includedBytecode = data.evm.bytecode.object;
-            includedBytecodes.push({ data: removeMetadata(includedBytecode), metadataLength: getMetadataSectionLength(includedBytecode) });
+    // Codes the compiler can embed in the verified one, from any file: the creation code (new C()) and runtime code
+    // (type(C).runtimeCode) of the other contracts, and its own runtime code, which sits inside its creation code.
+    // Only their metadata sections are read, which hold no library placeholder: they don't need linking.
+    const nestedCodes = runtimeBytecode ? [runtimeBytecode] : [];
+    for (const [file, contracts] of Object.entries(parsedCompiledCode.contracts)) {
+        for (const [name, data] of Object.entries(contracts)) {
+            if (file === contractFile && name === contractName)
+                continue;
+            for (const object of [data.evm.bytecode.object, data.evm.deployedBytecode?.object])
+                nestedCodes.push(object || '');
         }
     }
-
-    let compiledRuntimeBytecodeWithoutMetadata = stripAllBytecodeMetadata(bytecode, includedBytecodes);
+    const metadataSections = getMetadataSections(nestedCodes.map(object => object.toLowerCase()));
 
     const MISMATCH_ERROR = "Compiled bytecode doesn't match runtime bytecode. Make sure you uploaded the correct source code, linked all the libraries and provided the constructor arguments.";
 
@@ -414,28 +573,18 @@ module.exports = async function(db, payload, { signal } = {}) {
         if (onChainCode === '0x')
             throw new Error("This contract cannot be verified at the moment because the deployment transaction hasn't been indexed.");
 
-        const deployedBytecodeOutput = parsedCompiledCode.contracts[contractFile][contractName].evm.deployedBytecode || {};
-        let compiledRuntimeBytecode = deployedBytecodeOutput.object || '';
-        if (!compiledRuntimeBytecode.length)
+        if (!runtimeBytecode.length)
             throw new Error(MISMATCH_ERROR);
 
-        if (typeof code.libraries == 'object' && Object.keys(code.libraries).length > 0)
-            compiledRuntimeBytecode = linker.linkBytecode(compiledRuntimeBytecode, code.libraries);
-        compiledRuntimeBytecode = compiledRuntimeBytecode.replace(/^0x/, '');
-
-        // Both sides are masked at the slots solc reports for the immutables, before the metadata is stripped (offsets include it)
+        // Both sides are masked at the slots solc reports for the immutables, before the comparison (offsets include the metadata)
         const immutableReferences = deployedBytecodeOutput.immutableReferences;
-        const maskedCompiled = maskImmutableReferences(compiledRuntimeBytecode, immutableReferences);
+        const maskedCompiled = maskImmutableReferences(runtimeBytecode, immutableReferences);
         const maskedOnChain = maskImmutableReferences(onChainCode.slice(2), immutableReferences);
         if (maskedCompiled === null || maskedOnChain === null)
             throw new Error(MISMATCH_ERROR);
 
-        // Runtime code embeds the creation bytecode of the contracts it creates (`new Product()`), which is what
-        // includedBytecodes holds, so the same list is used here. Metadata is only stripped when the strict validator accepts it.
-        const compiledWithoutMetadata = stripAllBytecodeMetadata(maskedCompiled, includedBytecodes);
-        const onChainWithoutMetadata = stripAllBytecodeMetadata(maskedOnChain, includedBytecodes);
-
-        if (compiledWithoutMetadata !== onChainWithoutMetadata)
+        // Runtime code embeds the code of the contracts it creates (`new Product()`), so the same sections are used here
+        if (!isSameCode(maskedCompiled, maskedOnChain, metadataSections))
             throw new Error(MISMATCH_ERROR);
 
         // Constructor arguments are not part of the runtime code, so they cannot be checked here: any provided arguments
@@ -447,16 +596,11 @@ module.exports = async function(db, payload, { signal } = {}) {
     if (constructorArguments && !deploymentData.endsWith(constructorArguments.toLowerCase()))
         throw new Error('Constructor arguments do not match the deployment transaction.');
 
-    // Constructor arguments are removed once, by length, from the deployment data only.
-    let deployedRuntimeBytecodeWithoutMetadata = stripAllBytecodeMetadata(deploymentTx.data.slice(0, deploymentTx.data.length - constructorArguments.length), includedBytecodes);
+    // Constructor arguments are removed once, by length, from the deployment data only. What is left must be as long as
+    // the compiled code: a closing metadata section of another size would move where the arguments start.
+    const deployedCode = deploymentTx.data.slice(0, deploymentTx.data.length - constructorArguments.length);
 
-    if (!deployedRuntimeBytecodeWithoutMetadata.startsWith('0x'))
-        deployedRuntimeBytecodeWithoutMetadata = '0x' + deployedRuntimeBytecodeWithoutMetadata;
-
-    if (!compiledRuntimeBytecodeWithoutMetadata.startsWith('0x'))
-        compiledRuntimeBytecodeWithoutMetadata = '0x' + compiledRuntimeBytecodeWithoutMetadata;
-
-    if (compiledRuntimeBytecodeWithoutMetadata === deployedRuntimeBytecodeWithoutMetadata)
+    if (deployedCode.length === bytecode.length && isSameCode(bytecode, deployedCode, metadataSections))
         return storeVerifiedContract(constructorArguments, `${bytecode}${constructorArguments}`.toLowerCase() === deploymentTx.data.toLowerCase());
     else
         throw new Error(MISMATCH_ERROR);
