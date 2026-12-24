@@ -57,7 +57,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue';
 import HashLink from '@/components/HashLink.vue';
-import { formatContractPattern } from '@/lib/utils';
+import { formatContractPattern, estimateRowCount } from '@/lib/utils';
 import { inject } from 'vue';
 
 // Inject dependencies
@@ -113,9 +113,7 @@ const getTokens = async ({ page, itemsPerPage, sortBy } = {}) => {
     try {
         const { data } = await $server.getContracts(options);
         tokens.value = data.items;
-        tokenCount.value = data.items.length === currentOptions.value.itemsPerPage
-            ? (currentOptions.value.page * data.items.length) + 1
-            : currentOptions.value.page * data.items.length;
+        tokenCount.value = estimateRowCount(page, itemsPerPage, data.items.length);
     } catch (error) {
         console.log(error);
     } finally {

@@ -45,6 +45,7 @@
 <script setup>
 import { inject, ref } from 'vue';
 import HashLink from '@/components/HashLink.vue';
+import { estimateRowCount } from '@/lib/utils';
 
 const $server = inject('$server');
 const tokens = ref([]);
@@ -66,9 +67,7 @@ const fetchTokens = async (options = { page: 1, itemsPerPage: 10 }) => {
       ...options
     });
     tokens.value = data.items;
-    totalTokens.value = data.items.length == itemsPerPage.value ?
-      (options.page * itemsPerPage.value) + 1 :
-      options.page * itemsPerPage.value;
+    totalTokens.value = estimateRowCount(options.page, options.itemsPerPage, data.items.length);
   } catch (error) {
     console.error('Error fetching top tokens:', error);
   } finally {

@@ -133,6 +133,7 @@ export default {
     getTransactionTokenBalanceChanges: vi.fn(),
     getWorkspaceContractStats: vi.fn(),
     getWorkspaceVerifiedContracts: vi.fn(),
+    getWorkspaceFilteredNativeAccounts: vi.fn(),
     getWorkspaceTokenTransfers: vi.fn(),
     getImportedAccounts: vi.fn(),
 

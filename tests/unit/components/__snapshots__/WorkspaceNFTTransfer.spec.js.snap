@@ -32,7 +32,7 @@ exports[`WorkspaceNFTTransfer.vue > should handle sorting and pagination 1`] = `
     <!---->
     <!---->
     <div class="v-card-text">
-      <token-transfers-stub transfers="[object Object]" headers="[object Object],[object Object],[object Object],[object Object],[object Object],[object Object],[object Object],[object Object]" loading="false" sortby="" count="20" address="" density="default" withtransactiondata="false" withtokendata="false" nodatatext="No NFT transfers found." withcount="false"></token-transfers-stub>
+      <token-transfers-stub transfers="[object Object]" headers="[object Object],[object Object],[object Object],[object Object],[object Object],[object Object],[object Object],[object Object]" loading="false" sortby="" count="11" address="" density="default" withtransactiondata="false" withtokendata="false" nodatatext="No NFT transfers found." withcount="false"></token-transfers-stub>
     </div>
     <!---->
     <!----><span class="v-card__underlay"></span>

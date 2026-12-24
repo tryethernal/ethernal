@@ -94,7 +94,7 @@ import HashLink from './HashLink.vue';
 import MethodDetailsChip from './MethodDetailsChip.vue';
 
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
-import { getGasPriceFromTransaction, timeoutMessage } from '@/lib/utils';
+import { getGasPriceFromTransaction, timeoutMessage, estimateRowCount } from '@/lib/utils';
 
 const props = defineProps({
     currentAddress: String,
@@ -142,8 +142,7 @@ const getTransactions = ({ page, itemsPerPage, sortBy }) => {
         if (data.total)
             transactionCount.value = data.total;
         else
-            // Without a total, a full page means there may be a next one
-            transactionCount.value = (page - 1) * itemsPerPage + data.items.length + (data.items.length == itemsPerPage ? 1 : 0);
+            transactionCount.value = estimateRowCount(page, itemsPerPage, data.items.length);
 
         emit('listUpdated');
     })

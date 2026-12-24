@@ -78,7 +78,7 @@
  */
 <script setup>
 import { ref, reactive, onMounted, onBeforeUnmount, inject } from 'vue';
-import { timeoutMessage } from '@/lib/utils';
+import { timeoutMessage, estimateRowCount } from '@/lib/utils';
 
 const props = defineProps({
     dense: Boolean,
@@ -162,9 +162,7 @@ const getBlocks = ({ page, itemsPerPage, sortBy } = {}) => {
 
     fn.then(({ data }) => {
         blocks.value = data.items;
-        blockCount.value = data.items.length == currentOptions.itemsPerPage ?
-            (currentOptions.page * data.items.length) + 1 :
-            currentOptions.page * data.items.length;
+        blockCount.value = estimateRowCount(page, itemsPerPage, data.items.length);
     })
     .catch(error => {
         console.log(error);

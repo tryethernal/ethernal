@@ -74,7 +74,7 @@
 <script setup>
 import { ref, inject, onMounted } from 'vue'
 import { ethers } from 'ethers'
-import { formatContractPattern } from '@/lib/utils'
+import { formatContractPattern, estimateRowCount } from '@/lib/utils'
 import HashLink from './HashLink.vue'
 import StatNumber from './StatNumber.vue'
 const $server = inject('$server')
@@ -100,9 +100,7 @@ const loadItems = ({ page, itemsPerPage }) => {
     $server.getWorkspaceVerifiedContracts({ page, itemsPerPage })
         .then(({ data: { items }}) => {
             contracts.value = items
-            totalItems.value = items.length == itemsPerPage ?
-                (page * itemsPerPage) + 1 :
-                page * itemsPerPage;
+            totalItems.value = estimateRowCount(page, itemsPerPage, items.length)
         })
         .finally(() => loading.value = false)
 }
