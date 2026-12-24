@@ -15,6 +15,15 @@ const receiptSync = require('../../jobs/receiptSync');
 
 beforeEach(() => jest.resetAllMocks());
 
+/** Redis answering that the workspace is limited to one call and another one holds the slot */
+const slotTaken = () => {
+    redis.zscore.mockResolvedValueOnce('1');
+    const multi = { zremrangebyscore: () => multi, zadd: () => multi, zcard: () => multi, expire: () => multi,
+        exec: async () => [[null, 0], [null, 1], [null, 2], [null, 1]] };
+    redis.multi.mockReturnValueOnce(multi);
+    jest.spyOn(Math, 'random').mockReturnValueOnce(0.5);
+};
+
 describe('receiptSync', () => {
     it('Should return if receipt is not available', (done) => {
         jest.spyOn(Transaction, 'findOne').mockResolvedValueOnce({
@@ -412,14 +421,13 @@ describe('receiptSync', () => {
 
     it('Should not call an RPC that another job is trying, and queue the receipt again', async () => {
         jest.spyOn(Transaction, 'findOne').mockResolvedValueOnce(transactionWith({}));
-        redis.get.mockResolvedValueOnce('1');
-        redis.set.mockResolvedValueOnce(null);
+        slotTaken();
         const fetchTransactionReceipt = jest.fn();
         ProviderConnector.mockImplementationOnce(() => ({ fetchTransactionReceipt }));
 
         await receiptSync(job);
 
         expect(fetchTransactionReceipt).not.toHaveBeenCalled();
-        expect(enqueue).toHaveBeenCalledWith('receiptSync', expect.anything(), expect.anything(), 1, null, 15000, false);
+        expect(enqueue).toHaveBeenCalledWith('receiptSync', expect.anything(), expect.anything(), 1, null, 8000, false);
     });
 });

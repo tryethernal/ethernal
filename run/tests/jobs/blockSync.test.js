@@ -27,6 +27,15 @@ beforeEach(() => {
     jest.spyOn(OpChainConfig, 'findAll').mockResolvedValue([]);
 });
 
+/** Redis answering that the workspace is limited to one call and another one holds the slot */
+const slotTaken = () => {
+    redis.zscore.mockResolvedValueOnce('1');
+    const multi = { zremrangebyscore: () => multi, zadd: () => multi, zcard: () => multi, expire: () => multi,
+        exec: async () => [[null, 0], [null, 1], [null, 2], [null, 1]] };
+    redis.multi.mockReturnValueOnce(multi);
+    jest.spyOn(Math, 'random').mockReturnValueOnce(0.5);
+};
+
 describe('blockSync', () => {
     const mockSafeCreatePartialBlock = jest.fn();
     const mockWorkspace = {
@@ -1048,13 +1057,12 @@ describe('blockSync transaction quota', () => {
         });
 
         it('Should not call an RPC that another job is trying, and queue the block again', async () => {
-            redis.get.mockResolvedValueOnce('1');
-            redis.set.mockResolvedValueOnce(null);
+            slotTaken();
 
             await run();
 
             expect(fetchBlock).not.toHaveBeenCalled();
-            expect(enqueue).toHaveBeenCalledWith('blockSync', expect.anything(), expect.anything(), 1, null, 15000, true);
+            expect(enqueue).toHaveBeenCalledWith('blockSync', expect.anything(), expect.anything(), 1, null, 8000, true);
         });
     });
 });
