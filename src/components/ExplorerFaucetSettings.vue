@@ -9,7 +9,7 @@
                             <v-alert text density="compact" type="success" v-if="successMessage">{{ successMessage }}</v-alert>
 
                             <v-switch @click.prevent="toggleFaucet()" :loading="switchLoading || !faucet || faucet.active === null" class="mt-1" v-model="faucet.active" inset :label="`${faucet.active ? 'Active' : 'Inactive'}`"></v-switch>
-                            <strong>URL:</strong> <a :href="`//${mainExplorerDomain}/faucet`" target="_blank">https://{{ mainExplorerDomain }}/faucet</a><br>
+                            <strong>URL:</strong> <a :href="`//${mainExplorerDomain}/faucet`" target="_blank">{{ installUrl(mainExplorerDomain) }}/faucet</a><br>
                             <strong>Address:</strong> <Hash-Link :type="'address'" :hash="faucet.address" :fullHash="true" :withName="false" /><br>
                             <strong>Balance:</strong>&nbsp;
                             <template v-if="balance">{{ $fromWei(balance, 'ether', explorer.token) }}</template>
@@ -106,6 +106,7 @@ import { useExplorerStore } from '../stores/explorer';
 import CreateExplorerFaucetModal from './CreateExplorerFaucetModal.vue';
 import ExplorerFaucetSettingsDangerZone from './ExplorerFaucetSettingsDangerZone.vue';
 import HashLink from './HashLink.vue';
+import { installUrl } from '@/lib/installUrl';
 
 export default {
     name: 'ExplorerFaucetSettings',
@@ -138,6 +139,7 @@ export default {
             this.pusherUnsubscribe();
     },
     methods: {
+        installUrl,
         toggleFaucet() {
             this.switchLoading = true;
             const fn = this.faucet.active ? 'deactivateFaucet' : 'activateFaucet';

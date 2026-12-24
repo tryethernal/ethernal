@@ -3,6 +3,11 @@ import SelfHostedSetupDone from '@/components/SelfHostedSetupDone.vue';
 const stubs = [];
 
 describe('SelfHostedSetupDone.vue', () => {
+    // These cases are about an install served over https; tests/unit/installLinks.spec.js covers http.
+    const originalLocation = window.location;
+    beforeAll(() => vi.stubGlobal('location', new URL('https://localhost:3000/setup')));
+    afterAll(() => vi.stubGlobal('location', originalLocation));
+
     it('shows explorer domain if present', async () => {
         const wrapper = mount(SelfHostedSetupDone, {
             props: {

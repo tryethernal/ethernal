@@ -25,7 +25,7 @@
             This explorer is not active. To activate it, start a subscription.
         </v-alert>
         <div class="text-body-2 mt-4">
-            <span class="text-caption">Explorer URL: <a :href="'//' + explorerDomain" target="_blank">https://{{ explorerDomain }}</a></span><br>
+            <span class="text-caption">Explorer URL: <a :href="'//' + explorerDomain" target="_blank">{{ installUrl(explorerDomain) }}</a></span><br>
             <span class="text-caption">Workspace: {{ explorer.workspace.name }} - {{ shortRpcUrl(explorer.workspace.rpcServer) }} ({{ explorer.workspace.networkId }})</span>
         </div>
         <v-row class="mt-2">
@@ -76,6 +76,7 @@ import { ref, computed, watch, onBeforeUnmount, inject } from 'vue';
 import { useRoute } from 'vue-router';
 import { useEnvStore } from '../stores/env';
 import { shortRpcUrl } from '../lib/utils';
+import { installUrl } from '@/lib/installUrl';
 import { formatPrice } from '@/lib/trialPlans';
 import ExplorerSettings from './ExplorerSettings.vue';
 import ExplorerSync from './ExplorerSync.vue';

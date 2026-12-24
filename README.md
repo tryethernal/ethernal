@@ -128,6 +128,14 @@ Your Caddy (web server) settings are in `Caddyfile.selfhosted`, which upgrades l
 test -e Caddyfile.selfhosted || cp Caddyfile Caddyfile.selfhosted && git checkout -- Caddyfile
 ```
 
+Run it while `Caddyfile` still holds your settings, not after `git stash`: stashing puts the repository's own `Caddyfile` back, the command then copies that one, and Caddy does not start. If that happened, check out the release you want, then take your settings back from the stash and run `make update`. `git stash list` shows the stashes: use the number of yours if it is not `stash@{0}`.
+
+```bash
+git show 'stash@{0}:Caddyfile' > Caddyfile.selfhosted
+```
+
+**Going back to 5.19.43 or earlier:** those releases read `Caddyfile`, so after `git checkout <tag>` run `cp Caddyfile.selfhosted Caddyfile` before `make update`. Their compose file also runs the `latest` images, not the ones of the release you checked out. Before upgrading again, run `git checkout -- Caddyfile`.
+
 ---
 
 ## 🛠️ Useful Makefile Commands

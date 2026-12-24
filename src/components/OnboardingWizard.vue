@@ -8,7 +8,7 @@
     <div class="onboarding-wizard">
         <!-- Left: Form Panel -->
         <div class="wizard-form-panel">
-            <div class="wizard-form-inner" :style="isWideStep ? { maxWidth: '680px' } : {}">
+            <div class="wizard-form-inner" :style="hasPlanStep ? { maxWidth: '680px' } : {}">
                 <!-- Logo -->
                 <div class="wizard-logo">
                     <div class="wizard-logo-icon">E</div>
@@ -245,7 +245,7 @@
                             @back="currentStep = 1"
                         />
                         <OnboardingExplorerLive
-                            v-else-if="currentStep === 3 && selectedPath === 'public'"
+                            v-else-if="hasPlanStep"
                             :explorer="createdExplorer"
                             :default-plan="context.plan || 'explorer-150'"
                             :error="planError"
@@ -322,7 +322,7 @@
                                 <v-icon size="16" color="#3D95CE">mdi-check-circle</v-icon>
                                 <span>Custom domain and branding</span>
                             </div>
-                            <div class="wizard-context-feature">
+                            <div v-if="!envStore.isSelfHosted" class="wizard-context-feature">
                                 <v-icon size="16" color="#3D95CE">mdi-check-circle</v-icon>
                                 <span>Free tier available, no credit card needed</span>
                             </div>
@@ -373,15 +373,15 @@
                         <h3 class="wizard-context-title">Almost there</h3>
                         <p class="wizard-context-desc">Create your account to launch your {{ selectedPath === 'public' ? 'explorer' : 'workspace' }}. You'll be up and running in seconds.</p>
                         <div class="wizard-context-features">
-                            <div class="wizard-context-feature">
+                            <div v-if="!envStore.isSelfHosted" class="wizard-context-feature">
                                 <v-icon size="16" color="#3D95CE">mdi-check-circle</v-icon>
                                 <span>No credit card required</span>
                             </div>
-                            <div class="wizard-context-feature">
+                            <div v-if="!envStore.isSelfHosted" class="wizard-context-feature">
                                 <v-icon size="16" color="#3D95CE">mdi-check-circle</v-icon>
                                 <span>7-day free trial on paid plans</span>
                             </div>
-                            <div class="wizard-context-feature">
+                            <div v-if="!envStore.isSelfHosted" class="wizard-context-feature">
                                 <v-icon size="16" color="#3D95CE">mdi-check-circle</v-icon>
                                 <span>Cancel anytime</span>
                             </div>
@@ -396,7 +396,10 @@
                             </div>
                         </div>
                         <h3 class="wizard-context-title">You're live!</h3>
-                        <p class="wizard-context-desc">Your explorer is syncing data from your chain. Choose a plan to unlock more features, or start with the free tier.</p>
+                        <p class="wizard-context-desc">
+                            Your explorer is syncing data from your chain.
+                            <template v-if="!envStore.isSelfHosted">Choose a plan to unlock more features, or start with the free tier.</template>
+                        </p>
                         <div v-if="liveBlockNumber != null" class="wizard-context-block">
                             <v-icon size="14" color="#22C55E" class="mr-1">mdi-cube-outline</v-icon>
                             Block #{{ liveBlockNumber.toLocaleString() }}
@@ -455,6 +458,7 @@ import { useUserStore } from '@/stores/user';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 import { useEnvStore } from '@/stores/env';
 import { isIpSubdomainUrl } from '@/lib/ipInstall';
+import { installUrl } from '@/lib/installUrl';
 import OnboardingPathSelector from './OnboardingPathSelector.vue';
 import OnboardingExplorerSetup from './OnboardingExplorerSetup.vue';
 import OnboardingSignup from './OnboardingSignup.vue';
@@ -475,7 +479,8 @@ const setupData = ref({});
 const createdExplorer = ref(null);
 const context = ref({});
 const stepLabels = ['Path', 'Setup', 'Account', 'Done'];
-const isWideStep = computed(() => currentStep.value === 3 && selectedPath.value === 'public');
+// A self-hosted install has no plan to choose: its explorers are all created on its only plan
+const hasPlanStep = computed(() => currentStep.value === 3 && selectedPath.value === 'public' && !envStore.isSelfHosted);
 const liveBlockNumber = ref(null);
 const showSuccessModal = ref(false);
 const planError = ref('');
@@ -503,7 +508,7 @@ const explorerUrl = computed(() => {
     if (window.location.hostname == 'app.tryethernal.com')
         return `https://${slug}.tryethernal.com`;
     // Self-hosted installs can be served over http; the port is part of both domains
-    return `${window.location.protocol}//${createdExplorer.value.domain || `${slug}.${envStore.mainDomain}`}`;
+    return installUrl(createdExplorer.value.domain || `${slug}.${envStore.mainDomain}`);
 });
 
 const isIpInstall = computed(() => isIpSubdomainUrl(explorerUrl.value));
@@ -689,6 +694,8 @@ function onSignupComplete(data) {
         createdExplorer.value = data.explorer;
     }
     currentStep.value = 3;
+    if (envStore.isSelfHosted && selectedPath.value === 'public')
+        showSuccess();
 }
 
 /**
@@ -749,6 +756,14 @@ async function onPlanSelected({ planSlug, isTrial }) {
             return;
         }
     }
+    await showSuccess();
+}
+
+/**
+ * Shows the closing "You're all set!" modal of an explorer signup.
+ * @returns {Promise<void>}
+ */
+async function showSuccess() {
     showSuccessModal.value = true;
     await nextTick();
     launchConfetti();
