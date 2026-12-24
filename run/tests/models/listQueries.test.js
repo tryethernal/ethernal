@@ -173,3 +173,12 @@ describe('contract events filtered by signature', () => {
         expect(sql).not.toContain('@>');
     });
 });
+
+describe('workspace token transfers sorted by amount', () => {
+    it.each([['asc', 'asc'], ['ASC', 'ASC'], ['desc', 'desc'], [undefined, 'DESC'], ['asc, 1', 'DESC']])(
+        'applies the direction %s as %s', async (order, applied) => {
+            const sql = await sqlOf(() => workspace.getFilteredTokenTransfers(1, 10, 'amount', order));
+
+            expect(sql).toContain(`ORDER BY "tte"."amount"::numeric ${applied} LIMIT`);
+        });
+});
