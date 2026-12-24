@@ -486,7 +486,7 @@ exports[`TopNFT.vue > Should show the component with data 1`] = `
             </div>
           </div>
           <div class="v-data-table-footer__info">
-            <div>1-10 of 10</div>
+            <div>1-1 of 1</div>
           </div>
           <div class="v-data-table-footer__pagination">
             <nav class="v-pagination v-theme--light" role="navigation" aria-label="Pagination Navigation" data-test="v-pagination-root">
@@ -661,7 +661,7 @@ exports[`TopNFT.vue > Should update NFTs when options change 1`] = `
             </div>
           </div>
           <div class="v-data-table-footer__info">
-            <div>1-10 of 20</div>
+            <div>1-10 of 26</div>
           </div>
           <div class="v-data-table-footer__pagination">
             <nav class="v-pagination v-theme--light" role="navigation" aria-label="Pagination Navigation" data-test="v-pagination-root">

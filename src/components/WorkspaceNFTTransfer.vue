@@ -21,7 +21,7 @@
 <script setup>
 import { ref, inject, shallowRef } from 'vue';
 import TokenTransfers from './TokenTransfers.vue';
-import { timeoutMessage } from '@/lib/utils';
+import { timeoutMessage, estimateRowCount } from '@/lib/utils';
 
 // Inject server instance
 const $server = inject('$server');
@@ -68,9 +68,7 @@ const fetchTransfers = (options = defaultOptions) => {
     $server.getWorkspaceTokenTransfers(params)
         .then(({ data }) => {
             transfers.value = data.items;
-            count.value = data.items.length == options.itemsPerPage ?
-                (options.page * options.itemsPerPage) + 1 :
-                options.page * options.itemsPerPage;
+            count.value = estimateRowCount(options.page, options.itemsPerPage, data.items.length);
         })
         .catch(error => {
             console.error('Error fetching NFT transfers:', error);

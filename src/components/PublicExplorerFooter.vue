@@ -32,7 +32,7 @@
                     <div class="links-grid">
                         <a v-for="link in explorerStore.themes.links"
                            :key="link.name"
-                           :href="link.url"
+                           :href="customLinkHref(link.url)"
                            class="text-decoration-none text-body-2">
                             <v-icon size="small" :icon="link.icon || 'mdi-open-in-new'" class="me-1" />
                             {{ link.name }}
@@ -58,6 +58,7 @@ import { computed } from 'vue';
 import { useEnvStore } from '../stores/env';
 import { useExplorerStore } from '../stores/explorer';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
+import { customLinkHref } from '@/lib/customLinkHref';
 import MetamaskIcon from '../assets/metamask-fox.svg';
 
 const env = useEnvStore();

@@ -61,7 +61,7 @@
 import { ref, watch, onUnmounted, inject, onMounted } from 'vue';
 import HashLink from './HashLink.vue';
 import TransactionEvent from './TransactionEvent.vue';
-import { timeoutMessage } from '@/lib/utils';
+import { timeoutMessage, estimateRowCount } from '@/lib/utils';
 
 const props = defineProps({
     address: {
@@ -111,10 +111,7 @@ const getContractLogs = ({ page, itemsPerPage, sortBy } = {}) => {
     $server.getContractLogs(props.address, currentOptions.value)
         .then(({ data }) => {
             logs.value = data.items;
-            const currentPageCount = currentOptions.value.page * data.items.length;
-            logCount.value = data.items.length === currentOptions.value.itemsPerPage ?
-                Math.max(currentPageCount + 1, data.items.length) :
-                Math.max(currentPageCount, data.items.length);
+            logCount.value = estimateRowCount(page, itemsPerPage, data.items.length);
         })
         .catch(error => {
             console.log(error);

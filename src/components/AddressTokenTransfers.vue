@@ -42,7 +42,7 @@
 import { ref, onMounted, inject, watch } from 'vue';
 import TokenTransfers from './TokenTransfers.vue';
 import BaseChipGroup from './base/BaseChipGroup.vue';
-import { timeoutMessage } from '@/lib/utils';
+import { timeoutMessage, estimateRowCount } from '@/lib/utils';
 
 const props = defineProps({
     address: {
@@ -105,7 +105,7 @@ const getTransfers = ({ page, itemsPerPage, sortBy } = {}) => {
             if (data.total)
                 transferCount.value = data.total;
             else
-                transferCount.value = (page - 1) * itemsPerPage + data.items.length + (data.items.length == itemsPerPage ? 1 : 0);
+                transferCount.value = estimateRowCount(page, itemsPerPage, data.items.length);
         })
         .catch(error => {
             console.log(error);

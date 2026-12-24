@@ -1,4 +1,4 @@
-import { sanitize, getProvider, processMethodCallParam, shortRpcUrl, BNtoSignificantDigits } from '@/lib/utils.js';
+import { sanitize, getProvider, processMethodCallParam, shortRpcUrl, BNtoSignificantDigits, estimateRowCount } from '@/lib/utils.js';
 const Web3 = require('web3');
 const ethers = require('ethers');
 const BigNumber = ethers.BigNumber;
@@ -76,4 +76,17 @@ describe('processMethodCallParam', () => {
         const result = processMethodCallParam('test', 'string');
         expect(result).toBe('test');
     })
+});
+
+describe('estimateRowCount', () => {
+    it.each([
+        ['is nothing for an empty first page', 1, 10, 0, 0],
+        ['is the rows of a first page that is not full', 1, 10, 3, 3],
+        ['allows a next page after a full one', 1, 10, 10, 11],
+        ['counts the earlier pages', 3, 10, 3, 23],
+        ['allows a next page after a later full one', 3, 25, 25, 76],
+        ['stays on an empty page past the end', 3, 10, 0, 21]
+    ])('%s', (_, page, itemsPerPage, rows, count) => {
+        expect(estimateRowCount(page, itemsPerPage, rows)).toEqual(count);
+    });
 });

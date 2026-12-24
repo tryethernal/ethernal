@@ -60,6 +60,7 @@ import { ref, inject, onMounted } from 'vue';
 import { useExplorerStore } from '../stores/explorer';
 import HashLink from './HashLink.vue';
 import fromWei from '../filters/FromWei';
+import { estimateRowCount } from '@/lib/utils';
 
 const $server = inject('$server');
 
@@ -92,9 +93,7 @@ function getAccounts({ page, itemsPerPage, sortBy } = {}) {
             if (data.total)
                 accountCount.value = data.total;
             else
-                accountCount.value = data.items.length == currentOptions.value.itemsPerPage ?
-                    (currentOptions.value.page * data.items.length) + 1 :
-                    currentOptions.value.page * data.items.length;
+                accountCount.value = estimateRowCount(page, itemsPerPage, data.items.length);
 
             accounts.value = data.items;
         })
