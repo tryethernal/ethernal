@@ -53,6 +53,10 @@ module.exports = async job => {
             reason = ethers.utils.toUtf8String('0x' + res.substr(138));
         errorObject = { parsed: true, message: reason };
     } catch(error) {
+        // A dropped connection says nothing about the transaction: fail the job so that it is retried
+        if (error.code === 'TRANSIENT_RPC_ERROR')
+            throw error;
+
         const parsedError = JSON.parse(JSON.stringify(error));
         if (parsedError.error && parsedError.error.body) {
             try {

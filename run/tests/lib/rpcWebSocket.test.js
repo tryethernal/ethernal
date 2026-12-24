@@ -8,7 +8,7 @@ process.env.SELF_HOSTED = 'true';
 const net = require('net');
 const { once } = require('events');
 const { WebSocketServer } = require('ws');
-const { getProvider, ProviderConnector } = require('../../lib/rpc');
+const { getProvider, ProviderConnector, getBalanceChange } = require('../../lib/rpc');
 const { BlockedRpcUrlError } = require('../../lib/ssrfGuard');
 
 jest.setTimeout(10000);
@@ -299,6 +299,43 @@ describe('Websocket provider', () => {
         }
 
         expect(jest.getTimerCount()).toBe(0);
+    });
+
+    /** A server closing its first connection when it gets a contract call, and answering the calls of the next ones */
+    const startDroppingRpc = async () => {
+        const rpc = await startRpc({
+            reply: (method, connection) => {
+                if (method !== 'eth_call')
+                    return defaultReply(method);
+                if (connection === 1)
+                    return rpc.server.clients.forEach(client => client.terminate());
+                return { result: '0x' + '2'.padStart(64, '0') };
+            }
+        });
+        return rpc;
+    };
+    const ADDRESS = '0x' + '11'.repeat(20);
+    const TOKEN = '0x' + '22'.repeat(20);
+
+    it('fails a contract call cut by a drop with the transient error, not with a revert', async () => {
+        const rpc = await startDroppingRpc();
+
+        await expect(getProvider(rpc.url).call({ to: TOKEN, data: '0x' }))
+            .rejects.toMatchObject({ code: 'TRANSIENT_RPC_ERROR', message: 'WebSocket connection closed' });
+    });
+
+    it('fails a balance change cut by a drop with the drop, and works on the next try', async () => {
+        const rpc = await startDroppingRpc();
+
+        await expect(getBalanceChange(ADDRESS, TOKEN, 1, rpc.url))
+            .rejects.toMatchObject({ code: 'TRANSIENT_RPC_ERROR', message: 'WebSocket connection closed' });
+        await expect(getBalanceChange(ADDRESS, TOKEN, 1, rpc.url)).resolves.toMatchObject({ currentBalance: '2' });
+    });
+
+    it('still reports a revert of a contract call as such', async () => {
+        const rpc = await startRpc({ reply: method => method === 'eth_call' ? { error: { code: -32000, message: 'execution reverted' } } : defaultReply(method) });
+
+        await expect(getProvider(rpc.url).call({ to: TOKEN, data: '0x' })).rejects.toMatchObject({ code: 'CALL_EXCEPTION' });
     });
 
     it('still checks the address before opening a new connection', async () => {
