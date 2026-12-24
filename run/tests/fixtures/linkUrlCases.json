@@ -1,0 +1,24 @@
+{
+    "kept": [
+        ["an https address", "https://example.com/docs?a=1#b"],
+        ["an http address", "http://example.com"],
+        ["a mailto address", "mailto:team@example.com"],
+        ["an uppercase scheme", "HTTPS://example.com"],
+        ["an address with no scheme", "pulsechain.com"],
+        ["a protocol-relative address", "//example.com/a"],
+        ["a path", "/docs"]
+    ],
+    "refused": [
+        ["a javascript address", "javascript:alert(1)"],
+        ["a mixed case javascript address", "JaVaScRiPt:alert(1)"],
+        ["a leading space", " javascript:alert(1)"],
+        ["a leading tab", "\tjavascript:alert(1)"],
+        ["a leading control character", "\u0001javascript:alert(1)"],
+        ["a tab inside the scheme", "java\tscript:alert(1)"],
+        ["a newline inside the scheme", "java\nscript:alert(1)"],
+        ["a data address", "data:text/html,<script>alert(1)</script>"],
+        ["a vbscript address", "vbscript:msgbox(1)"],
+        ["an address that can't be parsed", "http://["]
+    ],
+    "nonStrings": [5, true, {}, ["javascript:alert(1)"]]
+}
