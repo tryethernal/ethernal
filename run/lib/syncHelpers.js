@@ -9,6 +9,9 @@ const { Op } = require('sequelize');
 // Re-export the threshold constant for use in API responses
 const SYNC_FAILURE_THRESHOLD = 3;
 
+/** HTTP statuses of a gateway that can't get an answer from the node behind it: overloaded, not broken */
+const GATEWAY_STATUSES = [502, 503, 504, 520, 521, 522, 523, 524];
+
 /** JSON-RPC error codes providers use to say "slow down" */
 const RATE_LIMIT_CODES = [-32005, -32016, -32029, -32097, 429];
 const RATE_LIMIT_MESSAGE = /rate.?limit|too many requests|request (rate |count )?limit|compute units|capacity limit|throttl/i;
@@ -30,7 +33,8 @@ function classifyRpcError(error) {
         return 'rateLimited';
 
     // TRANSIENT_RPC_ERROR is what a dropped, or silent, WebSocket connection fails its calls with
-    if (error.code === 'TIMEOUT' || error.code === 'TRANSIENT_RPC_ERROR' || message.startsWith('Timed out after'))
+    if (error.code === 'TIMEOUT' || error.code === 'TRANSIENT_RPC_ERROR' || message.startsWith('Timed out after')
+        || GATEWAY_STATUSES.includes(error.status))
         return 'timeout';
 
     return 'failure';

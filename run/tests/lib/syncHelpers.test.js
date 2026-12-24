@@ -124,6 +124,17 @@ describe('syncHelpers', () => {
             expect(classifyRpcError(error)).toEqual('rateLimited');
         });
 
+        it.each([502, 503, 504, 520, 521, 522, 523, 524])('Should see a gateway HTTP %i as a timeout', status => {
+            expect(classifyRpcError(Object.assign(new Error(`bad response (status=${status})`), { code: 'SERVER_ERROR', status }))).toEqual('timeout');
+        });
+
+        it('Should see the captured gateway 503 as a timeout', () => {
+            const body = '{"ok":false,"error":"upstream_unavailable"}';
+            const error = Object.assign(new Error(`bad response (status=503, body=${JSON.stringify(body)}, code=SERVER_ERROR)`), { code: 'SERVER_ERROR', status: 503, body });
+
+            expect(classifyRpcError(error)).toEqual('timeout');
+        });
+
         it('Should see an ethers timeout as a timeout', () => {
             expect(classifyRpcError(Object.assign(new Error('timeout (code=TIMEOUT)'), { code: 'TIMEOUT' }))).toEqual('timeout');
         });
@@ -134,7 +145,10 @@ describe('syncHelpers', () => {
 
         it.each([
             ['HTTP 401', Object.assign(new Error('bad response (status=401)'), { code: 'SERVER_ERROR', status: 401 })],
-            ['HTTP 503', Object.assign(new Error('bad response (status=503)'), { code: 'SERVER_ERROR', status: 503 })],
+            ['HTTP 403', Object.assign(new Error('bad response (status=403)'), { code: 'SERVER_ERROR', status: 403 })],
+            ['HTTP 404', Object.assign(new Error('bad response (status=404)'), { code: 'SERVER_ERROR', status: 404 })],
+            ['HTTP 500', Object.assign(new Error('bad response (status=500)'), { code: 'SERVER_ERROR', status: 500 })],
+            ['HTTP 530', Object.assign(new Error('bad response (status=530)'), { code: 'SERVER_ERROR', status: 530 })],
             ['a refused connection', Object.assign(new Error('missing response (serverError={"code":"ECONNREFUSED"})'), { code: 'SERVER_ERROR' })],
             ['a block size limit', jsonError(-32603, 'block size limit exceeded')]
         ])('Should see %s as a failure', (_, error) => {

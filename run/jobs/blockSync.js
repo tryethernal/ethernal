@@ -317,11 +317,7 @@ module.exports = async job => {
                 return failureResult.message;
             }
 
-            // HTTP 520 errors are infrastructure/provider issues that should be retried
-            // Cloudflare 520 = "Web Server Returned an Unknown Error" (upstream RPC provider issue)
-            const retryable = classifyRpcError(error) !== 'failure'
-                || !!(error.message && error.message.includes('bad response (status=520)'));
-            if (!retryable)
+            if (classifyRpcError(error) === 'failure')
                 throw error;
 
             return enqueueBlockRetry(job, {
