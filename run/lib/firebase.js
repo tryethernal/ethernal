@@ -2216,6 +2216,27 @@ const findQuicknodeWorkspace = (qnId, qnEndpointId) => {
 };
 
 /**
+ * Finds every workspace of a QuickNode endpoint, for removal. Unlike findQuicknodeWorkspace, it includes
+ * workspaces already pending deletion (so a retried removal can finish), and can return several of them
+ * (a reset leaves the old workspace behind with the same endpoint ID).
+ * @param {string} qnId - The QuickNode ID
+ * @param {string} qnEndpointId - The QuickNode endpoint ID
+ * @returns {Promise<Workspace[]>} The workspaces, each with its explorer and user
+ */
+const findQuicknodeWorkspaces = (qnId, qnEndpointId) => {
+    if (!qnId || !qnEndpointId)
+        throw new Error('Missing parameter');
+
+    return Workspace.findAll({
+        where: {
+            qnEndpointId,
+            '$user.qnId$': qnId
+        },
+        include: ['explorer', 'user']
+    });
+};
+
+/**
  * Creates a workspace for QuickNode integration.
  * @param {string} qnId - The QuickNode ID
  * @param {string} qnEndpointId - The QuickNode endpoint ID
@@ -5701,6 +5722,7 @@ module.exports = {
     getCumulativeDeployedContractCount: publicChart(getCumulativeDeployedContractCount),
     findQuicknodeUser: findQuicknodeUser,
     findQuicknodeWorkspace: findQuicknodeWorkspace,
+    findQuicknodeWorkspaces: findQuicknodeWorkspaces,
     findQuicknodeExplorer: findQuicknodeExplorer,
     updateQuicknodeSubscription: updateQuicknodeSubscription,
     createQuicknodeWorkspace: createQuicknodeWorkspace,
