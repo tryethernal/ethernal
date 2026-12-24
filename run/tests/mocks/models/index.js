@@ -32,7 +32,6 @@ jest.mock('../../../models/index.js', () => ({
     sequelize: {
         query: jest.fn().mockResolvedValue([]),
         transaction: jest.fn(cb => cb()),
-        query: jest.fn(),
         literal: jest.fn(sql => sql)
     }
 }));
