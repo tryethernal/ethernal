@@ -165,3 +165,42 @@ describe('Explorer#migrateDemoToFreePlan', () => {
         await expect(explorer.migrateDemoToFreePlan(42)).rejects.toThrow('Missing parameter');
     });
 });
+
+describe('Explorer#incrementSyncFailures', () => {
+    /** The row as the locking read returns it */
+    const lockedRow = fields => {
+        const row = Explorer.build({ id: 5, slug: 'my-chain', ...fields }, { isNewRecord: false });
+        jest.spyOn(row, 'increment').mockResolvedValue();
+        jest.spyOn(row, 'autoDisableSync').mockResolvedValue();
+        sequelize.models.Explorer.findByPk.mockResolvedValue(row);
+        return row;
+    };
+    const increment = () => Explorer.build({ id: 5, shouldSync: true }, { isNewRecord: false }).incrementSyncFailures('rpc_error');
+
+    it('Should write nothing for an explorer that is already off', async () => {
+        const row = lockedRow({ shouldSync: false, syncFailedAttempts: 3 });
+
+        expect(await increment()).toEqual({ disabled: true, attempts: 3 });
+
+        expect(row.increment).not.toHaveBeenCalled();
+        expect(row.autoDisableSync).not.toHaveBeenCalled();
+    });
+
+    it('Should count a failure under a row lock', async () => {
+        const row = lockedRow({ shouldSync: true, syncFailedAttempts: 1 });
+
+        expect(await increment()).toEqual({ disabled: false, attempts: 2 });
+
+        expect(sequelize.models.Explorer.findByPk).toHaveBeenCalledWith(5, { transaction, lock: 'UPDATE', rejectOnEmpty: true });
+        expect(row.increment).toHaveBeenCalledWith('syncFailedAttempts', { transaction });
+        expect(row.autoDisableSync).not.toHaveBeenCalled();
+    });
+
+    it('Should disable at the third failure, in the same transaction', async () => {
+        const row = lockedRow({ shouldSync: true, syncFailedAttempts: 2 });
+
+        expect(await increment()).toEqual({ disabled: true, attempts: 3 });
+
+        expect(row.autoDisableSync).toHaveBeenCalledWith('rpc_error', { transaction });
+    });
+});
