@@ -247,7 +247,7 @@ paths:
           type: string
           default: blockNumber
         description: Sort field (`blockNumber`, `from`, `to` or `hash`). Any other value, `timestamp` included, sorts by
-          block number. Rows with the same value are ordered by id, in the same direction.
+          block number. Rows of the same block are then ordered by id, in the same direction.
       - name: withCount
         in: query
         required: false
@@ -510,7 +510,7 @@ paths:
           type: string
           default: blockNumber
         description: Sort field (`blockNumber`, `from`, `to` or `hash`). Any other value, `timestamp` included, sorts by
-          block number. Rows with the same value are ordered by id, in the same direction.
+          block number. Rows of the same block are then ordered by id, in the same direction.
       - name: withCount
         in: query
         required: false

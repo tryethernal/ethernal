@@ -124,9 +124,19 @@ describe('contract events', () => {
 describe('transactions', () => {
     const sorted = (column, order = 'ASC') => `ORDER BY "Transaction"."${column}" ${order}, "Transaction"."id" ${order}`;
 
-    it.each(['blockNumber', 'from', 'to', 'hash'])('sorts by %s, then row id, both ways', async orderBy => {
-        expect(await sqlOf(() => workspace.getFilteredTransactions(1, 10, 'ASC', orderBy))).toContain(sorted(orderBy));
-        expect(await sqlOf(() => workspace.getFilteredTransactions(1, 10, 'DESC', orderBy))).toContain(sorted(orderBy, 'DESC'));
+    it.each(['ASC', 'DESC'])('sorts by block number, then row id, %s', async order => {
+        expect(await sqlOf(() => workspace.getFilteredTransactions(1, 10, order, 'blockNumber'))).toContain(sorted('blockNumber', order));
+    });
+
+    // One address can hold a large share of the rows: ordering them by id would read them all
+    describe.each(['from', 'to', 'hash'])('sorted by %s', column => {
+        it.each(['ASC', 'DESC'])('does not add the row id, %s', async order => {
+            for (const address of [undefined, ADDRESS]) {
+                const sql = await sqlOf(() => workspace.getFilteredTransactions(1, 10, order, column, address));
+
+                expect(sql).toContain(`ORDER BY "Transaction"."${column}" ${order} LIMIT 10`);
+            }
+        });
     });
 
     it.each(['timestamp', 'value', 'gasPrice', 'nope'])('sorts by block number when asked for %s', async orderBy => {

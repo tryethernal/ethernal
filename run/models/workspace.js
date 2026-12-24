@@ -2875,7 +2875,7 @@ module.exports = (sequelize, DataTypes) => {
      * Lists the workspace's transactions, optionally those of one address.
      * @param {number} [page=1] - Page number
      * @param {number} [itemsPerPage=10] - Items per page
-     * @param {string} [order='DESC'] - Sort direction, also of the row id that breaks ties
+     * @param {string} [order='DESC'] - Sort direction, also of the row id that breaks ties inside a block
      * @param {string} [orderBy='blockNumber'] - `blockNumber`, `from`, `to` or `hash`. Anything else,
      * `timestamp` included, sorts by block number: the order in time is the same and it is indexed per workspace.
      * @param {string} [address] - Sender or recipient
@@ -2894,7 +2894,9 @@ module.exports = (sequelize, DataTypes) => {
             where: where,
             offset: (page - 1) * itemsPerPage,
             limit: itemsPerPage,
-            order: [[sortColumn, order], ['id', order]],
+            // No id for the other columns: one address can hold a large share of a chain's transactions, and
+            // Postgres would read them all to order them by id
+            order: sortColumn === 'blockNumber' ? [[sortColumn, order], ['id', order]] : [[sortColumn, order]],
             attributes: ['blockNumber', 'from', 'gasPrice', 'hash', 'methodDetails', 'data', 'timestamp', 'to', 'value', 'workspaceId', 'state'],
             include: [
                 {
