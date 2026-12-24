@@ -194,3 +194,14 @@ describe(`GET ${BASE_URL}/:id/tokens`, () => {
             });
     });
 });
+
+describe(`GET ${BASE_URL}/:id/pairs page size`, () => {
+    it('Should never fetch more than 100 pairs', async () => {
+        jest.spyOn(db, 'getExplorerV2Dex').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'fetchPairsWithLatestReserves').mockResolvedValueOnce({ count: 0, pairs: [] });
+
+        await request.get(`${BASE_URL}/1/pairs?page=0&itemsPerPage=1000000`).expect(200);
+
+        expect(db.fetchPairsWithLatestReserves).toHaveBeenCalledWith(1, 1, 100, 'DESC');
+    });
+});

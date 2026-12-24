@@ -17,8 +17,8 @@ describe('holderHistory', () => {
             params: { address: '0x123' },
             query: {
                 workspace: 'hardhat',
-                from: 'from',
-                to: 'to'
+                from: '2024-01-01',
+                to: '2024-02-01'
             }
         };
         jest.spyOn(db, 'getTokenHolderHistory').mockResolvedValue({ amount: 3, address: '0x123' });
@@ -34,7 +34,7 @@ describe('holderHistory', () => {
             route: { path: '/ok' },
             query: {
                 workspace: 'hardhat',
-                from: 'from',
+                from: '2024-01-01',
             }
         };
         jest.spyOn(db, 'getTokenHolderHistory').mockResolvedValue({ amount: 3, address: '0x123' });
@@ -51,8 +51,8 @@ describe('circulatingSupply', () => {
             params: { address: '0x123' },
             query: {
                 workspace: 'hardhat',
-                from: 'from',
-                to: 'to'
+                from: '2024-01-01',
+                to: '2024-02-01'
             }
         };
         jest.spyOn(db, 'getTokenCirculatingSupply').mockResolvedValue({ volume: 3, address: '0x123' });
@@ -68,7 +68,7 @@ describe('circulatingSupply', () => {
             route: { path: '/ok' },
             query: {
                 workspace: 'hardhat',
-                from: 'from',
+                from: '2024-01-01',
             }
         };
         jest.spyOn(db, 'getTokenCirculatingSupply').mockResolvedValue({ volume: 3, address: '0x123' });

@@ -12,6 +12,15 @@ const router = express.Router();
 const db = require('../lib/firebase');
 const workspaceAuthMiddleware = require('../middlewares/workspaceAuth');
 const { unmanagedError } = require('../lib/errors');
+const { dateRange } = require('../lib/dateRange');
+const { sanitizePagination } = require('../lib/utils');
+
+/**
+ * Bounds the number of rows asked for, like a page size. Absent stays absent to keep the default.
+ * @param {string} [limit] - Raw query value
+ * @returns {number|undefined} Bounded limit
+ */
+const boundLimit = limit => limit === undefined ? undefined : sanitizePagination(1, limit).itemsPerPage;
 
 /*
     Return gas stats for the explorer
@@ -42,7 +51,7 @@ router.get('/stats', workspaceAuthMiddleware, async (req, res, next) => {
 
     @returns {array} - The gas price history
 */
-router.get('/priceHistory', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/priceHistory', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
 
     try {
@@ -61,7 +70,7 @@ router.get('/priceHistory', workspaceAuthMiddleware, async (req, res, next) => {
         - day: The day of the gas limit history
         - gasLimit: The average gas limit for the day
 */
-router.get('/limitHistory', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/limitHistory', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
 
     try {
@@ -80,7 +89,7 @@ router.get('/limitHistory', workspaceAuthMiddleware, async (req, res, next) => {
         - day: The day of the gas utilization ratio history
         - gasUtilizationRatio: The average gas utilization ratio for the day
 */
-router.get('/utilizationRatioHistory', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/utilizationRatioHistory', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
 
     try {
@@ -104,7 +113,7 @@ router.get('/consumers', workspaceAuthMiddleware, async (req, res, next) => {
     const data = req.query;
 
     try {
-        const result = await db.getLatestGasConsumers(data.workspace.id, data.intervalInHours, data.limit);
+        const result = await db.getLatestGasConsumers(data.workspace.id, data.intervalInHours, boundLimit(data.limit));
 
         res.status(200).json(result);
     } catch(error) {
@@ -125,7 +134,7 @@ router.get('/spenders', workspaceAuthMiddleware, async (req, res, next) => {
     const data = req.query;
 
     try {
-        const result = await db.getLatestGasSpenders(data.workspace.id, data.intervalInHours, data.limit);
+        const result = await db.getLatestGasSpenders(data.workspace.id, data.intervalInHours, boundLimit(data.limit));
 
         res.status(200).json(result);
     } catch(error) {

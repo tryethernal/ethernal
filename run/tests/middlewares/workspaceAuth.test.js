@@ -205,4 +205,47 @@ describe('workspaceAuth', () => {
 
         expect(next).toHaveBeenCalled();
     });
+
+    describe('pagination parameters', () => {
+        const normalise = async (query) => {
+            jest.spyOn(db, 'getWorkspaceByNameAuth').mockResolvedValue({ name: 'My Workspace', public: true });
+            decode.mockReturnValue({ apiKey: '456', firebaseUserId: 'abc' });
+            decrypt.mockReturnValue('456');
+            jest.spyOn(db, 'getUser').mockResolvedValue({ apiKey: '123' });
+            const next = jest.fn();
+            const req = { headers: { authorization: 'Bearer jwtToken' }, body: {}, query: { ...query, workspace: 'My Workspace' } };
+
+            await workspaceAuth(req, res, next);
+
+            expect(next).toHaveBeenCalled();
+            const { page, itemsPerPage } = req.query;
+            return { page, itemsPerPage };
+        };
+
+        it.each([
+            [{ page: '3', itemsPerPage: '50' }, { page: '3', itemsPerPage: '50' }],
+            [{ itemsPerPage: '1000000' }, { itemsPerPage: '100' }],
+            [{ itemsPerPage: '-1' }, { itemsPerPage: '1' }],
+            [{ page: '0' }, { page: '1' }],
+            [{ page: 'x', itemsPerPage: 'y' }, { page: '1', itemsPerPage: '10' }],
+            [{ page: ['2', '9'], itemsPerPage: ['1000000', '5'] }, { page: '2', itemsPerPage: '100' }],
+            [{ page: { toString: '1' }, itemsPerPage: { toString: '1' } }, { page: '1', itemsPerPage: '10' }],
+            [{ page: [{ toString: '1' }], itemsPerPage: [[{ valueOf: '1' }]] }, { page: '1', itemsPerPage: '10' }],
+            [{}, {}]
+        ])('normalises %p', async (query, expected) => {
+            expect(await normalise(query)).toEqual(expected);
+        });
+
+        it('Should answer a signed-out request that sends a malformed page', async () => {
+            const send = jest.fn();
+            const status = jest.fn(() => ({ send }));
+            const next = jest.fn();
+
+            await workspaceAuth({ headers: {}, body: {}, query: { page: { toString: '1' }, itemsPerPage: { toString: '1' } } }, { locals: {}, status }, next);
+
+            expect(status).toHaveBeenCalledWith(401);
+            expect(send).toHaveBeenCalled();
+            expect(next).not.toHaveBeenCalled();
+        });
+    });
 });

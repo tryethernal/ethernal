@@ -418,7 +418,11 @@
                     <h2 class="success-modal-title">You're all set!</h2>
                     <p class="success-modal-desc">Your explorer is live and syncing data from your chain.</p>
 
-                    <a :href="explorerUrl" target="_blank" class="success-modal-explorer-link">
+                    <p v-if="isIpInstall" class="success-modal-desc">
+                        Your explorer has no public link yet: a server installed on an IP address can't give it one.
+                        It needs a domain with wildcard DNS, or a custom domain added in Explorer Settings.
+                    </p>
+                    <a v-else :href="explorerUrl" target="_blank" class="success-modal-explorer-link">
                         <v-icon size="16" color="#3D95CE">mdi-open-in-new</v-icon>
                         {{ explorerUrl }}
                     </a>
@@ -450,6 +454,7 @@ import { useRouter, useRoute } from 'vue-router';
 import { useUserStore } from '@/stores/user';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 import { useEnvStore } from '@/stores/env';
+import { isIpSubdomainUrl } from '@/lib/ipInstall';
 import OnboardingPathSelector from './OnboardingPathSelector.vue';
 import OnboardingExplorerSetup from './OnboardingExplorerSetup.vue';
 import OnboardingSignup from './OnboardingSignup.vue';
@@ -500,6 +505,8 @@ const explorerUrl = computed(() => {
     // Self-hosted installs can be served over http; the port is part of both domains
     return `${window.location.protocol}//${createdExplorer.value.domain || `${slug}.${envStore.mainDomain}`}`;
 });
+
+const isIpInstall = computed(() => isIpSubdomainUrl(explorerUrl.value));
 
 onMounted(() => {
     if (route.query.token) {

@@ -20,6 +20,7 @@ const db = require('../lib/firebase');
 const { ProviderConnector } = require('../lib/rpc');
 const workspaceAuthMiddleware = require('../middlewares/workspaceAuth');
 const { managedError, unmanagedError } = require('../lib/errors');
+const { dateRange } = require('../lib/dateRange');
 
 /*
     Returns the number of token transfers for an address in a given time range.
@@ -29,7 +30,7 @@ const { managedError, unmanagedError } = require('../lib/errors');
     @param {string} to (mandatory) - The end date
     @returns {integer} - The number of token transfers for the address in the given time range
 */
-router.get('/:address/tokenTransferHistory', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/:address/tokenTransferHistory', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
 
     try {
@@ -52,7 +53,7 @@ router.get('/:address/tokenTransferHistory', workspaceAuthMiddleware, async (req
     @param {string} to (mandatory) - The end date
     @returns {integer} - The amount of transaction fees spent by the address in the given time range
 */
-router.get('/:address/spentTransactionFeeHistory', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/:address/spentTransactionFeeHistory', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
 
     try {
@@ -75,7 +76,7 @@ router.get('/:address/spentTransactionFeeHistory', workspaceAuthMiddleware, asyn
     @param {string} to (mandatory) - The end date
     @returns {integer} - The number of transactions for the address in the given time range
 */
-router.get('/:address/transactionHistory', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/:address/transactionHistory', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
 
     try {

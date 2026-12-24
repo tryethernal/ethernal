@@ -137,4 +137,21 @@ describe('OnboardingWizard.vue explorer link', () => {
         expect(link.text()).toEqual(expected);
         wrapper.unmount();
     });
+
+    it.each([
+        ['an IPv4 address', 'http://203.0.113.7/auth', '203.0.113.7', 'my-explorer.203.0.113.7'],
+        ['an IPv4 address on a port', 'http://203.0.113.7:8080/auth', '203.0.113.7:8080', 'my-explorer.203.0.113.7:8080'],
+        ['an IPv4 address over https', 'https://203.0.113.7/auth', '203.0.113.7', undefined]
+    ])('Should say what is needed instead of showing a dead link on %s', async (_, page, mainDomain, domain) => {
+        vi.stubGlobal('location', new URL(page));
+        const wrapper = await mountWizardOnPlanStep();
+        useEnvStore().mainDomain = mainDomain;
+        wrapper.vm.createdExplorer = { id: 7, name: 'My Explorer', slug: 'my-explorer', domain };
+        wrapper.vm.showSuccessModal = true;
+        await flushPromises();
+
+        expect(wrapper.find('.success-modal-explorer-link').exists()).toBe(false);
+        expect(wrapper.find('.success-modal-content').text()).toContain('It needs a domain with wildcard DNS, or a custom domain added in Explorer Settings.');
+        wrapper.unmount();
+    });
 });

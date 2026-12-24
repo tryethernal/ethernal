@@ -41,6 +41,7 @@
 
 <script setup>
 import { computed } from 'vue';
+import { isIpSubdomainUrl } from '@/lib/ipInstall';
 
 const props = defineProps({
   explorer: {
@@ -62,10 +63,7 @@ const explorerUrl = computed(() => {
   return window.location.origin;
 });
 
-// Explorers are served on a subdomain of the install's address, which an IP address can't have.
-const isIpInstall = computed(() =>
-  /^https:\/\/[^.:/]+\.(\d{1,3}(\.\d{1,3}){3}(:\d+)?|[\da-f]*:[\da-f]*:[\da-f:.]*)$/i.test(explorerUrl.value)
-);
+const isIpInstall = computed(() => isIpSubdomainUrl(explorerUrl.value));
 </script>
 
 <style scoped>

@@ -1009,7 +1009,8 @@ module.exports = (sequelize, DataTypes) => {
         if (!earliestBlock && +new Date(from) == 0)
             return [];
 
-        const earliestTimestamp = +new Date(from) == 0 ? earliestBlock.timestamp : new Date(from);
+        // The query compares each day's midnight with the start date: "all time" must start at midnight too
+        const earliestTimestamp = +new Date(from) == 0 ? new Date(new Date(earliestBlock.timestamp).setUTCHours(0, 0, 0, 0)) : new Date(from);
         
         return sequelize.query(`
             SELECT
@@ -1058,7 +1059,8 @@ module.exports = (sequelize, DataTypes) => {
         if (!earliestBlock && +new Date(from) == 0)
             return [];
 
-        const earliestTimestamp = +new Date(from) == 0 ? earliestBlock.timestamp : new Date(from);
+        // The query compares each day's midnight with the start date: "all time" must start at midnight too
+        const earliestTimestamp = +new Date(from) == 0 ? new Date(new Date(earliestBlock.timestamp).setUTCHours(0, 0, 0, 0)) : new Date(from);
 
         return sequelize.query(`
             SELECT
@@ -1750,14 +1752,39 @@ module.exports = (sequelize, DataTypes) => {
     }
 
     /**
+     * Resolves the start of a history range: "all time" (the epoch) becomes the first block's date.
+     * @param {string} from - The start date
+     * @returns {Promise<Date|null>} The start date, or null for "all time" on a workspace without blocks
+     */
+    async resolveHistoryStart(from) {
+        if (+new Date(from) != 0)
+            return new Date(from);
+
+        const [earliestBlock] = await this.getBlocks({
+            attributes: ['timestamp'],
+            where: {
+                timestamp: { [Op.gt]: new Date(0) }
+            },
+            order: [['number', 'ASC']],
+            limit: 1
+        });
+
+        return earliestBlock ? earliestBlock.timestamp : null;
+    }
+
+    /**
      * Gets the gas utilization ratio history for a workspace.
      * @param {string} from - The start date
      * @param {string} to - The end date
      * @returns {Promise<Array>} The gas utilization ratio history per day
      */
-    getGasUtilizationRatioHistory(from, to) {
+    async getGasUtilizationRatioHistory(from, to) {
         if (!from || !to)
             throw new Error('Missing parameter');
+
+        const earliestFrom = await this.resolveHistoryStart(from);
+        if (!earliestFrom)
+            return [];
 
         return sequelize.query(`
             SELECT
@@ -1770,7 +1797,7 @@ module.exports = (sequelize, DataTypes) => {
             GROUP BY day
             ORDER BY day ASC
         `, {
-            replacements: { workspaceId: this.id, from, to },
+            replacements: { workspaceId: this.id, from: earliestFrom, to },
             type: QueryTypes.SELECT
         });
     }
@@ -1781,9 +1808,13 @@ module.exports = (sequelize, DataTypes) => {
      * @param {string} to - The end date
      * @returns {Promise<Array>} The gas limit history per day
      */
-    getGasLimitHistory(from, to) {
+    async getGasLimitHistory(from, to) {
         if (!from || !to)
             throw new Error('Missing parameter');
+
+        const earliestFrom = await this.resolveHistoryStart(from);
+        if (!earliestFrom)
+            return [];
 
         return sequelize.query(`
             SELECT
@@ -1796,7 +1827,7 @@ module.exports = (sequelize, DataTypes) => {
             GROUP BY day
             ORDER BY day ASC
         `, {
-            replacements: { workspaceId: this.id, from, to },
+            replacements: { workspaceId: this.id, from: earliestFrom, to },
             type: QueryTypes.SELECT
         });
     }
@@ -1807,9 +1838,13 @@ module.exports = (sequelize, DataTypes) => {
      * @param {string} to - The end date
      * @returns {Promise<Array>} The gas price history with slow/average/fast metrics per day
      */
-    getGasPriceHistory(from, to) {
+    async getGasPriceHistory(from, to) {
         if (!from || !to)
             throw new Error('Missing parameter');
+
+        const earliestFrom = await this.resolveHistoryStart(from);
+        if (!earliestFrom)
+            return [];
 
         return sequelize.query(`
             SELECT
@@ -1830,7 +1865,7 @@ module.exports = (sequelize, DataTypes) => {
             GROUP BY day
             ORDER BY day ASC
         `, {
-            replacements: { workspaceId: this.id, from, to },
+            replacements: { workspaceId: this.id, from: earliestFrom, to },
             type: QueryTypes.SELECT
         });
     }

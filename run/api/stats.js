@@ -14,6 +14,7 @@ const router = express.Router();
 const db = require('../lib/firebase');
 const workspaceAuthMiddleware = require('../middlewares/workspaceAuth');
 const { managedError, unmanagedError } = require('../lib/errors');
+const { dateRange } = require('../lib/dateRange');
 
 /**
  * Retrieves the top tokens by holders for a workspace
@@ -153,7 +154,7 @@ router.get('/transactionFee24h', workspaceAuthMiddleware, async (req, res, next)
         - day: The day of the transaction fees
         - transactionFees: The average transaction fees for the day
 */
-router.get('/transactionFeeHistory', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/transactionFeeHistory', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
     try {
         const transactionFeeHistory = await db.getTransactionFeeHistory(data.workspace.id, data.from, data.to);
@@ -173,7 +174,7 @@ router.get('/transactionFeeHistory', workspaceAuthMiddleware, async (req, res, n
         - day: The day of the block size history
         - size: The average block size for the day
 */
-router.get('/blockSizeHistory', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/blockSizeHistory', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
     try {
         const blockSizeHistory = await db.getBlockSizeHistory(data.workspace.id, data.from, data.to);
@@ -193,7 +194,7 @@ router.get('/blockSizeHistory', workspaceAuthMiddleware, async (req, res, next) 
         - day: The day of the block time history
         - blockTime: The average block time for the day
 */
-router.get('/blockTimeHistory', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/blockTimeHistory', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
     try {
         const blockTimeHistory = await db.getBlockTimeHistory(data.workspace.id, data.from, data.to);
@@ -204,7 +205,7 @@ router.get('/blockTimeHistory', workspaceAuthMiddleware, async (req, res, next) 
     }
 });
 
-router.get('/transactions', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/transactions', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
     try {
         if (!data.workspace || !data.from || !data.to)
@@ -218,7 +219,7 @@ router.get('/transactions', workspaceAuthMiddleware, async (req, res, next) => {
     }
 });
 
-router.get('/tokenTransferVolume', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/tokenTransferVolume', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
     try {
         if (!data.workspace || !data.from || !data.to)
@@ -232,7 +233,7 @@ router.get('/tokenTransferVolume', workspaceAuthMiddleware, async (req, res, nex
     }
 });
 
-router.get('/uniqueWalletCount', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/uniqueWalletCount', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
     try {
         if (!data.workspace || !data.from || !data.to)
@@ -246,7 +247,7 @@ router.get('/uniqueWalletCount', workspaceAuthMiddleware, async (req, res, next)
     }
 });
 
-router.get('/cumulativeWalletCount', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/cumulativeWalletCount', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
     try {
         if (!data.workspace || !data.from || !data.to)
@@ -260,7 +261,7 @@ router.get('/cumulativeWalletCount', workspaceAuthMiddleware, async (req, res, n
     }
 });
 
-router.get('/deployedContractCount', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/deployedContractCount', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
     try {
         if (!data.workspace || !data.from || !data.to)
@@ -274,7 +275,7 @@ router.get('/deployedContractCount', workspaceAuthMiddleware, async (req, res, n
     }
 });
 
-router.get('/cumulativeDeployedContractCount', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/cumulativeDeployedContractCount', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
     try {
         if (!data.workspace || !data.from || !data.to)
@@ -288,7 +289,7 @@ router.get('/cumulativeDeployedContractCount', workspaceAuthMiddleware, async (r
     }
 });
 
-router.get('/averageGasPrice', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/averageGasPrice', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
     try {
         if (!data.workspace || !data.from || !data.to)
@@ -302,7 +303,7 @@ router.get('/averageGasPrice', workspaceAuthMiddleware, async (req, res, next) =
     }
 });
 
-router.get('/averageTransactionFee', workspaceAuthMiddleware, async (req, res, next) => {
+router.get('/averageTransactionFee', workspaceAuthMiddleware, dateRange, async (req, res, next) => {
     const data = req.query;
     try {
         if (!data.workspace || !data.from || !data.to)
