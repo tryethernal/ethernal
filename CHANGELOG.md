@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.45] - 2026-12-24
+### Fixed
+- fix(api): bound page sizes and date ranges (#1488)
+- fix(onboarding): explain the missing public link on installs without a domain (#1487)
+
+
 ## [5.19.44] - 2026-12-24
 ### Changed
 - Claiming a demo explorer and opening the app from it no longer puts sign-in details in the page address
