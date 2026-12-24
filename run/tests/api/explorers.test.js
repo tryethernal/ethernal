@@ -1198,6 +1198,17 @@ describe(`DELETE ${BASE_URL}/:id`, () => {
             });
     });
 
+    it.each(['', '?deleteWorkspace=false'])('Should keep the workspace and its data without the flag (%p)', async (query) => {
+        jest.clearAllMocks();
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, workspaceId: 1, stripeSubscription: null });
+
+        await request.delete(`${BASE_URL}/1${query}`).expect(200);
+
+        expect(db.deleteExplorer).toHaveBeenCalledWith(1, 1);
+        expect(db.markWorkspaceForDeletion).not.toHaveBeenCalled();
+        expect(enqueue).not.toHaveBeenCalled();
+    });
+
     it('Should delete the workspace if the flag is passed', (done) => {
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, workspaceId: 1, stripeSubscription: { stripePlan: { slug: 'slug', capabilities: {} }}});
 
