@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.53] - 2026-12-24
+### Added
+- Self-hosted: explorers' custom domains are served over HTTPS (standard port only; existing installs: see the README upgrade step)
+### Fixed
+- Contract verification uses the import remappings submitted with standard JSON input
+- The contract events API applies its `signature` filter
+- Token transfers sorted by amount follow the chosen direction
+- A connection dropped during a contract call is retried instead of being read as a revert
+- Orbit batch finalization skips parent chains without a child chain
+- The explorer footer shows the version on the hosted site
+
 ## [5.19.52] - 2026-12-24
 ### Changed
 - Self-hosted: certificates are issued only for the main domain, existing explorers and registered custom domains

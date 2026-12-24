@@ -93,6 +93,17 @@ describe('finalizePendingOrbitBatches', () => {
         OrbitBatch.findAll.mockResolvedValue(mockPendingBatches);
     });
 
+    describe('parent chains without a child chain', () => {
+        it('should not call their RPC', async () => {
+            const getViemPublicClient = jest.fn();
+            Workspace.findAll.mockResolvedValue([{ ...mockWorkspaces[1], getViemPublicClient }]);
+
+            await expect(finalizePendingOrbitBatches()).resolves.toEqual([]);
+
+            expect(getViemPublicClient).not.toHaveBeenCalled();
+        });
+    });
+
     describe('basic functionality', () => {
         it('should find workspaces with isTopL1Parent: true', async () => {
             await finalizePendingOrbitBatches();
@@ -109,6 +120,7 @@ describe('finalizePendingOrbitBatches', () => {
         });
 
         it('should get viem public client for each workspace', async () => {
+            mockWorkspaces[1].orbitChildConfigs = [{ id: 20, workspaceId: 201 }];
             await finalizePendingOrbitBatches();
 
             expect(mockWorkspaces[0].getViemPublicClient).toHaveBeenCalled();
@@ -353,6 +365,7 @@ describe('finalizePendingOrbitBatches', () => {
         });
 
         it('should key the throttle on the failing chains, not the job', async () => {
+            mockWorkspaces[1].orbitChildConfigs = [{ id: 20, workspaceId: 201 }];
             await expect(finalizePendingOrbitBatches()).rejects.toThrow();
 
             expect(redis.set).toHaveBeenCalledWith(

@@ -167,6 +167,12 @@ const createWebSocketProvider = (url) => {
         global.setInterval = originalSetInterval;
     }
 
+    // ethers reports any failed contract call as a revert: give back the drop that failed it
+    const perform = provider.perform.bind(provider);
+    provider.perform = (method, params) => perform(method, params).catch(error => {
+        throw error.error && error.error.code === 'TRANSIENT_RPC_ERROR' ? error.error : error;
+    });
+
     const socket = provider.websocket;
     let heartbeat, socketError;
     let heard = true;
@@ -908,6 +914,9 @@ class ContractConnector {
         try {
             return await withTimeout(this.contract.functions[method](...Object.values(params), options));
         } catch(error) {
+            // Not an answer of the contract: the caller has to be able to retry
+            if (error.code === 'TRANSIENT_RPC_ERROR')
+                throw error;
             return (error.body ? JSON.parse(error.body).error.message : error.reason) || error.message || "Can't connect to the server";
         }
     }

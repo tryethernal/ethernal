@@ -72,7 +72,9 @@ ENV NODE_ENV=production \
     VITE_POSTHOG_API_HOST=$VITE_POSTHOG_API_HOST \
     VITE_POSTHOG_ALLOWED_HOSTS=$VITE_POSTHOG_ALLOWED_HOSTS
 # The app build (with the lazy-loaded API reference) needs more than the default ~2GB heap
-RUN NODE_OPTIONS=--max-old-space-size=4096 yarn build
+# The footer and the error reports show the version, taken from package.json, which every release bumps
+RUN VITE_VERSION="$(node -p "require('./package.json').version")" && export VITE_VERSION && \
+    NODE_OPTIONS=--max-old-space-size=4096 yarn build
 
 # Build Caddy with Cloudflare DNS module
 FROM caddy:2.9.1-builder AS caddy-build

@@ -134,6 +134,8 @@ Run it while `Caddyfile` still holds your settings, not after `git stash`: stash
 git show 'stash@{0}:Caddyfile' > Caddyfile.selfhosted
 ```
 
+**Custom domains on an install made by 5.19.52 or earlier:** its settings only answer for your main domain and its subdomains, not for the domain aliases added to explorers. In `Caddyfile.selfhosted`, replace the line that lists your domain with `https:// {` (from `*.your-domain.com, your-domain.com {`), or with `http:// {` if you did not enable SSL (from `http://your-domain.com, http://*.your-domain.com {`), then run `make update`. Certificates are still only issued for your main domain, your explorers and their domain aliases. Explorers' custom domains over HTTPS need the standard port 443: they are not supported when SSL is exposed on a custom port.
+
 **Going back to 5.19.43 or earlier:** those releases read `Caddyfile`, so after `git checkout <tag>` run `cp Caddyfile.selfhosted Caddyfile` before `make update`. Their compose file also runs the `latest` images, not the ones of the release you checked out. Before upgrading again, run `git checkout -- Caddyfile`.
 
 ---
