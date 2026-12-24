@@ -23,6 +23,7 @@ const {
 const ethers = require('ethers');
 const { sanitize, slugify } = require('../lib/utils');
 const { sanitizeBanner } = require('../lib/sanitizeBanner');
+const { sanitizeLinks } = require('../lib/sanitizeLinks');
 const { isStripeEnabled } = require('../lib/flags');
 const { getDemoUserId, getAppDomain } = require('../lib/env');
 const { DEMO_ALREADY_CLAIMED } = require('../lib/demoLifecycle');
@@ -928,8 +929,12 @@ module.exports = (sequelize, DataTypes) => {
         // Every instance write of the themes goes through here, whichever method made it
         beforeSave(explorer) {
             const themes = explorer.themes;
-            if (explorer.changed('themes') && themes && themes.banner !== undefined && themes.banner !== null)
+            if (!explorer.changed('themes') || !themes)
+                return;
+            if (themes.banner !== undefined && themes.banner !== null)
                 explorer.themes = { ...themes, banner: sanitizeBanner(themes.banner, { allowMigrationLink: explorer.isDemo }) };
+            if (Array.isArray(themes.links))
+                explorer.themes = { ...explorer.themes, links: sanitizeLinks(themes.links) };
         },
         afterCreate(explorer, options) {
             const afterCreateFn = () => {

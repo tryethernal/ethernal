@@ -13,6 +13,7 @@ import { useEnvStore } from '@/stores/env';
 import { useExplorerStore } from '@/stores/explorer';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 import PublicExplorerFooter from '@/components/PublicExplorerFooter.vue';
+import linkCases from '../../../run/tests/fixtures/linkUrlCases.json';
 
 describe('PrivateExplorerFooter.vue', () => {
     const mockEnv = {
@@ -269,4 +270,36 @@ describe('PrivateExplorerFooter.vue', () => {
         
         expect(consoleSpy).not.toHaveBeenCalled();
     });
-}); 
+
+    /**
+     * Mounts the footer with one stored custom link.
+     * @param {*} url - Stored address of the link
+     * @returns {Object} The rendered anchor of the link
+     */
+    const mountLink = (url) => {
+        useExplorerStore().themes = { links: [{ name: 'Custom', url, icon: 'mdi-test', uid: 1 }] };
+        const wrapper = mount(PublicExplorerFooter, {
+            global: {
+                plugins: [pinia],
+                stubs: ['v-footer', 'v-container', 'v-btn', 'v-icon', 'v-divider'].reduce(
+                    (stubs, name) => ({ ...stubs, [name]: { template: '<div><slot /></div>' } }), {})
+            }
+        });
+        return wrapper.find('.links-grid a');
+    };
+
+    it.each(linkCases.kept)('Should link to %s unchanged', (name, url) => {
+        expect(mountLink(url).attributes('href')).toEqual(url);
+    });
+
+    it.each(linkCases.refused)('Should show a link with %s without an address', (name, url) => {
+        const anchor = mountLink(url);
+
+        expect(anchor.text()).toContain('Custom');
+        expect(anchor.attributes('href')).toBeUndefined();
+    });
+
+    it.each(linkCases.nonStrings)('Should show a link without an address for the stored value %j', (url) => {
+        expect(mountLink(url).attributes('href')).toBeUndefined();
+    });
+});
