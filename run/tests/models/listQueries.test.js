@@ -153,3 +153,23 @@ describe('transactions', () => {
         expect(await sqlOf(() => workspace.getFilteredTransactions(1, 10, 'ASC', 'value', ADDRESS))).toContain(sorted('blockNumber'));
     });
 });
+
+describe('contract events filtered by signature', () => {
+    const SIGNATURE = '0x' + 'ab'.repeat(32);
+
+    it('keeps the logs of the signature only, inside the explorer and in block order', async () => {
+        const sql = await sqlOf(() => contract.getFilteredLogs(SIGNATURE));
+
+        expect(sql).toContain(`"TransactionLog"."topics"[1] = '${SIGNATURE}'`);
+        expect(sql).toContain('AND "TransactionLog"."workspaceId" = "contract"."workspaceId"');
+        expect(sql).toContain('"TransactionLog"."workspaceId" = 7');
+        expect(sql).toContain('ORDER BY "TransactionLog"."blockNumber" DESC, "TransactionLog"."id" DESC');
+    });
+
+    it('does not filter on the topics without a signature', async () => {
+        const sql = await sqlOf(() => contract.getFilteredLogs(undefined));
+
+        expect(sql).not.toContain('"topics"[1]');
+        expect(sql).not.toContain('@>');
+    });
+});

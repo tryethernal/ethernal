@@ -330,6 +330,10 @@ router.get('/:address/logs', workspaceAuthMiddleware, async (req, res, next) => 
         if (!data.workspace)
             return managedError(new Error(`Missing parameters`), req, res);
 
+        // A repeated or nested parameter must not reach the query
+        if (data.signature !== undefined && typeof data.signature !== 'string')
+            return managedError(new Error('Invalid signature.'), req, res);
+
         const logs = await db.getContractLogs(data.workspace.id, req.params.address, data.signature, data.page, data.itemsPerPage, data.orderBy, data.order);
 
         res.status(200).json(logs);

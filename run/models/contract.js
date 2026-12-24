@@ -504,12 +504,17 @@ module.exports = (sequelize, DataTypes) => {
                 break;
         }
 
-        const where = sanitize({
+        const where = {
             workspaceId: this.workspaceId,
-            address: this.address,
-            [Op.and]: signature ? sequelize.where(sequelize.json('topics')[0], Op.eq, signature) : null,
-            [Op.and]: sequelize.where(sequelize.col("contract.workspaceId"), Op.eq, sequelize.col("TransactionLog.workspaceId"))
-        });
+            address: this.address
+        };
+        // The signature is the first topic (Postgres arrays start at 1). The containment condition, implied by it,
+        // lets Postgres use the GIN index on topics when a signature is rare
+        if (signature)
+            where[Op.and] = [
+                { topics: { [Op.contains]: [signature] } },
+                sequelize.where(sequelize.literal('"TransactionLog"."topics"[1]'), signature)
+            ];
         return sequelize.models.TransactionLog.findAll({
             include: [
                 {

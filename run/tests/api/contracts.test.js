@@ -399,6 +399,19 @@ describe(`GET ${BASE_URL}/:address/stats`, () => {
 });
 
 describe(`GET ${BASE_URL}/:address/logs`, () => {
+    it('Should refuse a signature that is not a single string', (done) => {
+        const getContractLogs = jest.spyOn(db, 'getContractLogs');
+        getContractLogs.mockClear();
+
+        request.get(`${BASE_URL}/0x123/logs?signature=0x1&signature=0x2&firebaseUserId=123&workspace=My+Workspace`)
+            .expect(400)
+            .then(({ text }) => {
+                expect(text).toEqual('Invalid signature.');
+                expect(getContractLogs).not.toHaveBeenCalled();
+                done();
+            });
+    });
+
     it('Should fail if no contract at address', (done) => {
         jest.spyOn(db, 'getContractLogs').mockResolvedValueOnce({ total: 0, items: [] });
         request.get(`${BASE_URL}/0x123/logs?signature=0x456&firebaseUserId=123&workspace=My+Workspace`)
