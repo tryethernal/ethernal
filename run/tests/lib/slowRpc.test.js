@@ -152,7 +152,12 @@ describe('callSlowAware', () => {
         for (let i = 0; i < 100; i++)
             await null;
 
-        ends.forEach(reject => reject(gatewayError()));
+        // One after the other: failures handled at the very same time would read the same limit anyway
+        for (const reject of ends) {
+            reject(gatewayError());
+            for (let i = 0; i < 100; i++)
+                await null;
+        }
         await settled;
 
         expect(ends).toHaveLength(4);
