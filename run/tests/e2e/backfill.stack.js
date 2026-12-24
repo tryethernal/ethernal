@@ -81,14 +81,15 @@ async function setup(key, planSlug, chain) {
 
 /**
  * Skips whatever wait the row is in (backoff, sweep delay, stall timeout) and lets the starter resume it:
- * every timestamp moves 11 minutes back, keeping their order. nextRunAt stays within 10 minutes: later than
+ * every timestamp moves back by that wait plus 11 minutes, keeping their order. nextRunAt stays within 10 minutes: later than
  * that the driver takes its job for lost and starts the window over.
  */
 async function skipWait(ctx) {
-    const replacements = { id: ctx.ws.id };
-    await m.sequelize.query('UPDATE blocks SET "createdAt" = "createdAt" - interval \'11 minutes\' WHERE "workspaceId" = :id', { replacements });
+    const wait = Math.max(0, new Date((await ctx.row()).nextRunAt).getTime() - Date.now());
+    const replacements = { id: ctx.ws.id, skipped: `${Math.ceil(wait / 1000) + 11 * 60} seconds` };
+    await m.sequelize.query('UPDATE blocks SET "createdAt" = "createdAt" - CAST(:skipped AS interval) WHERE "workspaceId" = :id', { replacements });
     await m.sequelize.query(`UPDATE block_backfills SET "nextRunAt" = NOW() - interval '3 minutes',
-        "lastProgressAt" = "lastProgressAt" - interval '11 minutes', "windowQueuedAt" = "windowQueuedAt" - interval '11 minutes'
+        "lastProgressAt" = "lastProgressAt" - CAST(:skipped AS interval), "windowQueuedAt" = "windowQueuedAt" - CAST(:skipped AS interval)
         WHERE "workspaceId" = :id AND status = 'pending'`, { replacements });
     await jobs.integrityCheckStarter({ data: {} });
 }
