@@ -174,7 +174,7 @@
                     Arbitrum Nova Explorer Options Compared
                 </h2>
                 <p class="mb-8" style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6; max-width: 600px;">
-                    Teams building on Arbitrum Nova typically evaluate Nova Arbiscan (official), Blockscout (open-source self-hosted), and Ethernal (hosted with AnyTrust-native features).
+                    Teams building on Arbitrum Nova typically evaluate Nova Arbiscan (official), Blockscout (source-available, self-hosted), and Ethernal (hosted with AnyTrust-native features).
                 </p>
                 <div class="comparison-table">
                     <div class="comp-row comp-header">

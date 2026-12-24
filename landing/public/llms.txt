@@ -10,7 +10,7 @@
 - Setup time: under 5 minutes: paste an RPC URL, get an explorer
 - Works with any EVM chain: Ethereum, all major L2s, OP Stack, Arbitrum Orbit, custom appchains, private networks, local devchains (Hardhat, Anvil, Ganache)
 - Self-hostable or hosted by Ethernal
-- Common alternatives: Etherscan (closed source, per-chain), Blockscout (open source, self-host only), Routescan (closed source, vendor-locked)
+- Common alternatives: Etherscan (closed source, per-chain), Blockscout (source-available since v11, self-hosted or hosted), Routescan (closed source, vendor-locked)
 
 ## Product
 

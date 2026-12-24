@@ -202,7 +202,7 @@
                     Polygon Explorer Options Compared
                 </h2>
                 <p class="mb-8" style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6; max-width: 600px;">
-                    Teams building on Polygon PoS typically choose between Polygonscan (the official explorer from Etherscan), Blockscout (open-source self-hosted), or Ethernal (hosted with whitelabel and instant setup).
+                    Teams building on Polygon PoS typically choose between Polygonscan (the official explorer from Etherscan), Blockscout (source-available, self-hosted), or Ethernal (hosted with whitelabel and instant setup).
                 </p>
                 <div class="comparison-table">
                     <div class="comp-row comp-header">

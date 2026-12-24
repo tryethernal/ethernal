@@ -185,7 +185,7 @@
                     Optimism Explorer Options Compared
                 </h2>
                 <p class="mb-8" style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6; max-width: 600px;">
-                    Teams building on Optimism typically choose between Optimistic Etherscan (the official explorer), Blockscout (open-source self-hosted), or Ethernal (hosted with OP Stack-native features).
+                    Teams building on Optimism typically choose between Optimistic Etherscan (the official explorer), Blockscout (source-available, self-hosted), or Ethernal (hosted with OP Stack-native features).
                 </p>
                 <div class="comparison-table">
                     <div class="comp-row comp-header">
