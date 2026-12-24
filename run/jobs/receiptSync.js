@@ -10,7 +10,8 @@ const { processRawRpcObject } = require('../lib/utils');
 const { enqueue } = require('../lib/queue');
 const RateLimiter = require('../lib/rateLimiter');
 const logger = require('../lib/logger');
-const { reportRpcFailure } = require('../lib/syncHelpers');
+const { classifyRpcError, reportRpcFailure, resetRpcFailures } = require('../lib/syncHelpers');
+const { callSlowAware, HELD_BACK_DELAY } = require('../lib/slowRpc');
 const {
     isTransactionDepositedEvent,
     isDisputeGameCreatedEvent,
@@ -67,7 +68,7 @@ module.exports = async job => {
                 {
                     model: Explorer,
                     as: 'explorer',
-                    attributes: ['id', 'shouldSync'],
+                    attributes: ['id', 'shouldSync', 'syncFailedAttempts'],
                     include: {
                         model: StripeSubscription,
                         as: 'stripeSubscription',
@@ -161,7 +162,8 @@ module.exports = async job => {
     try {
         let receipt;
         try {
-            receipt = await providerConnector.fetchTransactionReceipt(transaction.hash);
+            receipt = await callSlowAware(data.workspaceId, 'receipt',
+                () => providerConnector.fetchTransactionReceipt(transaction.hash));
         } catch(error) {
             const priority = job.opts.priority || (data.source == 'cli-light' ? 1 : 10);
             // Build job data, preserving cached workspace if available
@@ -185,17 +187,15 @@ module.exports = async job => {
                 }
             }
 
-            if (error.message == 'Rate limited') {
-                return enqueue('receiptSync', `receiptSync-${data.workspaceId}-${transaction.hash}-${Date.now()}`,
-                    requeueData, priority, null, rateLimitInterval, !!data.rateLimited);
-            }
-            else if (error.message.startsWith('Timed out after') || error.code === 'TRANSIENT_RPC_ERROR') {
-                return enqueue('receiptSync', `receiptSync-${data.workspaceId}-${transaction.hash}-${Date.now()}`,
-                    requeueData, priority, null, rateLimitInterval || 5000, !!data.rateLimited);
-            }
-            else
+            if (classifyRpcError(error) === 'failure' && error.code !== 'TRANSIENT_RPC_ERROR')
                 throw error;
+
+            return enqueue('receiptSync', `receiptSync-${data.workspaceId}-${transaction.hash}-${Date.now()}`,
+                requeueData, priority, null, error.heldBack ? HELD_BACK_DELAY : rateLimitInterval || 5000, !!data.rateLimited);
         }
+
+        if (!hasCachedWorkspace)
+            await resetRpcFailures(transaction.workspace.explorer);
 
         if (!receipt)
             return 'Receipt not available';

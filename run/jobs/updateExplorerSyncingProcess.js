@@ -27,7 +27,7 @@ module.exports = async job => {
                 model: Workspace,
                 as: 'workspace',
                 required: false,
-                attributes: ['id', 'name'], // Only essential workspace attributes
+                attributes: ['id', 'name', 'rpcHealthCheckEnabled'], // Only essential workspace attributes
                 include: {
                     model: RpcHealthCheck,
                     as: 'rpcHealthCheck',
@@ -82,8 +82,11 @@ module.exports = async job => {
             await pm2.delete(explorer.slug);
             return 'Process deleted: no workspace.';
         }
-        else if (explorer.workspace && explorer.workspace.rpcHealthCheck && !explorer.workspace.rpcHealthCheck.isReachable && existingProcess) {
-            await pm2.delete(explorer.slug);
+        else if (explorer.workspace && explorer.workspace.rpcHealthCheck && !explorer.workspace.rpcHealthCheck.isReachable
+            // Without a process it still counts, or starting one would reset the count every other run
+            && (existingProcess || (explorer.shouldSync && explorer.workspace.rpcHealthCheckEnabled))) {
+            if (existingProcess)
+                await pm2.delete(explorer.slug);
             // Track RPC failure and potentially auto-disable
             const result = await explorer.incrementSyncFailures('rpc_unreachable');
             if (result.disabled) {
@@ -94,9 +97,9 @@ module.exports = async job => {
                     attempts: result.attempts,
                     reason: 'rpc_unreachable'
                 });
-                return `Process deleted and sync auto-disabled after ${result.attempts} RPC failures.`;
+                return `${existingProcess ? 'Process deleted and sync' : 'Sync'} auto-disabled after ${result.attempts} RPC failures.`;
             }
-            return `Process deleted: RPC is not reachable (attempt ${result.attempts}/${SYNC_FAILURE_THRESHOLD}).`;
+            return `${existingProcess ? 'Process deleted' : 'Process not started'}: RPC is not reachable (attempt ${result.attempts}/${SYNC_FAILURE_THRESHOLD}).`;
         }
         else if (!explorer.shouldSync && existingProcess) {
             await pm2.delete(explorer.slug);

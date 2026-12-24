@@ -1,0 +1,66 @@
+Acceptance A-D of 2026-12-23-fix-design-backfill-loss.md, and of the owner review (2026-12-23-owner-review-backfill-loss.md and -review-2-), on real
+Postgres (timescaledb 2.11.1-pg14), Redis 6.2 and BullMQ, through the API.
+Script: run/tests/e2e/backfill.stack.js (run from run/, throwaway database, SELF_HOSTED=1). Waits are skipped by moving timestamps into the past.
+The RPC and the process manager are fakes. Job counts are blockSync + receiptSync jobs still to run.
+Migration on the same database: up, down (table gone), up: OK.
+
+E2E PASS A-outage API accepts the range 
+E2E PASS A-outage API accepts the range 
+E2E PASS A-outage explorer disabled mid-range, row pending, status paused stored=60
+E2E PASS A-outage every block stored, row completed stored=1000 status={"from":1,"to":1000,"nextBlock":1001,"missingBlocks":0,"status":"completed"}
+E2E PASS A-emptied API accepts the range 
+E2E PASS A-emptied explorer disabled mid-range, row pending, status paused stored=60
+E2E A-emptied queues emptied during the outage
+E2E PASS A-emptied every block stored, row completed stored=1000 status={"from":1,"to":1000,"nextBlock":1001,"missingBlocks":0,"status":"completed"}
+E2E PASS B http429: 2 min with one health cycle, explorer still enabled failures=1 stored=0 cycle="Process deleted: RPC is not reachable (attempt 1/3)."
+E2E PASS B http429: range completes stored=300
+E2E PASS B jsonlimit: 2 min with one health cycle, explorer still enabled failures=1 stored=0 cycle="Process deleted: RPC is not reachable (attempt 1/3)."
+E2E PASS B jsonlimit: range completes stored=300
+E2E PASS B timeouts: 2 min with one health cycle, explorer still enabled failures=1 stored=0 cycle="Process deleted: RPC is not reachable (attempt 1/3)."
+E2E PASS B timeouts: range completes stored=300
+E2E all429 jobs before the first health cycle=300
+E2E all429 health cycle 1: "Process deleted: RPC is not reachable (attempt 1/3)." jobs=0
+E2E all429 health cycle 2: "Process not started: RPC is not reachable (attempt 2/3)." jobs=0
+E2E all429 health cycle 3: "Sync auto-disabled after 3 RPC failures." jobs=0
+E2E PASS all429: explorer disabled within 3 health cycles cycles=3
+E2E PASS all429: 0 backfill jobs left within 60 s of the first failed health check after=3s jobs=0
+E2E PASS all429: a queued job for an unreachable RPC ends with 0 RPC calls {"result":"RPC is not reachable","calls":0}
+E2E PASS all429: range resumes and completes after recovery stored=300 status={"from":1,"to":300,"nextBlock":301,"missingBlocks":0,"status":"completed"}
+E2E PASS all429: a queued job for a finished range ends with 0 RPC calls {"result":"Superseded by the backfill","calls":0}
+E2E hanging jobs before the first health cycle=300
+E2E hanging health cycle 1: "Process deleted: RPC is not reachable (attempt 1/3)." jobs=300
+E2E hanging health cycle 2: "Process not started: RPC is not reachable (attempt 2/3)." jobs=0
+E2E hanging health cycle 3: "Sync auto-disabled after 3 RPC failures." jobs=0
+E2E PASS hanging: explorer disabled within 3 health cycles cycles=3
+E2E PASS hanging: 0 backfill jobs left within 60 s of the first failed health check after=15s jobs=0
+E2E PASS hanging: a queued job for an unreachable RPC ends with 0 RPC calls {"result":"RPC is not reachable","calls":0}
+E2E PASS hanging: range resumes and completes after recovery stored=300 status={"from":1,"to":300,"nextBlock":301,"missingBlocks":0,"status":"completed"}
+E2E PASS hanging: a queued job for a finished range ends with 0 RPC calls {"result":"Superseded by the backfill","calls":0}
+E2E old stall 1: jobs=0 max=100
+E2E old stall 2: jobs=100 max=100
+E2E old stall 3: jobs=100 max=100
+E2E old stall 4: jobs=100 max=100
+E2E old stall 5: jobs=100 max=100
+E2E old stall 6: jobs=100 max=100
+E2E old stall 7: jobs=100 max=100
+E2E old stall 8: jobs=100 max=100
+E2E old stall 9: jobs=100 max=100
+E2E old stall 10: jobs=100 max=100
+E2E PASS old blocks fail over 10 stalls: jobs never exceed one window (100) max=100 stalls=10
+E2E PASS old blocks fail: incomplete with 0 jobs left, explorer enabled status=incomplete missing=100 jobs=0
+E2E PASS live-nogap-old429: live block queued 61 min ago is stored after recovery attempts while failing=17 stored=1
+E2E PASS live-trial-old429: live block queued 61 min ago is stored after recovery attempts while failing=17 stored=1
+E2E PASS live-l1-old429: live block queued 61 min ago is stored after recovery attempts while failing=17 stored=1
+E2E PASS live-nogap-hangold: live block queued 61 min ago is stored after recovery attempts while failing=5 stored=1
+E2E PASS live-trial-hangold: live block queued 61 min ago is stored after recovery attempts while failing=5 stored=1
+E2E PASS live-l1-hangold: live block queued 61 min ago is stored after recovery attempts while failing=5 stored=1
+E2E PASS 200 catch-up blocks queued 61 min ago are all stored stored=200 rpcCalls=202
+E2E PASS one missing block asked for 9 times has one pending retry, then is stored pending=1 stored=1
+E2E PASS B dead RPC (401): explorer disabled failures=10
+E2E PASS B dead RPC: no new block jobs after disabling, even once the starter ran new=0
+E2E PASS C low tier: all 1000 stored stored=1000
+E2E PASS C block 500 deleted after its window 
+E2E PASS C deleted block refetched, row completed stored=1000
+E2E PASS C two drivers: one row, no duplicate chain rows=1 driverJobs=0
+E2E PASS D null block: others stored, row incomplete, status shows 1 missing {"from":1,"to":300,"nextBlock":1,"missingBlocks":1,"status":"incomplete"}
+E2E ALL PASSED

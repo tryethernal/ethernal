@@ -10,11 +10,14 @@ const { Workspace, Explorer, StripeSubscription, StripePlan, StripeQuotaExtensio
 const db = require('../lib/firebase');
 const logger = require('../lib/logger');
 const { processRawRpcObject } = require('../lib/utils');
-const { enqueue, bulkEnqueue } = require('../lib/queue');
+const { bulkEnqueue } = require('../lib/queue');
 const RateLimiter = require('../lib/rateLimiter');
 const constants = require('../constants/orbit');
 const { isBatchTransaction } = require('../lib/opBatches');
-const { reportRpcFailure } = require('../lib/syncHelpers');
+const { classifyRpcError, reportRpcFailure, resetRpcFailures } = require('../lib/syncHelpers');
+const { callSlowAware, HELD_BACK_DELAY } = require('../lib/slowRpc');
+const { getBackfillStopReason } = require('../lib/backfill');
+const { enqueueBlockRetry } = require('../lib/blockRetry');
 const { isPermanentDataError, unrecoverableError } = require('../lib/errors');
 const quota = require('../lib/quota');
 
@@ -47,6 +50,13 @@ module.exports = async job => {
 
     if (data.blockNumber === undefined || data.blockNumber === null)
         throw new Error('Missing blockNumber');
+
+    // Only backfill jobs are ever given up on: nothing else would queue a live or catch-up block again
+    if (data.backfill) {
+        const stopReason = await getBackfillStopReason(data.backfill, data.workspaceId);
+        if (stopReason)
+            return stopReason;
+    }
 
     let workspace;
     let quotaExplorer = null;
@@ -92,7 +102,7 @@ module.exports = async job => {
             // may have ended since: already-queued chunks must stop). Single query, no per-association lazy loading.
             quotaExplorer = await Explorer.findOne({
                 where: { workspaceId: data.workspaceId },
-                attributes: ['id', 'shouldSync', 'shouldEnforceQuota'],
+                attributes: ['id', 'shouldSync', 'shouldEnforceQuota', 'syncFailedAttempts'],
                 include: quotaSubscriptionInclude()
             });
 
@@ -160,7 +170,7 @@ module.exports = async job => {
                 {
                     model: Explorer,
                     as: 'explorer',
-                    attributes: ['id', 'shouldSync', 'shouldEnforceQuota'],
+                    attributes: ['id', 'shouldSync', 'shouldEnforceQuota', 'syncFailedAttempts'],
                     include: quotaSubscriptionInclude()
                 },
                 {
@@ -296,7 +306,8 @@ module.exports = async job => {
 
     try {
         try {
-            block = await providerConnector.fetchRawBlockWithTransactions(data.blockNumber);
+            block = await callSlowAware(workspace.id, 'block',
+                () => providerConnector.fetchRawBlockWithTransactions(data.blockNumber));
         } catch(error) {
             const priority = job.opts.priority || (data.source == 'cli-light' ? 1 : 10);
 
@@ -306,41 +317,25 @@ module.exports = async job => {
                 return failureResult.message;
             }
 
-            if (error.message == 'Rate limited') {
-                return enqueue('blockSync', `blockSync-${workspace.id}-${data.blockNumber}-${Date.now()}`, {
-                    workspaceId: workspace.id,
-                    blockNumber: data.blockNumber,
-                    source: data.source,
-                    rateLimited: !!data.rateLimited,
-                    // Preserve cached workspace data to avoid N+1 query on retry
-                    cachedWorkspace: data.cachedWorkspace
-                }, priority, null, workspace.rateLimitInterval, !!data.rateLimited);
-            }
-            else if (error.message.startsWith('Timed out after')) {
-                return enqueue('blockSync', `blockSync-${workspace.id}-${data.blockNumber}-${Date.now()}`, {
-                    workspaceId: workspace.id,
-                    blockNumber: data.blockNumber,
-                    source: data.source,
-                    rateLimited: !!data.rateLimited,
-                    // Preserve cached workspace data to avoid N+1 query on retry
-                    cachedWorkspace: data.cachedWorkspace
-                }, priority, null, workspace.rateLimitInterval || 5000, !!data.rateLimited);
-            }
-            else if (error.message && error.message.includes('bad response (status=520)')) {
-                // HTTP 520 errors are infrastructure/provider issues that should be retried
-                // Cloudflare 520 = "Web Server Returned an Unknown Error" (upstream RPC provider issue)
-                return enqueue('blockSync', `blockSync-${workspace.id}-${data.blockNumber}-${Date.now()}`, {
-                    workspaceId: workspace.id,
-                    blockNumber: data.blockNumber,
-                    source: data.source,
-                    rateLimited: !!data.rateLimited,
-                    // Preserve cached workspace data to avoid N+1 query on retry
-                    cachedWorkspace: data.cachedWorkspace
-                }, priority, null, workspace.rateLimitInterval || 5000, !!data.rateLimited);
-            }
-            else
+            // HTTP 520 errors are infrastructure/provider issues that should be retried
+            // Cloudflare 520 = "Web Server Returned an Unknown Error" (upstream RPC provider issue)
+            const retryable = classifyRpcError(error) !== 'failure'
+                || !!(error.message && error.message.includes('bad response (status=520)'));
+            if (!retryable)
                 throw error;
+
+            return enqueueBlockRetry(job, {
+                workspaceId: workspace.id,
+                blockNumber: data.blockNumber,
+                source: data.source,
+                rateLimited: !!data.rateLimited,
+                // Preserve cached workspace data to avoid N+1 query on retry
+                cachedWorkspace: data.cachedWorkspace,
+                ...(data.backfill && { backfill: data.backfill })
+            }, priority, error.heldBack ? HELD_BACK_DELAY : workspace.rateLimitInterval || 5000);
         }
+
+        await resetRpcFailures(quotaExplorer || workspace.explorer);
 
         if (!block)
             return "Couldn't fetch block from provider";
