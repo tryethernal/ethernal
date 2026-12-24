@@ -16,6 +16,7 @@ const { ContractConnector, ERC721Connector } = require('../lib/rpc');
 const { Workspace, Contract, ContractVerification, CustomField, sequelize } = require('../models');
 const { getScannerKey } = require('../lib/env');
 const logger = require('../lib/logger');
+const { enqueue } = require('../lib/queue');
 const { trigger } = require('../lib/pusher');
 
 const findPatterns = async (rpcServer, contractAddress, abi) => {
@@ -83,6 +84,9 @@ const findPatterns = async (rpcServer, contractAddress, abi) => {
 
     return tokenData;
 };
+
+/** Delay before the second look at an address the RPC returned no code for, in ms */
+const NO_CODE_RECHECK_DELAY = 5 * 60 * 1000;
 
 /** Timeout for scanner calls, in ms. */
 const SCANNER_TIMEOUT = 30000;
@@ -321,8 +325,14 @@ module.exports = async job => {
         bytecode = contract.bytecode;
 
 
-    if (bytecode == '0x')
+    if (bytecode == '0x') {
+        // A lagging or faulty RPC can answer "no code" for a real contract: only a second, later answer deletes it
+        if (workspace.public && !data.noCode) {
+            await enqueue('processContract', `processContract-${contract.id}`, { contractId: contract.id, noCode: true }, 1, undefined, NO_CODE_RECHECK_DELAY);
+            return 'No code at this address, checking again later';
+        }
         return contract.safeDestroy();
+    }
 
     if (bytecode) {
         try {

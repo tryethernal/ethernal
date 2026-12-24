@@ -35,6 +35,7 @@ const db = require('../../lib/firebase');
 const logger = require('../../lib/logger');
 const { getScannerKey } = require('../../lib/env');
 const { ContractConnector, ERC721Connector } = require('../../lib/rpc');
+const { enqueue } = require('../../lib/queue');
 
 // Not part of the shared models mock. The job reads it when loaded, so it must be set before.
 const models = require('../../models');
@@ -907,5 +908,81 @@ describe('processContract', () => {
             expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({ contractName: 'Contract' }));
             expect(db.storeContractData.mock.invocationCallOrder[0]).toBeLessThan(db.storeContractVerificationData.mock.invocationCallOrder[0]);
         });
+    });
+
+    describe('no code answered by the RPC', () => {
+        const safeDestroy = jest.fn();
+
+        beforeEach(() => db.getContractByHashedBytecode.mockReset());
+
+        /**
+         * Runs a job of a contract of a public workspace.
+         * @param {Object} data - Job payload
+         * @param {string} rpcCode - Code answered by the RPC
+         * @returns {Promise<void>}
+         */
+        const run = async (data, rpcCode) => {
+            jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                id: 2,
+                address: '0x123',
+                safeDestroy,
+                workspace: { id: 1, name: 'My Workspace', public: true, networkId: '31337', user: { id: 1, firebaseUserId: '123' } }
+            });
+            ContractConnector.mockImplementation(() => ({
+                isErc20: jest.fn().mockResolvedValue(false),
+                isErc721: jest.fn().mockResolvedValue(false),
+                isErc1155: jest.fn().mockResolvedValue(false),
+                getBytecode: jest.fn().mockResolvedValue(rpcCode)
+            }));
+            await processContract({ data });
+        };
+
+        /**
+         * Returns the second check the first job scheduled.
+         * @returns {Object} Its payload and delay
+         */
+        const scheduled = () => {
+            expect(enqueue).toHaveBeenCalledTimes(1);
+            const [queue, , data, , , delay] = enqueue.mock.calls[0];
+            expect(queue).toEqual('processContract');
+            return { data, delay };
+        };
+
+        it('Should keep a contract whose code shows up on the second check', async () => {
+            await run({ contractId: 2 }, '0x');
+            const { data, delay } = scheduled();
+            expect(safeDestroy).not.toHaveBeenCalled();
+            expect(delay).toBeGreaterThanOrEqual(60000);
+
+            await run(data, '0x1234');
+
+            expect(safeDestroy).not.toHaveBeenCalled();
+            expect(db.storeContractData).toHaveBeenCalledWith('123', 'My Workspace', '0x123', expect.objectContaining({ bytecode: '0x1234' }));
+        });
+
+        it('Should delete a contract when the second check finds no code either', async () => {
+            await run({ contractId: 2 }, '0x');
+            const { data } = scheduled();
+
+            await run(data, '0x');
+
+            expect(safeDestroy).toHaveBeenCalledTimes(1);
+            expect(enqueue).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    it('Should delete a private workspace contract with no stored code right away', async () => {
+        const safeDestroy = jest.fn();
+        jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+            address: '0x123',
+            bytecode: '0x',
+            safeDestroy,
+            workspace: { id: 1, name: 'My Workspace', public: false, user: { id: 1, firebaseUserId: '123' } }
+        });
+
+        await processContract({ data: { contractId: 2 } });
+
+        expect(safeDestroy).toHaveBeenCalledTimes(1);
+        expect(enqueue).not.toHaveBeenCalled();
     });
 });
