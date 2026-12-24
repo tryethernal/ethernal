@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.52] - 2026-12-24
+### Changed
+- Self-hosted: certificates are issued only for the main domain, existing explorers and registered custom domains
+### Fixed
+- Removing a QuickNode endpoint deletes its workspace
+
 ## [5.19.51] - 2026-12-24
 ### Fixed
 - Deleting an explorer keeps its workspace and data, unless the request asks to delete them
