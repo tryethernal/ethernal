@@ -194,7 +194,7 @@
                     Ethereum Explorer Options Compared
                 </h2>
                 <p class="mb-8" style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6; max-width: 600px;">
-                    Teams running Ethereum infrastructure typically choose between Etherscan (the public explorer), Blockscout (open-source self-hosted), or Ethernal (hosted with whitelabel and instant setup).
+                    Teams running Ethereum infrastructure typically choose between Etherscan (the public explorer), Blockscout (source-available, self-hosted), or Ethernal (hosted with whitelabel and instant setup).
                 </p>
                 <div class="comparison-table">
                     <div class="comp-row comp-header">

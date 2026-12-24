@@ -13,7 +13,7 @@
                 <div class="text-overline mb-1" style="letter-spacing: 0.1em; color: #5DAAE0; font-size: 11px;">OPEN-SOURCE BLOCK EXPLORER</div>
                 <h1 class="font-heading text-white mb-2" style="font-weight: 700; font-size: clamp(1.5rem, 3vw, 2.2rem); letter-spacing: -0.02em;">Ethernal vs Blockscout</h1>
                 <p style="color: var(--text-secondary); max-width: 560px; line-height: 1.6; font-size: 0.95rem;">
-                    Two open-source block explorers, different trade-offs. Ethernal optimizes for setup speed and simplicity. Blockscout optimizes for ecosystem breadth and customization depth. Here is how they compare for teams shipping EVM chains.
+                    Two self-hostable block explorers, different trade-offs. Ethernal optimizes for setup speed and simplicity. Blockscout optimizes for ecosystem breadth and customization depth. Here is how they compare for teams shipping EVM chains.
                 </p>
                 <div class="chain-stats-strip" style="--chain-color: 61, 149, 206;">
                     <div class="chain-stat"><span class="chain-stat-label">Setup</span> <span class="chain-stat-value">&lt; 5 min</span></div>
@@ -27,7 +27,7 @@
             <section class="tldr-box my-12">
                 <h2 class="tldr-label">TL;DR</h2>
                 <p class="tldr-text">
-                    Ethernal deploys in under 5 minutes from an RPC URL, runs on Node.js and Docker, and includes native OP Stack and Arbitrum Orbit bridge support. Blockscout has the largest open-source explorer ecosystem (1000+ chains), is built on Elixir/Erlang, and offers deep customization through its plugin architecture. Both are open source and self-hostable.
+                    Ethernal deploys in under 5 minutes from an RPC URL, runs on Node.js and Docker, and includes native OP Stack and Arbitrum Orbit bridge support. Blockscout has the largest self-hostable explorer ecosystem (1000+ chains), is built on Elixir/Erlang, and offers deep customization through its plugin architecture. Both are self-hostable. Ethernal is MIT licensed. Blockscout is source-available since v11: free to run for your own chain if you don't charge for access, while paid hosting, bundling, or maintenance for others requires a commercial license.
                 </p>
             </section>
 
@@ -37,7 +37,7 @@
                     Why Teams Look for Blockscout Alternatives
                 </h2>
                 <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.7; max-width: 640px;">
-                    Blockscout powers over 1,000 chains and is the default open-source explorer for most rollup teams. It earned that position. But some teams hit friction they didn't expect: the Elixir/Erlang runtime is unfamiliar to most Node.js shops, self-hosted deployments can take hours or days to configure, and L2-specific features like bridge monitoring require separate plugins. None of these are bugs. They're architectural choices that work well for some teams and not others.
+                    Blockscout powers over 1,000 chains and is the default self-hostable explorer for most rollup teams. It earned that position. But some teams hit friction they didn't expect: the Elixir/Erlang runtime is unfamiliar to most Node.js shops, self-hosted deployments can take hours or days to configure, and L2-specific features like bridge monitoring require separate plugins. None of these are bugs. They're architectural choices that work well for some teams and not others.
                 </p>
             </section>
 
@@ -124,7 +124,7 @@
                         <strong style="color: var(--text-primary);">Ethernal:</strong> Full white-label from $500/mo (custom domain, logo, colors, theme). Self-hosted means you can change anything. The codebase is Node.js/Vue, so most web developers can jump in without learning a new stack.
                     </p>
                     <p>
-                        <strong style="color: var(--text-primary);">Blockscout:</strong> Full customization if you self-host. Their EaaS has managed white-label too. Customizing the source means writing Elixir, which is a different skill set.
+                        <strong style="color: var(--text-primary);">Blockscout:</strong> Full customization if you self-host, but since v11 the license requires a visible Blockscout credit in the interface. Their EaaS has managed white-label too. Customizing the source means writing Elixir, which is a different skill set.
                     </p>
                     <p class="bottom-line">
                         <strong>Bottom line:</strong> Similar capabilities, different skill requirements for customization.
@@ -138,7 +138,7 @@
                 </h2>
                 <div class="comparison-prose">
                     <p>
-                        <strong style="color: var(--text-primary);">Blockscout:</strong> 1000+ chains. Used by Ethereum, Optimism, Base, Gnosis. The largest open-source explorer community by a wide margin.
+                        <strong style="color: var(--text-primary);">Blockscout:</strong> 1000+ chains. Used by Ethereum, Optimism, Base, Gnosis. The largest self-hostable explorer community by a wide margin.
                     </p>
                     <p>
                         <strong style="color: var(--text-primary);">Ethernal:</strong> 370+ chains, 13,000+ users. Smaller, but growing quickly with OP Stack and Arbitrum Orbit teams.
@@ -163,7 +163,7 @@
                     <div class="comp-row">
                         <span>Open source</span>
                         <span class="comp-yes">Yes (MIT)</span>
-                        <span class="comp-yes">Yes (Elixir)</span>
+                        <span class="comp-partial">Source-available since v11 (GPLv3 before)</span>
                     </div>
                     <div class="comp-row">
                         <span>Setup time</span>
@@ -178,7 +178,7 @@
                     <div class="comp-row">
                         <span>White-label</span>
                         <span class="comp-yes">Full (from $500/mo)</span>
-                        <span class="comp-yes">Full (self-host or EaaS)</span>
+                        <span class="comp-yes">EaaS, or self-host with a Blockscout credit (v11+)</span>
                     </div>
                     <div class="comp-row">
                         <span>L2 bridge support</span>
@@ -229,7 +229,7 @@
                     Who Should Use Blockscout
                 </h2>
                 <ul class="who-list">
-                    <li>You need the largest open-source explorer ecosystem and community</li>
+                    <li>You need the largest self-hostable explorer ecosystem and community</li>
                     <li>Your team already writes Elixir and wants deep source customization</li>
                     <li>You are a major L1 ecosystem and want the most battle-tested option</li>
                 </ul>
@@ -297,8 +297,8 @@
                         <p class="faq-a">Ethernal. Clone the repo, run <code class="code-inline">make start</code>, paste your RPC URL. The whole process takes under 5 minutes. Blockscout self-hosted requires an Elixir runtime and more infrastructure. Autoscout simplifies Blockscout's hosted option.</p>
                     </div>
                     <div class="faq-item">
-                        <h3 class="faq-q">Is Ethernal open source like Blockscout?</h3>
-                        <p class="faq-a">Yes. Ethernal is MIT licensed. You can fork it, extend it, and self-host it without restrictions. The full source code is available on GitHub.</p>
+                        <h3 class="faq-q">Are Ethernal and Blockscout both open source?</h3>
+                        <p class="faq-a">Ethernal is. It is MIT licensed: you can fork it, extend it, and self-host it without restrictions. The full source code is available on GitHub. Blockscout moved from GPLv3 to its own source-available license with v11 in April 2026. Earlier versions stay under GPLv3.</p>
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">Can I migrate from Blockscout to Ethernal?</h3>
@@ -314,7 +314,7 @@
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">Is Blockscout free?</h3>
-                        <p class="faq-a">Self-hosted Blockscout is free and open source. Autoscout and EaaS (Explorer-as-a-Service) have paid tiers. Ethernal is also free to self-host (MIT license) and has a free hosted Starter tier.</p>
+                        <p class="faq-a">Self-hosted Blockscout is free for your own chain if you don't charge for access. Since v11, charging others to host, bundle, or maintain it requires a commercial license from Blockscout. Earlier GPLv3 versions are not affected. See <a href="https://docs.blockscout.com/devs/blockscout-license" target="_blank" rel="noopener noreferrer" style="color: #5DAAE0;">Blockscout's license page</a> for the exact terms. Autoscout and EaaS (Explorer-as-a-Service) have paid tiers. Ethernal is also free to self-host (MIT license) and has a free hosted Starter tier.</p>
                     </div>
                 </div>
             </section>
@@ -424,11 +424,11 @@ useHead({
                 "@type": "FAQPage",
                 "mainEntity": [
                     { "@type": "Question", "name": "Which is easier to set up, Ethernal or Blockscout?", "acceptedAnswer": { "@type": "Answer", "text": "Ethernal. Clone the repo, run make start, paste your RPC URL. Under 5 minutes. Blockscout self-hosted requires an Elixir runtime and more infrastructure." } },
-                    { "@type": "Question", "name": "Is Ethernal open source like Blockscout?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Ethernal is MIT licensed. You can fork it, extend it, and self-host it without restrictions." } },
+                    { "@type": "Question", "name": "Are Ethernal and Blockscout both open source?", "acceptedAnswer": { "@type": "Answer", "text": "Ethernal is. It is MIT licensed: you can fork it, extend it, and self-host it without restrictions. Blockscout moved from GPLv3 to its own source-available license with v11 in April 2026. Earlier versions stay under GPLv3." } },
                     { "@type": "Question", "name": "Can I migrate from Blockscout to Ethernal?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Point Ethernal at the same RPC endpoint your Blockscout instance uses. Historical data re-indexes automatically." } },
                     { "@type": "Question", "name": "Does Ethernal support as many chains as Blockscout?", "acceptedAnswer": { "@type": "Answer", "text": "Blockscout supports 1,000+ chains. Ethernal supports 370+ unique EVM chains. Both work with any EVM-compatible chain." } },
                     { "@type": "Question", "name": "Which has better L2 support?", "acceptedAnswer": { "@type": "Answer", "text": "Ethernal has deeper built-in OP Stack and Arbitrum Orbit bridge support. Blockscout supports more L2 types overall, including ZK rollups." } },
-                    { "@type": "Question", "name": "Is Blockscout free?", "acceptedAnswer": { "@type": "Answer", "text": "Self-hosted Blockscout is free and open source. Autoscout and EaaS have paid tiers. Ethernal is also free to self-host (MIT license) and has a free hosted Starter tier." } }
+                    { "@type": "Question", "name": "Is Blockscout free?", "acceptedAnswer": { "@type": "Answer", "text": "Self-hosted Blockscout is free for your own chain if you don't charge for access. Since v11, charging others to host, bundle, or maintain it requires a commercial license from Blockscout. Earlier GPLv3 versions are not affected. Autoscout and EaaS have paid tiers. Ethernal is also free to self-host (MIT license) and has a free hosted Starter tier." } }
                 ]
             })
         }

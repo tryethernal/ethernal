@@ -66,7 +66,7 @@
                                 <td>Yes (more involved: Elixir, PostgreSQL)</td>
                                 <td>Hours to days self-hosted, minutes with Autoscout</td>
                                 <td>Custom / contact</td>
-                                <td>The largest open-source ecosystem (1000+ chains) and Elixir teams</td>
+                                <td>The largest self-hostable ecosystem (1000+ chains) and Elixir teams</td>
                             </tr>
                             <tr>
                                 <th scope="row"><router-link to="/routescan-alternative">Routescan</router-link></th>
@@ -351,7 +351,7 @@
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">Can I self-host Etherscan?</h3>
-                        <p class="faq-a">No. Etherscan is closed-source and proprietary. Ethernal (MIT license) and Blockscout are the main open-source, self-hostable alternatives for EVM chains.</p>
+                        <p class="faq-a">No. Etherscan is closed-source and proprietary. Ethernal (MIT license) and Blockscout (source-available) are the main self-hostable alternatives for EVM chains.</p>
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">Does Ethernal have Etherscan-compatible APIs?</h3>
@@ -378,7 +378,7 @@
                         <v-icon size="18" style="color: #5DAAE0;">mdi-swap-horizontal</v-icon>
                         <div>
                             <span class="related-title">Blockscout Alternative</span>
-                            <span class="related-desc">Open-source comparison: Ethernal vs Blockscout on setup, L2 support, and runtime</span>
+                            <span class="related-desc">Ethernal vs Blockscout on setup, L2 support, and runtime</span>
                         </div>
                     </router-link>
                     <router-link to="/routescan-alternative" class="related-link">
@@ -480,7 +480,7 @@ useHead({
                 "@type": "FAQPage",
                 "mainEntity": [
                     { "@type": "Question", "name": "Is Etherscan free?", "acceptedAnswer": { "@type": "Answer", "text": "Etherscan is free to browse public chains and has free API tiers. Running an Etherscan-branded explorer for your own chain (EaaS) requires an enterprise contract. Published reports cite $1-2M/year. Ethernal is free to self-host and has hosted plans starting at $0." } },
-                    { "@type": "Question", "name": "Can I self-host Etherscan?", "acceptedAnswer": { "@type": "Answer", "text": "No. Etherscan is closed-source and proprietary. Ethernal (MIT license) and Blockscout are the main open-source, self-hostable alternatives for EVM chains." } },
+                    { "@type": "Question", "name": "Can I self-host Etherscan?", "acceptedAnswer": { "@type": "Answer", "text": "No. Etherscan is closed-source and proprietary. Ethernal (MIT license) and Blockscout (source-available) are the main self-hostable alternatives for EVM chains." } },
                     { "@type": "Question", "name": "Does Ethernal have Etherscan-compatible APIs?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Ethernal provides Etherscan-compatible REST API endpoints. Existing tooling built for the Etherscan API format works with Ethernal out of the box." } },
                     { "@type": "Question", "name": "What happened with Etherscan and Snowtrace?", "acceptedAnswer": { "@type": "Answer", "text": "In 2023, Avalanche's Etherscan-powered explorer (Snowtrace) was discontinued, partly due to high EaaS costs. This highlighted the vendor lock-in risk of relying on closed-source explorer infrastructure." } },
                     { "@type": "Question", "name": "Can I migrate from Etherscan to Ethernal?", "acceptedAnswer": { "@type": "Answer", "text": "If you have your own chain, point Ethernal at the same RPC endpoint. It re-indexes automatically. For public Etherscan-indexed chains, Ethernal connects via your RPC URL independently." } }

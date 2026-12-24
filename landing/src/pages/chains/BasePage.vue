@@ -185,7 +185,7 @@
                     Base Explorer Options Compared
                 </h2>
                 <p class="mb-8" style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6; max-width: 600px;">
-                    Developers building on Base typically choose between Basescan (the official explorer from Etherscan), Blockscout (open-source self-hosted), or Ethernal (hosted with OP Stack-native features).
+                    Developers building on Base typically choose between Basescan (the official explorer from Etherscan), Blockscout (source-available, self-hosted), or Ethernal (hosted with OP Stack-native features).
                 </p>
                 <div class="comparison-table">
                     <div class="comp-row comp-header">
@@ -280,7 +280,7 @@
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">What is the difference between Ethernal and Blockscout for Base?</h3>
-                        <p class="faq-a">Ethernal is fully hosted, so you do not run any infrastructure. Blockscout is open-source and self-hosted, which gives you full control but requires DevOps resources. Ethernal also has native OP Stack support (withdrawal lifecycle tracking, deposit monitoring, batch/blob tracking) built in, while Blockscout requires separate plugins for some of these features.</p>
+                        <p class="faq-a">Ethernal is fully hosted, so you do not run any infrastructure. Blockscout is source-available and self-hosted, which gives you full control but requires DevOps resources. Ethernal also has native OP Stack support (withdrawal lifecycle tracking, deposit monitoring, batch/blob tracking) built in, while Blockscout requires separate plugins for some of these features.</p>
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">Does Base use EIP-4844 blobs?</h3>
@@ -404,7 +404,7 @@ useHead({
                     { "@type": "Question", "name": "How do I set up a block explorer for Base?", "acceptedAnswer": { "@type": "Answer", "text": "Create a workspace on Ethernal, paste your Base RPC endpoint, configure the OP Stack bridge addresses, and point your custom domain. The process takes under 5 minutes." } },
                     { "@type": "Question", "name": "Does Ethernal support Base testnet (Base Sepolia)?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Ethernal works with any EVM-compatible chain, including Base Sepolia (chain ID 84532). You get the same features as mainnet." } },
                     { "@type": "Question", "name": "Can I use Ethernal as a Basescan alternative?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Ethernal gives you a private, whitelabel explorer with your own domain, branding, and built-in OP Stack bridge monitoring." } },
-                    { "@type": "Question", "name": "What is the difference between Ethernal and Blockscout for Base?", "acceptedAnswer": { "@type": "Answer", "text": "Ethernal is fully hosted with native OP Stack support built in. Blockscout is open-source and self-hosted, requiring DevOps resources and separate plugins for some OP Stack features." } },
+                    { "@type": "Question", "name": "What is the difference between Ethernal and Blockscout for Base?", "acceptedAnswer": { "@type": "Answer", "text": "Ethernal is fully hosted with native OP Stack support built in. Blockscout is source-available and self-hosted, requiring DevOps resources and separate plugins for some OP Stack features." } },
                     { "@type": "Question", "name": "Does Base use EIP-4844 blobs?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Since the Dencun upgrade (March 2024), Base posts transaction data as EIP-4844 blobs, reducing L1 costs by over 90%. Ethernal tracks both blob and calldata batches." } }
                 ]
             })
