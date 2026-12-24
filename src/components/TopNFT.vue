@@ -67,7 +67,7 @@
 
 <script setup>
 import { inject, ref } from 'vue';
-import { formatContractPattern } from '@/lib/utils';
+import { formatContractPattern, estimateRowCount } from '@/lib/utils';
 
 const $server = inject('$server');
 const nfts = ref([]);
@@ -90,9 +90,7 @@ const fetchNFTs = async (options = { page: 1, itemsPerPage: 10 }) => {
       patterns: ['erc721', 'erc1155']
     });
     nfts.value = data.items;
-    totalNFTs.value = data.items.length == itemsPerPage.value ?
-      (options.page * itemsPerPage.value) + 1 :
-      options.page * itemsPerPage.value;
+    totalNFTs.value = estimateRowCount(options.page, options.itemsPerPage, data.items.length);
   } catch (error) {
     console.error('Error fetching top NFTs:', error);
   } finally {

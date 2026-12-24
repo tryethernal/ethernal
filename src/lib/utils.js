@@ -283,3 +283,13 @@ export const formatNumber = (number, options = {}) => {
  * @returns {string|undefined} The message to show, undefined for any other error so that defaults apply
  */
 export const timeoutMessage = error => error?.response?.status === 503 ? 'This took too long. Please try again.' : undefined;
+
+/**
+ * Row count for a list whose API gives no total: the rows of the earlier pages and of this one, plus one
+ * when the page is full so that there is a next page.
+ * @param {number} page - Current page, starting at 1
+ * @param {number} itemsPerPage - Page size
+ * @param {number} rows - Number of rows on the current page
+ * @returns {number} The estimated row count
+ */
+export const estimateRowCount = (page, itemsPerPage, rows) => (page - 1) * itemsPerPage + rows + (rows == itemsPerPage ? 1 : 0);

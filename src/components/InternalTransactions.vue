@@ -20,7 +20,7 @@
 import { ref } from 'vue';
 import { inject } from 'vue';
 import TraceStepsTable from './TraceStepsTable.vue';
-import { timeoutMessage } from '@/lib/utils';
+import { timeoutMessage, estimateRowCount } from '@/lib/utils';
 
 defineProps({
     dense: Boolean,
@@ -39,9 +39,7 @@ const fetchWorkspaceTraceSteps = async ({ page, itemsPerPage }) => {
     try {
         const { data } = await $server.getWorkspaceTransactionTraceSteps({ page, itemsPerPage });
         items.value = data.items;
-        totalItems.value = items.value.length == itemsPerPage ?
-            (page * itemsPerPage) + 1 :
-            page * itemsPerPage;
+        totalItems.value = estimateRowCount(page, itemsPerPage, items.value.length);
     } catch (error) {
         console.error('Error fetching trace steps:', error);
         errorMessage.value = timeoutMessage(error);

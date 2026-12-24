@@ -367,7 +367,7 @@ exports[`VerifiedContracts.vue > Should handle pagination updates 1`] = `
             </div>
           </div>
           <div class="v-data-table-footer__info">
-            <div>1-10 of 50</div>
+            <div>1-10 of 26</div>
           </div>
           <div class="v-data-table-footer__pagination">
             <nav class="v-pagination v-theme--light" role="navigation" aria-label="Pagination Navigation" data-test="v-pagination-root">
@@ -580,7 +580,7 @@ exports[`VerifiedContracts.vue > Should show verified contracts with stats and t
             </div>
           </div>
           <div class="v-data-table-footer__info">
-            <div>1-10 of 10</div>
+            <div>1-1 of 1</div>
           </div>
           <div class="v-data-table-footer__pagination">
             <nav class="v-pagination v-theme--light" role="navigation" aria-label="Pagination Navigation" data-test="v-pagination-root">

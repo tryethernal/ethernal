@@ -80,7 +80,7 @@ import ImportContractModal from './ImportContractModal.vue';
 import HashLink from './HashLink.vue';
 import UpgradeLink from './UpgradeLink.vue';
 import RemoveContractConfirmationModal from './RemoveContractConfirmationModal.vue';
-import { formatContractPattern } from '@/lib/utils';
+import { formatContractPattern, estimateRowCount } from '@/lib/utils';
 
 export default {
     name: 'Contracts',
@@ -149,9 +149,7 @@ export default {
             this.$server.getContracts({ page, itemsPerPage, orderBy: sortBy[0].key, order: sortBy[0].order })
                 .then(({ data }) => {
                     this.contracts = data.items;
-                    this.contractCount = data.items.length == this.currentOptions.itemsPerPage ?
-                        (this.currentOptions.page * data.items.length) + 1 :
-                        this.currentOptions.page * data.items.length;
+                    this.contractCount = estimateRowCount(page, itemsPerPage, data.items.length);
                 })
                 .catch(console.log)
                 .finally(() => this.loading = false);
