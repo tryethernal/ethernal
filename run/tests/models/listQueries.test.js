@@ -161,6 +161,7 @@ describe('contract events filtered by signature', () => {
         const sql = await sqlOf(() => contract.getFilteredLogs(SIGNATURE));
 
         expect(sql).toContain(`"TransactionLog"."topics"[1] = '${SIGNATURE}'`);
+        expect(sql).not.toContain('@>');
         expect(sql).toContain('AND "TransactionLog"."workspaceId" = "contract"."workspaceId"');
         expect(sql).toContain('"TransactionLog"."workspaceId" = 7');
         expect(sql).toContain('ORDER BY "TransactionLog"."blockNumber" DESC, "TransactionLog"."id" DESC');

@@ -508,13 +508,10 @@ module.exports = (sequelize, DataTypes) => {
             workspaceId: this.workspaceId,
             address: this.address
         };
-        // The signature is the first topic (Postgres arrays start at 1). The containment condition, implied by it,
-        // lets Postgres use the GIN index on topics when a signature is rare
+        // The signature is the first topic (Postgres arrays start at 1). A containment condition on the topics would make
+        // Postgres read every matching log through their GIN index, instead of stopping once the page is full
         if (signature)
-            where[Op.and] = [
-                { topics: { [Op.contains]: [signature] } },
-                sequelize.where(sequelize.literal('"TransactionLog"."topics"[1]'), signature)
-            ];
+            where[Op.and] = [sequelize.where(sequelize.literal('"TransactionLog"."topics"[1]'), signature)];
         return sequelize.models.TransactionLog.findAll({
             include: [
                 {
