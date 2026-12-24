@@ -1,0 +1,10 @@
+{
+  "name": "pm2-server-cli",
+  "private": true,
+  "dependencies": {
+    "ethernal-light": "https://github.com/tryethernal/ethernal-cli-light.git#v0.1.15"
+  },
+  "resolutions": {
+    "ws": "^8.23.0"
+  }
+}

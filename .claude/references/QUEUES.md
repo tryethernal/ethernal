@@ -58,7 +58,7 @@ Jobs are enqueued from multiple places — the main backend, the cli-light repo,
 | `ethernal-cli-light` | `src/index.ts` | blockSync (via direct Redis/BullMQ) |
 | `ethernal` PM2 server | `pm2-server/*.js` | storeOrbitDeposit, storeOpDeposit |
 
-**cli-light enqueues directly to Redis** (not via the backend API), so changes to job parameter requirements will silently break it if not updated in lockstep. The cli-light npm package is installed in `Dockerfile.pm2` and deployed to the `ethernal-pm2` Fly app.
+**cli-light enqueues directly to Redis** (not via the backend API), so changes to job parameter requirements will silently break it if not updated in lockstep. The cli-light package is installed by `Dockerfile.pm2` from `pm2-server/cli/` (git tag in `package.json`, versions in its `yarn.lock`: after changing either, run `yarn install` there and commit the lockfile) and deployed to the `ethernal-pm2` Fly app.
 
 ## Job Error Handling
 
