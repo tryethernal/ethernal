@@ -4,14 +4,6 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [5.19.48] - 2026-12-24
-### Changed
-- Token transfers and contract events are returned in block order, so paging no longer repeats or skips rows
-- Address token transfers no longer show a total, and can no longer be sorted by value
-### Fixed
-- Public lists load faster on large explorers, and say so when a query takes too long
-- Page controls are right on the last page of an address's transactions and token transfers
-
 ## [5.19.47] - 2026-12-24
 ### Fixed
 - Contract verification compares the full code, leaving out only compiler metadata

@@ -45,6 +45,7 @@ require('../mocks/middlewares/auth');
 const { Explorer } = require('../mocks/models');
 const { enqueue, bulkEnqueue } = require('../../lib/queue');
 const db = require('../../lib/firebase');
+const { BannerTooLongError } = require('../../lib/sanitizeBanner');
 const PM2 = require('../../lib/pm2');
 const { ProviderConnector, DexConnector } = require('../../lib/rpc');
 const { withTimeout, validateBNString } = require('../../lib/utils');
@@ -1360,6 +1361,19 @@ describe(`POST ${BASE_URL}/:id/branding`, () => {
             .send({ data: { themes: {} }})
             .expect(200)
             .then(() => done());
+    });
+
+    it('Should explain why a banner that is too long is refused', (done) => {
+        jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1 });
+        jest.spyOn(db, 'updateExplorerBranding').mockRejectedValueOnce(new BannerTooLongError());
+
+        request.post(`${BASE_URL}/1/branding`)
+            .send({ data: { banner: 'a'.repeat(2001) }})
+            .expect(400)
+            .then(({ text }) => {
+                expect(text).toEqual(`The banner can't be longer than 2,000 characters.`);
+                done();
+            });
     });
 });
 

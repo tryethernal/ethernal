@@ -1,6 +1,6 @@
 {
   "name": "ethernal",
-  "version": "5.19.48",
+  "version": "5.19.47",
   "private": true,
   "type": "module",
   "scripts": {
@@ -53,6 +53,7 @@
     "codemirror": "^6.0.1",
     "codemirror-solidity": "^0.2.5",
     "crypto-browserify": "^3.12.0",
+    "dompurify": "^3.5.2",
     "firebase": "^8.2.4",
     "firebase-scrypt": "^2.2.0",
     "firebaseui": "^4.8.0",
