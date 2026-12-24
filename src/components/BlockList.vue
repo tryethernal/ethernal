@@ -11,7 +11,7 @@
         :hide-default-header="dense"
         :item-class="rowClasses"
         items-per-page-text="Blocks per page:"
-        no-data-text="No blocks indexed yet"
+        :no-data-text="errorMessage || 'No blocks indexed yet'"
         last-icon=""
         first-icon=""
         :items-per-page-options="[
@@ -78,6 +78,7 @@
  */
 <script setup>
 import { ref, reactive, onMounted, onBeforeUnmount, inject } from 'vue';
+import { timeoutMessage } from '@/lib/utils';
 
 const props = defineProps({
     dense: Boolean,
@@ -99,6 +100,7 @@ const blocks = ref([]);
 const blockCount = ref(0);
 const headers = ref([]);
 const loading = ref(true);
+const errorMessage = ref();
 const currentOptions = reactive({
     page: 1,
     itemsPerPage: 10,
@@ -147,6 +149,8 @@ const getBlocks = ({ page, itemsPerPage, sortBy } = {}) => {
         sortBy
     });
 
+    errorMessage.value = undefined;
+
     let fn;
     if (props.batchNumber) {
         fn = $server.getOrbitBatchBlocks({ batchNumber: props.batchNumber, page, itemsPerPage, orderBy: sortBy[0].key, order: sortBy[0].order });
@@ -162,7 +166,12 @@ const getBlocks = ({ page, itemsPerPage, sortBy } = {}) => {
             (currentOptions.page * data.items.length) + 1 :
             currentOptions.page * data.items.length;
     })
-    .catch(console.log)
+    .catch(error => {
+        console.log(error);
+        errorMessage.value = timeoutMessage(error);
+        if (errorMessage.value)
+            blocks.value = [];
+    })
     .finally(() => loading.value = false);
 };
 

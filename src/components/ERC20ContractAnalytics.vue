@@ -15,6 +15,7 @@
                         title="Transfer Volume"
                         :xLabels="charts.transferVolume.xLabels"
                         :data="charts.transferVolume.data"
+                        :errorMessage="charts.transferVolume.errorMessage"
                         tooltipUnit="transfer"
                         :index="1"
                     />
@@ -27,6 +28,7 @@
                         title="Circulating Supply"
                         :xLabels="charts.circulatingSupply.xLabels"
                         :data="charts.circulatingSupply.data"
+                        :errorMessage="charts.circulatingSupply.errorMessage"
                         :tokenSymbol="tokenSymbol"
                         :index="2"
                     />
@@ -39,6 +41,7 @@
                         title="Token Holder History"
                         :xLabels="charts.tokenHolderHistory.xLabels"
                         :data="charts.tokenHolderHistory.data"
+                        :errorMessage="charts.tokenHolderHistory.errorMessage"
                         tooltipUnit="holder"
                         :index="3"
                     />
@@ -64,6 +67,7 @@ import { ref, inject } from 'vue';
 import { ethers } from 'ethers';
 import LineChart from './LineChart.vue';
 import DateRangeSelector from './DateRangeSelector.vue';
+import { timeoutMessage } from '@/lib/utils';
 
 // Props
 const props = defineProps({
@@ -111,6 +115,9 @@ const getTransferVolume = async (from, to) => {
         };
     } catch (error) {
         console.log(error);
+        const errorMessage = timeoutMessage(error);
+        if (errorMessage)
+            charts.value.transferVolume = { errorMessage };
     } finally {
         transferVolumeLoading.value = false;
     }
@@ -131,6 +138,9 @@ const getCirculatingSupply = async (from, to) => {
         };
     } catch (error) {
         console.log(error);
+        const errorMessage = timeoutMessage(error);
+        if (errorMessage)
+            charts.value.circulatingSupply = { errorMessage };
     } finally {
         circulatingSupplyLoading.value = false;
     }
@@ -146,6 +156,9 @@ const getTokenHolderHistory = async (from, to) => {
         };
     } catch (error) {
         console.log(error);
+        const errorMessage = timeoutMessage(error);
+        if (errorMessage)
+            charts.value.tokenHolderHistory = { errorMessage };
     } finally {
         tokenHolderHistoryLoading.value = false;
     }

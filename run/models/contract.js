@@ -357,12 +357,25 @@ module.exports = (sequelize, DataTypes) => {
         });
     }
 
+    /**
+     * Lists the transfers of this token. The transaction is joined on the workspace and sorts by time go
+     * through its block number, so that Postgres can use the indexes that start with the workspace.
+     * @param {number} [page=1] - Page number
+     * @param {number} [itemsPerPage=10] - Items per page, all of them if not positive
+     * @param {string} [orderBy='id'] - Sort field; `id`, `timestamp` and `blockNumber` sort by block
+     * @param {string} [order='DESC'] - Sort direction, also of the row id that breaks ties
+     * @param {number} [fromBlock=0] - Lowest block to include
+     * @returns {Promise<Array>} The token transfers
+     */
     getTokenTransfers(page = 1, itemsPerPage = 10, orderBy = 'id', order = 'DESC', fromBlock = 0) {
         let sanitizedOrderBy;
         switch(orderBy) {
+            case 'id':
             case 'timestamp':
-            case 'transactionHash':
             case 'blockNumber':
+                sanitizedOrderBy = ['transaction', 'blockNumber'];
+                break;
+            case 'transactionHash':
                 sanitizedOrderBy = ['transaction', orderBy];
                 break;
             case 'amount':
@@ -388,6 +401,8 @@ module.exports = (sequelize, DataTypes) => {
                     model: sequelize.models.Transaction,
                     as: 'transaction',
                     attributes: ['blockNumber', 'data', 'hash', 'methodDetails', 'timestamp'],
+                    required: true,
+                    where: { workspaceId: this.workspaceId }
                 },
                 {
                     model: sequelize.models.Contract,
@@ -397,7 +412,8 @@ module.exports = (sequelize, DataTypes) => {
             ],
             offset,
             limit: filteredItemPerPage,
-            order: [[...sanitizedOrderBy, order]]
+            // The id keeps the order inside a block stable, so that pages neither repeat nor skip rows
+            order: [[...sanitizedOrderBy, order], ['id', order]]
         })
     }
 
@@ -463,14 +479,25 @@ module.exports = (sequelize, DataTypes) => {
         });
     }
 
+    /**
+     * Lists the events emitted by this contract. The receipt and its transaction are joined as required, the
+     * latter on the workspace, and sorts by time go through its block number, so that Postgres can use the
+     * indexes that start with the workspace.
+     * @param {string} [signature] - Event signature
+     * @param {number} [page=1] - Page number
+     * @param {number} [itemsPerPage=10] - Items per page
+     * @param {string} [orderBy='id'] - Sort field; `id`, `timestamp` and `blockNumber` sort by the event's own
+     * block number, which the (workspaceId, address, blockNumber) index covers
+     * @param {string} [order='DESC'] - Sort direction, also of the row id that breaks ties
+     * @returns {Promise<Array>} The logs
+     */
     getFilteredLogs(signature, page = 1, itemsPerPage = 10, orderBy = 'id', order = 'DESC') {
         let sanitizedOrderBy;
         switch(orderBy) {
+            case 'id':
             case 'timestamp':
-                sanitizedOrderBy = ['receipt', 'transaction', orderBy];
-                break;
             case 'blockNumber':
-                sanitizedOrderBy = ['receipt', orderBy];
+                sanitizedOrderBy = ['blockNumber'];
                 break;
             default:
                 sanitizedOrderBy = [orderBy];
@@ -489,10 +516,13 @@ module.exports = (sequelize, DataTypes) => {
                     model: sequelize.models.TransactionReceipt,
                     as: 'receipt',
                     attributes: ['transactionHash', 'from', 'to', 'blockNumber'],
+                    required: true,
                     include: {
                         model: sequelize.models.Transaction,
                         as: 'transaction',
-                        attributes: ['timestamp']
+                        attributes: ['timestamp'],
+                        required: true,
+                        where: { workspaceId: this.workspaceId }
                     }
                 },
                 {
@@ -505,7 +535,7 @@ module.exports = (sequelize, DataTypes) => {
             where: where,
             offset: (page - 1) * itemsPerPage,
             limit: itemsPerPage,
-            order: [[...sanitizedOrderBy, order]]
+            order: [[...sanitizedOrderBy, order], ['id', order]]
         });
     }
 

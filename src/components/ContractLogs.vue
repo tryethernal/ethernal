@@ -8,7 +8,7 @@
         :must-sort="true"
         :sort-desc="true"
         :headers="headers"
-        no-data-text="No logs available"
+        :no-data-text="errorMessage || 'No logs available'"
         items-per-page-text="Rows per page:"
         last-icon=""
         first-icon=""
@@ -61,6 +61,7 @@
 import { ref, watch, onUnmounted, inject, onMounted } from 'vue';
 import HashLink from './HashLink.vue';
 import TransactionEvent from './TransactionEvent.vue';
+import { timeoutMessage } from '@/lib/utils';
 
 const props = defineProps({
     address: {
@@ -71,6 +72,7 @@ const props = defineProps({
 
 const loading = ref(true);
 const logs = ref([]);
+const errorMessage = ref();
 const pusherChannelHandler = ref(null);
 const headers = [
     { title: 'Method', key: 'log', sortable: false, 'max-width': '300' },
@@ -104,6 +106,8 @@ const getContractLogs = ({ page, itemsPerPage, sortBy } = {}) => {
         order: sortBy[0].order
     };
 
+    errorMessage.value = undefined;
+
     $server.getContractLogs(props.address, currentOptions.value)
         .then(({ data }) => {
             logs.value = data.items;
@@ -112,7 +116,12 @@ const getContractLogs = ({ page, itemsPerPage, sortBy } = {}) => {
                 Math.max(currentPageCount + 1, data.items.length) :
                 Math.max(currentPageCount, data.items.length);
         })
-        .catch((error) => console.log(error))
+        .catch(error => {
+            console.log(error);
+            errorMessage.value = timeoutMessage(error);
+            if (errorMessage.value)
+                logs.value = [];
+        })
         .finally(() => loading.value = false);
 };
 

@@ -39,8 +39,9 @@ exports[`TransactionsList.vue > Should display a message if no transactions 1`] 
               <!---->
             </div>
           </th>
-          <th class="v-data-table__td v-data-table-column--align-start v-data-table__th--sortable v-data-table__th" colspan="1" rowspan="1">
-            <div class="v-data-table-header__content"><span>Value</span><i class="mdi-arrow-up mdi v-icon notranslate v-theme--light v-icon--size-default v-data-table-header__sort-icon" aria-hidden="true"></i>
+          <th class="v-data-table__td v-data-table-column--align-start v-data-table__th" colspan="1" rowspan="1">
+            <div class="v-data-table-header__content"><span>Value</span>
+              <!---->
               <!---->
             </div>
           </th>
@@ -189,8 +190,9 @@ exports[`TransactionsList.vue > Should display the list 1`] = `
               <!---->
             </div>
           </th>
-          <th class="v-data-table__td v-data-table-column--align-start v-data-table__th--sortable v-data-table__th" colspan="1" rowspan="1">
-            <div class="v-data-table-header__content"><span>Value</span><i class="mdi-arrow-up mdi v-icon notranslate v-theme--light v-icon--size-default v-data-table-header__sort-icon" aria-hidden="true"></i>
+          <th class="v-data-table__td v-data-table-column--align-start v-data-table__th" colspan="1" rowspan="1">
+            <div class="v-data-table-header__content"><span>Value</span>
+              <!---->
               <!---->
             </div>
           </th>

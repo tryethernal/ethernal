@@ -1709,11 +1709,11 @@ export default {
                 return axios.get(resource, { params, cache: { ttl: 5000 } });
             },
 
-            getAddressTransactions(address, options) {
+            getAddressTransactions(address, options, withCount) {
                 const params = {
                     firebaseUserId: firebaseUserId.value,
                     workspace: workspace.value,
-                    ...options
+                    ...options, withCount
                 };
                 const resource = `${envStore.apiRoot}/api/addresses/${address}/transactions`;
                 return axios.get(resource, { params });

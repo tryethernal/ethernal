@@ -2129,6 +2129,19 @@ module.exports = (sequelize, DataTypes) => {
         return blocks.filter(b => moment().diff(b.createdAt, 'minutes') >= ttlInMinutes);
     }
 
+    /**
+     * Lists the token transfers sent or received by an address, native-token transfers excluded.
+     * The transaction is joined on this workspace and sorts by time go through its block number, so that
+     * Postgres can use the indexes that start with the workspace.
+     * @param {string} address - Sender or recipient
+     * @param {number} [page=1] - Page number
+     * @param {number} [itemsPerPage=10] - Items per page
+     * @param {string} [orderBy='id'] - Sort field; `id`, `timestamp` and `blockNumber` sort by block
+     * @param {string} [order='DESC'] - Sort direction, also of the row id that breaks ties
+     * @param {string[]} [tokenTypes=[]] - Token standards to restrict to
+     * @returns {Promise<Array>} The token transfers
+     * @throws {Error} If the address is missing
+     */
     getFilteredAddressTokenTransfers(address, page = 1, itemsPerPage = 10, orderBy = 'id', order = 'DESC', tokenTypes = []) {
         if (!address) throw new Error('Missing parameter');
 
@@ -2140,9 +2153,12 @@ module.exports = (sequelize, DataTypes) => {
 
         let sanitizedOrderBy;
         switch(orderBy) {
+            case 'id':
             case 'timestamp':
-            case 'transactionHash':
             case 'blockNumber':
+                sanitizedOrderBy = ['transaction', 'blockNumber'];
+                break;
+            case 'transactionHash':
                 sanitizedOrderBy = ['transaction', orderBy];
                 break;
             case 'amount':
@@ -2153,12 +2169,14 @@ module.exports = (sequelize, DataTypes) => {
                 break;
         }
 
+        const nativeToken = '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
         let where = {
             [Op.or]: [
                 { src: address.toLowerCase() },
                 { dst: address.toLowerCase() }
             ],
-            token: { [Op.ne]: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee' }
+            // "Lower or greater" instead of "not equal": only the former can use the (workspaceId, token) index
+            token: { [Op.or]: [{ [Op.lt]: nativeToken }, { [Op.gt]: nativeToken }] }
         };
 
         if (tokenTypes.length)
@@ -2170,7 +2188,9 @@ module.exports = (sequelize, DataTypes) => {
                 {
                     model: sequelize.models.Transaction,
                     as: 'transaction',
-                    attributes: ['hash', 'blockNumber', 'timestamp', 'methodDetails', 'data']
+                    attributes: ['hash', 'blockNumber', 'timestamp', 'methodDetails', 'data'],
+                    required: true,
+                    where: { workspaceId: this.id }
                 },
                 {
                     model: sequelize.models.Contract,
@@ -2181,7 +2201,7 @@ module.exports = (sequelize, DataTypes) => {
             attributes: ['id', 'src', 'dst', 'token', 'tokenId', [sequelize.cast(sequelize.col('"TokenTransfer".amount'), 'numeric'), 'amount']],
             offset: (page - 1) * itemsPerPage,
             limit: itemsPerPage,
-            order: [[...sanitizedOrderBy, order]]
+            order: [[...sanitizedOrderBy, order], ['id', order]]
         })
     }
 
@@ -2206,7 +2226,8 @@ module.exports = (sequelize, DataTypes) => {
             query += ` AND c."patterns"::text[] && ARRAY[:tokenTypes]`;
 
         const [result] = await sequelize.query(query, {
-            replacements: { workspaceId: this.id, address, tokenTypes },
+            // Stored addresses are lower-case
+            replacements: { workspaceId: this.id, address: address.toLowerCase(), tokenTypes },
             type: QueryTypes.SELECT
         });
 
@@ -2850,7 +2871,18 @@ module.exports = (sequelize, DataTypes) => {
         });
     }
 
+    /**
+     * Lists the workspace's transactions, optionally those of one address.
+     * @param {number} [page=1] - Page number
+     * @param {number} [itemsPerPage=10] - Items per page
+     * @param {string} [order='DESC'] - Sort direction, also of the row id that breaks ties inside a block
+     * @param {string} [orderBy='blockNumber'] - `blockNumber`, `from`, `to` or `hash`. Anything else,
+     * `timestamp` included, sorts by block number: the order in time is the same and it is indexed per workspace.
+     * @param {string} [address] - Sender or recipient
+     * @returns {Promise<Array>} The transactions
+     */
     getFilteredTransactions(page = 1, itemsPerPage = 10, order = 'DESC', orderBy = 'blockNumber', address) {
+        const sortColumn = ['blockNumber', 'from', 'to', 'hash'].includes(orderBy) ? orderBy : 'blockNumber';
         let where = {};
         if (address)
             where = {
@@ -2862,7 +2894,9 @@ module.exports = (sequelize, DataTypes) => {
             where: where,
             offset: (page - 1) * itemsPerPage,
             limit: itemsPerPage,
-            order: [[orderBy, order]],
+            // No id for the other columns: one address can hold a large share of a chain's transactions, and
+            // Postgres would read them all to order them by id
+            order: sortColumn === 'blockNumber' ? [[sortColumn, order], ['id', order]] : [[sortColumn, order]],
             attributes: ['blockNumber', 'from', 'gasPrice', 'hash', 'methodDetails', 'data', 'timestamp', 'to', 'value', 'workspaceId', 'state'],
             include: [
                 {

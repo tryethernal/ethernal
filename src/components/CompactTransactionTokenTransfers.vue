@@ -5,6 +5,7 @@
             :loading="loading"
             :sortBy="sortBy"
             :count="totalTransfers"
+            :noDataText="errorMessage"
             :headers="headers"
             :address="address"
             :showAll="showAll"
@@ -20,6 +21,7 @@
 import { ref, computed, watch, onMounted } from 'vue';
 import CompactTokenTransfers from './CompactTokenTransfers.vue';
 import { inject } from 'vue';
+import { timeoutMessage } from '@/lib/utils';
 
 // Props
 const props = defineProps({
@@ -64,6 +66,7 @@ function getCacheKey(hash, page, itemsPerPage, orderBy, order) {
 // Reactive state
 const loading = ref(false);
 const transfers = ref([]);
+const errorMessage = ref();
 const maxEmbeddedItems = ref(5);
 const currentPage = ref(1);
 const sortBy = ref([{ key: 'src', order: 'desc' }]);
@@ -116,6 +119,8 @@ function onUpdateOptions(options) {
 async function getTransfers({ page = 1, itemsPerPage = maxEmbeddedItems.value, orderBy = 'src', order = 'desc' } = {}) {
     if (!props.hash) return;
 
+    errorMessage.value = undefined;
+
     const cacheKey = getCacheKey(props.hash, page, itemsPerPage, orderBy, order);
 
     // Check cache first
@@ -142,6 +147,9 @@ async function getTransfers({ page = 1, itemsPerPage = maxEmbeddedItems.value, o
         transfers.value = transfersResponse.data.items;
     } catch (error) {
         console.error('Error fetching transfers:', error);
+        errorMessage.value = timeoutMessage(error);
+        if (errorMessage.value)
+            transfers.value = [];
     } finally {
         loading.value = false;
     }

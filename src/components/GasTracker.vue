@@ -113,9 +113,9 @@
                             <v-chip size="small" value="gasLimit">Gas Limit</v-chip>
                             <v-chip size="small" value="utilization">Utilization</v-chip>
                         </v-chip-group>
-                        <MultiLineChart v-if="selectedChart === 'gasPrice'" :xLabels="gasPriceHistory.xLabels" :data="gasPriceHistory.data" tokenSymbol="gwei" :floating="true" />
-                        <LineChart v-if="selectedChart === 'gasLimit'" :xLabels="gasLimitHistory.xLabels" :data="gasLimitHistory.data" tokenSymbol="gas unit" />
-                        <LineChart v-if="selectedChart === 'utilization'" :xLabels="gasUtilizationRatioHistory.xLabels" :data="gasUtilizationRatioHistory.data" tokenSymbol="%" :floating="true" yAxisSymbol="%" />
+                        <MultiLineChart v-if="selectedChart === 'gasPrice'" :errorMessage="gasPriceHistory.errorMessage" :xLabels="gasPriceHistory.xLabels" :data="gasPriceHistory.data" tokenSymbol="gwei" :floating="true" />
+                        <LineChart v-if="selectedChart === 'gasLimit'" :errorMessage="gasLimitHistory.errorMessage" :xLabels="gasLimitHistory.xLabels" :data="gasLimitHistory.data" tokenSymbol="gas unit" />
+                        <LineChart v-if="selectedChart === 'utilization'" :errorMessage="gasUtilizationRatioHistory.errorMessage" :xLabels="gasUtilizationRatioHistory.xLabels" :data="gasUtilizationRatioHistory.data" tokenSymbol="%" :floating="true" yAxisSymbol="%" />
                     </v-card-text>
                 </v-card>
             </v-col>
@@ -137,7 +137,7 @@ import { onMounted, onUnmounted, inject, ref, computed } from 'vue';
 import { useTheme } from 'vuetify';
 import { formatGwei } from 'viem';
 import { useExplorerStore } from '../stores/explorer';
-import { getBestContrastingColor, displayPercentage } from '../lib/utils';
+import { getBestContrastingColor, displayPercentage, timeoutMessage } from '../lib/utils';
 
 import MultiLineChart from './MultiLineChart.vue';
 import LineChart from './LineChart.vue';
@@ -221,6 +221,18 @@ const getLatestGasStats = () => {
         });
 }
 
+/**
+ * Shows the timeout message in place of a chart. Any other error is left unhandled.
+ * @param {Object} chart - Ref of the chart
+ * @returns {Function} Rejection handler
+ */
+const showTimeout = chart => error => {
+    const errorMessage = timeoutMessage(error);
+    if (!errorMessage)
+        throw error;
+    chart.value = { errorMessage };
+};
+
 const getGasLimitHistory = () => {
     server.getGasLimitHistory(from.value, to.value)
         .then(({ data }) => {
@@ -228,7 +240,8 @@ const getGasLimitHistory = () => {
                 xLabels: data.map(t => t.day),
                 data: data.map(t => t.gasLimit ? Number(t.gasLimit) : null),
             };
-        });
+        })
+        .catch(showTimeout(gasLimitHistory));
 }
 
 const getGasUtilizationRatioHistory = () => {
@@ -238,7 +251,8 @@ const getGasUtilizationRatioHistory = () => {
                 xLabels: data.map(t => t.day),
                 data: data.map(t => t.gasUtilizationRatio ? Number(t.gasUtilizationRatio) : null),
             };
-        });
+        })
+        .catch(showTimeout(gasUtilizationRatioHistory));
 }
 
 const getGasPriceHistory = () => {
@@ -270,7 +284,8 @@ const getGasPriceHistory = () => {
                     }
                 ]
             };
-        });
+        })
+        .catch(showTimeout(gasPriceHistory));
 }
 
 const refreshAllStats = () => {

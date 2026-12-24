@@ -99,7 +99,7 @@
     <!-- Empty State -->
     <div v-else class="empty-state pa-4 text-center">
       <v-icon color="grey-lighten-1" size="24" class="mb-2">mdi-swap-horizontal-off</v-icon>
-      <div class="text-body-2 text-grey-darken-1">No token transfers found for this transaction</div>
+      <div class="text-body-2 text-grey-darken-1">{{ noDataText }}</div>
     </div>
   </div>
 </template>
@@ -115,6 +115,10 @@ const props = defineProps({
   sortBy: Array,
   count: Number,
   address: String,
+  noDataText: {
+    type: String,
+    default: 'No token transfers found for this transaction'
+  },
   showAll: {
     type: Boolean,
     default: false

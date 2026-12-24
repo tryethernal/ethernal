@@ -7,7 +7,7 @@
                 <TokenTransfers
                     :transfers="transfers"
                     :withCount="false"
-                    noDataText="No ERC-20 token transfers found."
+                    :noDataText="errorMessage || 'No ERC-20 token transfers found.'"
                     :headers="headers"
                     :loading="loading"
                     :count="count"
@@ -21,6 +21,7 @@
 <script setup>
 import { ref, inject, shallowRef } from 'vue';
 import TokenTransfers from './TokenTransfers.vue';
+import { timeoutMessage } from '@/lib/utils';
 
 // Inject server instance
 const $server = inject('$server');
@@ -29,6 +30,7 @@ const $server = inject('$server');
 const transfers = ref([]);
 const loading = ref(false);
 const count = ref(0);
+const errorMessage = ref();
 
 // Define table headers
 const headers = shallowRef([
@@ -54,6 +56,8 @@ const fetchTransfers = (options) => {
         tokenTypes: ['erc20']
     };
 
+    errorMessage.value = undefined;
+
     $server.getWorkspaceTokenTransfers(params)
         .then(({ data }) => {
             transfers.value = data.items;
@@ -63,6 +67,9 @@ const fetchTransfers = (options) => {
         })
         .catch(error => {
             console.error('Error fetching token transfers:', error);
+            errorMessage.value = timeoutMessage(error);
+            if (errorMessage.value)
+                transfers.value = [];
         })
         .finally(() => {
             loading.value = false;

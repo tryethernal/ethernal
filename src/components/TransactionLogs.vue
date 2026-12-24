@@ -2,7 +2,8 @@
   <div class="logs-tab-content">
     <!-- Emitted Events -->
     <div class="transaction-events">
-      <template v-if="!transactionLogLoading">
+      <div v-if="errorMessage && !transactionLogLoading" role="status" class="text-center py-4">{{ errorMessage }}</div>
+      <template v-else-if="!transactionLogLoading">
         <div class="d-flex flex-column gap-2">
           <v-hover v-for="log in logs" :key="log.id" v-slot="{ isHovering, props }">
             <v-card
@@ -42,6 +43,7 @@
 <script setup>
 import { ref, watch, inject, onMounted, computed } from 'vue';
 import TransactionEvent from './TransactionEvent.vue';
+import { timeoutMessage } from '@/lib/utils';
 
 const props = defineProps({
   hash: {
@@ -58,6 +60,7 @@ const page = ref(1);
 const transactionLogLoading = ref(true);
 const currentOptions = ref({ page: 1, itemsPerPage: 10 });
 const logs = ref([]);
+const errorMessage = ref();
 const logCount = ref(0);
 
 // Computed properties
@@ -68,12 +71,14 @@ const loadTransactionLogs = async () => {
   if (!props.hash) return;
 
   transactionLogLoading.value = true;
+  errorMessage.value = undefined;
   try {
     const { data: { logs: newLogs, count } } = await $server.getTransactionLogs(props.hash, currentOptions.value);
     logs.value = newLogs;
     logCount.value = count;
   } catch(error) {
     console.log(error);
+    errorMessage.value = timeoutMessage(error);
   } finally {
     transactionLogLoading.value = false;
   }

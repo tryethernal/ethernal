@@ -7,6 +7,18 @@
 const Sentry = require('@sentry/node');
 const logger = require('./logger');
 
+/** Raised when Postgres cancels a public read for running past its time limit. Answered with a 503. */
+class PublicReadTimeoutError extends Error {
+    /**
+     * @param {Error} [cause] - The database error
+     */
+    constructor(cause) {
+        super('This request took too long. Please try again.');
+        this.name = 'PublicReadTimeoutError';
+        this.cause = cause;
+    }
+}
+
 /**
  * Handles expected/managed errors in API routes.
  * Logs the error and sends a response with the error message.
@@ -26,11 +38,17 @@ const managedError = (error, req, res, status_code = 400, capture = true) => {
 /**
  * Handles unexpected/unmanaged errors in API routes.
  * Logs the error, sets Sentry context, and passes to Express error handler.
+ * A public read that ran out of time is expected: it is answered 503 and not reported.
  * @param {Error} error - The unexpected error
  * @param {Object} req - Express request object
  * @param {Function} next - Express next middleware function
  */
 const unmanagedError = (error, req, next) => {
+    if (error instanceof PublicReadTimeoutError) {
+        logger.warn(error.message, { route: req.baseUrl + req.route.path, params: req.params });
+        return req.res.status(503).send(error.message);
+    }
+
     logger.error(error.message, error, { ...req.params, ...req.query });
 
     Sentry.setContext('params', { ...req.params, ...req.query });
@@ -112,4 +130,4 @@ const unrecoverableError = message => {
     return error;
 };
 
-module.exports = { managedError, unmanagedError, managedWorkerError, isPermanentDataError, unrecoverableError };
+module.exports = { PublicReadTimeoutError, managedError, unmanagedError, managedWorkerError, isPermanentDataError, unrecoverableError };

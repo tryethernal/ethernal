@@ -1,5 +1,9 @@
 <template>
-    <v-card class="px-1" v-if="data">
+    <v-card class="px-1" v-if="errorMessage">
+        <template v-slot:subtitle>{{ title }}</template>
+        <v-card-text role="status" class="d-flex justify-center align-center chart-message">{{ errorMessage }}</v-card-text>
+    </v-card>
+    <v-card class="px-1" v-else-if="data">
         <template v-slot:subtitle>
             <v-row>
                 <v-col cols="10">{{ title }}</v-col>
@@ -57,7 +61,7 @@ const DATE_FORMAT = 'MM/DD';
 
 export default {
     name: 'LineChart',
-    props: ['title', 'xLabels', 'data', 'tooltipUnit', 'tokenSymbol', 'floating', 'yAxisSymbol'],
+    props: ['title', 'xLabels', 'data', 'tooltipUnit', 'tokenSymbol', 'floating', 'yAxisSymbol', 'errorMessage'],
     components: {
         LineChartGenerator
     },
@@ -226,5 +230,8 @@ export default {
     }
 }
 </script>
-<style lang="scss">
+<style scoped>
+.chart-message {
+    height: 200px;
+}
 </style>
