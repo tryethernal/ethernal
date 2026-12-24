@@ -217,14 +217,13 @@ output_caddyfile() {
     encode gzip"
 
   if is_valid_domain "$APP_URL"; then
-    # Determine domain for Caddyfile (no port)
+    # Answer for any host: the main domain, its subdomains and the custom domains added to explorers.
+    # Naming hosts next to the catch-all would limit on-demand certificates to those names.
     local domain_block
-    local apex_domain
-    apex_domain="$APP_URL"
     if [ "$SSL_ENABLED" = "false" ]; then
-      domain_block="http://${apex_domain}, http://*.${apex_domain}"
+      domain_block="http://"
     else
-      domain_block="*.${apex_domain}, ${apex_domain}"
+      domain_block="https://"
     fi
     local caddyfile_content
     if [ "$SSL_ENABLED" = "false" ]; then
@@ -238,10 +237,10 @@ output_caddyfile() {
       if [ "$dry_run" = true ]; then
         printf '\n--- %s ---\n' "$CADDYFILE"
         printf "%s\n" "$caddyfile_content"
-        echo "Printed $CADDYFILE for domain: ${domain_block} (HTTP only, no TLS, per user choice) (dry run)"
+        echo "Printed $CADDYFILE for domain: ${APP_URL} (HTTP only, no TLS, per user choice) (dry run)"
       else
         printf "%s\n" "$caddyfile_content" > "$CADDYFILE"
-        echo "Wrote $CADDYFILE for domain: ${domain_block} (HTTP only, no TLS, per user choice)"
+        echo "Wrote $CADDYFILE for domain: ${APP_URL} (HTTP only, no TLS, per user choice)"
       fi
     else
       # SSL enabled (default)
@@ -261,10 +260,10 @@ ${caddyfile_body}
       if [ "$dry_run" = true ]; then
         printf '\n--- %s ---\n' "$CADDYFILE"
         printf "%s\n" "$caddyfile_content"
-        echo "Printed $CADDYFILE for domain: ${domain_block} (dry run)"
+        echo "Printed $CADDYFILE for domain: ${APP_URL} (dry run)"
       else
         printf "%s\n" "$caddyfile_content" > "$CADDYFILE"
-        echo "Wrote $CADDYFILE for domain: ${domain_block} (HTTPS with on-demand TLS)"
+        echo "Wrote $CADDYFILE for domain: ${APP_URL} (HTTPS with on-demand TLS)"
       fi
     fi
   else
