@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.56] - 2026-12-24
+### Fixed
+- Monitoring no longer sends repeated close requests to OpsGenie for alerts that are already closed
+
 ## [5.19.55] - 2026-12-24
 ### Fixed
 - NFT collection links open the collection page
