@@ -15,6 +15,7 @@ export const useEnvStore = defineStore('env', {
         environment: import.meta.env.NODE_ENV,
         isSelfHosted: !!import.meta.env.VITE_IS_SELF_HOSTED,
         soketiKey: import.meta.env.VITE_SOKETI_KEY || 'app-key',
+        soketiPort: import.meta.env.VITE_SOKETI_PORT,
         postHogApiKey: import.meta.env.VITE_POSTHOG_API_KEY,
         postHogApiHost: import.meta.env.VITE_POSTHOG_API_HOST,
         postHogAllowedHosts: import.meta.env.VITE_POSTHOG_ALLOWED_HOSTS,

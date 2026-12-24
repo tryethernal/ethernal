@@ -16,6 +16,7 @@ jest.mock('../../lib/redis', () => ({
 const db = require('../../lib/firebase');
 const redis = require('../../lib/redis');
 const { isSelfHosted } = require('../../lib/flags');
+const { getAppDomain } = require('../../lib/env');
 const { normaliseHost, resolvePublicExplorer, loadPublicWorkspace, resolveExplorerParamsFallback } = require('../../lib/publicExplorer');
 
 const explorer = (overrides = {}) => ({
@@ -97,6 +98,16 @@ describe('resolvePublicExplorer', () => {
         const result = await resolvePublicExplorer({ headers: { 'x-forwarded-host': 'MyChain.Ethernal.com:443', host: 'internal' }, query: {} });
 
         expect(result.via).toBe('host');
+        expect(db.getPublicExplorerParamsBySlug).toHaveBeenCalledWith('mychain');
+    });
+
+    it('Should resolve a <slug>.APP_DOMAIN host when APP_DOMAIN has a port', async () => {
+        getAppDomain.mockReturnValueOnce('ethernal.local:7777');
+        db.getPublicExplorerParamsBySlug.mockResolvedValue(explorer());
+
+        const result = await resolvePublicExplorer(req('mychain.ethernal.local:7777'));
+
+        expect(result).toEqual({ via: 'host', ...RESOLVED });
         expect(db.getPublicExplorerParamsBySlug).toHaveBeenCalledWith('mychain');
     });
 
