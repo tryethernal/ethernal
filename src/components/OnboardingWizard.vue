@@ -458,6 +458,7 @@ import { useUserStore } from '@/stores/user';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 import { useEnvStore } from '@/stores/env';
 import { isIpSubdomainUrl } from '@/lib/ipInstall';
+import { installUrl } from '@/lib/installUrl';
 import OnboardingPathSelector from './OnboardingPathSelector.vue';
 import OnboardingExplorerSetup from './OnboardingExplorerSetup.vue';
 import OnboardingSignup from './OnboardingSignup.vue';
@@ -507,7 +508,7 @@ const explorerUrl = computed(() => {
     if (window.location.hostname == 'app.tryethernal.com')
         return `https://${slug}.tryethernal.com`;
     // Self-hosted installs can be served over http; the port is part of both domains
-    return `${window.location.protocol}//${createdExplorer.value.domain || `${slug}.${envStore.mainDomain}`}`;
+    return installUrl(createdExplorer.value.domain || `${slug}.${envStore.mainDomain}`);
 });
 
 const isIpInstall = computed(() => isIpSubdomainUrl(explorerUrl.value));
