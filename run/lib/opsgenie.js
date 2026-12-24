@@ -6,7 +6,49 @@
 
 const { getNodeEnv, getOpsgenieApiKey } = require('./env');
 const logger = require('./logger');
+const redis = require('./redis');
+const { withTimeout } = require('./utils');
 const axios = require('axios');
+
+const REQUEST_TIMEOUT_MS = 10 * 1000;
+const REDIS_TIMEOUT_MS = 1000;
+const CLOSED_TTL_SECONDS = 60 * 60;
+
+/**
+ * Redis key remembering that OpsGenie accepted a close for this alias.
+ * @param {string} alias - Dedup alias of the alert
+ * @returns {string} Redis key
+ */
+const closedKey = alias => `opsgenie:closed:${alias}`;
+
+/**
+ * Runs a Redis command without ever blocking or failing alerting: the shared
+ * client waits forever when Redis is down, which is itself something we page for.
+ * @param {Function} command - Function returning the Redis promise
+ * @returns {Promise<*>} Command result, or undefined if it failed or timed out
+ */
+const tryRedis = async command => {
+    try {
+        return await withTimeout(command(), REDIS_TIMEOUT_MS);
+    } catch (error) {
+        logger.warn('OpsGenie alert state unavailable in Redis', { error: error.message });
+        return undefined;
+    }
+};
+
+/**
+ * Extracts OpsGenie's rate limit headers from a failed request, for logging.
+ * @param {Error} error - Axios error
+ * @returns {Object} Rate limit state, reason and period
+ */
+const rateLimitInfo = error => {
+    const headers = error.response?.headers || {};
+    return {
+        rateLimitState: headers['x-ratelimit-state'],
+        rateLimitReason: headers['x-ratelimit-reason'],
+        rateLimitPeriod: headers['x-ratelimit-period-in-sec']
+    };
+};
 
 /**
  * Creates an alert/incident in OpsGenie.
@@ -42,7 +84,8 @@ const createIncident = async (message, description, priority = 'P1', options = {
             headers: {
                 'Authorization': `GenieKey ${getOpsgenieApiKey()}`,
             },
-            data
+            data,
+            timeout: REQUEST_TIMEOUT_MS
         });
     } catch (error) {
         logger.error('Failed to create OpsGenie incident', {
@@ -52,23 +95,30 @@ const createIncident = async (message, description, priority = 'P1', options = {
             message,
             description,
             priority,
-            alias: options.alias
+            alias: options.alias,
+            ...rateLimitInfo(error)
         });
         // Return undefined to indicate failure, but don't throw to prevent job failure
         return undefined;
+    } finally {
+        // After the page, so paging never waits on Redis. Also when the page failed:
+        // OpsGenie may have processed it anyway, and the next close must go out.
+        if (options.alias)
+            await tryRedis(() => redis.del(closedKey(options.alias)));
     }
 };
 
 /**
- * Closes an OpsGenie alert by alias. Idempotent: OpsGenie's close-by-alias
- * endpoint returns 202 ("Request will be processed") for open alerts,
- * already-closed alerts, and non-existent aliases alike — verified empirically
- * with curl. Safe to call every monitoring tick on healthy queues without
- * generating error log noise. Logs in dev mode instead of calling the API.
+ * Closes an OpsGenie alert by alias. OpsGenie returns 202 ("Request will be
+ * processed") for open, already-closed and non-existent aliases alike, but every
+ * close counts towards the rate limit shared with alert creation. An accepted
+ * close is therefore remembered in Redis and not sent again for an hour, unless
+ * createIncident is called for the same alias in between. If Redis is
+ * unavailable the close is sent. Logs in dev mode instead of calling the API.
  * @param {string} alias - Dedup alias of the alert to close
  * @param {Object} [options]
  * @param {string} [options.note] - Optional note to attach on close
- * @returns {Promise<Object>|undefined} Axios response or undefined in dev/error mode
+ * @returns {Promise<Object>|undefined} Axios response, or undefined in dev/error mode or when already closed
  */
 const closeIncident = async (alias, options = {}) => {
     if (getNodeEnv() === 'development' || !getOpsgenieApiKey()) {
@@ -76,21 +126,28 @@ const closeIncident = async (alias, options = {}) => {
         return;
     }
 
+    if (await tryRedis(() => redis.get(closedKey(alias))))
+        return;
+
     try {
-        return await axios({
+        const response = await axios({
             method: 'POST',
             url: `https://api.opsgenie.com/v2/alerts/${encodeURIComponent(alias)}/close?identifierType=alias`,
             headers: {
                 'Authorization': `GenieKey ${getOpsgenieApiKey()}`,
             },
-            data: options.note ? { note: options.note, source: 'queueMonitoring' } : { source: 'queueMonitoring' }
+            data: options.note ? { note: options.note, source: 'queueMonitoring' } : { source: 'queueMonitoring' },
+            timeout: REQUEST_TIMEOUT_MS
         });
+        await tryRedis(() => redis.set(closedKey(alias), '1', 'EX', CLOSED_TTL_SECONDS));
+        return response;
     } catch (error) {
         logger.error('Failed to close OpsGenie incident', {
             error: error.message,
             status: error.response?.status,
             statusText: error.response?.statusText,
-            alias
+            alias,
+            ...rateLimitInfo(error)
         });
         return undefined;
     }
