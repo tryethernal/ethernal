@@ -3,10 +3,14 @@
  * review, on real Postgres, Redis and BullMQ, through the API. Run from run/ on a throwaway database.
  * Waits are skipped by moving timestamps into the past. The process manager and the RPC are fakes, and a
  * "health cycle" runs the health check job then the sync process job of one explorer.
+ * Also the acceptance of docs/specs/2026-12-24-fix-design-rpc-failure-burst.md. E2E_ONLY=name,name runs some scenarios.
  */
 const http = require('http');
 const { Worker } = require('bullmq');
 const conn = require('../../lib/redis');
+// This one process has the block slots of production's five workers (overload), so it needs more than one pool of connections.
+// Set before the models are loaded.
+require('../../config/database').development.pool = { max: 60, acquire: 30000 };
 const m = require('../../models');
 const jobs = require('../../jobs');
 const queues = require('../../queues');
@@ -40,6 +44,21 @@ const rpc = http.createServer((q, s) => {
         const send = body => { s.setHeader('content-type', 'application/json'); s.end(JSON.stringify({ jsonrpc: '2.0', id: b.id, ...body })); };
         if (chain.mode === 'dead') { s.statusCode = 401; return s.end('no'); }
         chain.calls++;
+        if (chain.mode === 'refused') return q.socket.destroy();
+        const gatewayError = () => { s.statusCode = 503; s.end(JSON.stringify({ ok: false, error: 'upstream_unavailable' })); };
+        if (chain.mode === '503') return gatewayError();
+        // A gateway that takes 8 requests at a time: one more and all those it holds get a 503, 5 s later
+        if (chain.mode === 'overload') {
+            const request = { doomed: false };
+            chain.flight.add(request);
+            if (chain.flight.size > 8) chain.flight.forEach(r => r.doomed = true);
+            return setTimeout(() => {
+                if (!request.doomed) { chain.flight.delete(request); return answer(); }
+                setTimeout(() => { chain.flight.delete(request); chain.rejected++; gatewayError(); }, 4500);
+            }, 500);
+        }
+        answer();
+        function answer() {
         if (chain.mode === 'hang' || (chain.mode === 'hangold' && b.method === 'eth_getBlockByNumber' && b.params[0] !== 'latest')) return;
         const old = b.method === 'eth_getBlockByNumber' && b.params[0] !== 'latest';
         if (chain.mode === '429' || (chain.mode === 'old429' && old)) { s.statusCode = 429; return s.end('slow down'); }
@@ -52,6 +71,7 @@ const rpc = http.createServer((q, s) => {
         if (n === chain.nullBlock) return send({ result: null });
         chain.served++;
         send({ result: { number: '0x' + n.toString(16), hash: hex(n + 1), parentHash: hex(n), nonce: '0x0000000000000000', difficulty: '0x0', gasLimit: '0x1', gasUsed: '0x0', miner: '0x' + '0'.repeat(40), extraData: '0x', timestamp: '0x' + (1700000000 + n).toString(16), transactions: [] } });
+        }
     });
 });
 
@@ -133,7 +153,7 @@ async function recover(ctx) {
 async function outage(key, emptyQueue) {
     const ctx = await setup(key, 'self-hosted-t', { failAfter: 60 });
     check(`${key} API accepts the range`, await ctx.syncRange(1, 1000) === 200);
-    await until(async () => !(await ctx.explorer.reload()).shouldSync, 60);
+    await until(async () => !(await ctx.explorer.reload()).shouldSync, 240);
     await sleep(20000);
     check(`${key} explorer disabled mid-range, row pending, status paused`, !ctx.explorer.shouldSync && (await ctx.status()).status === 'paused', `stored=${await ctx.stored()}`);
     if (emptyQueue) {
@@ -240,6 +260,8 @@ async function neverAnswers(key, mode) {
     }
     await ctx.explorer.reload();
     check(`${key}: explorer disabled within 3 health cycles`, !ctx.explorer.shouldSync, `cycles=${cycles}`);
+    const { syncDisabledReason: reason, syncFailedAttempts: count } = ctx.explorer;
+    check(`${key}: disabled as unreachable, count exactly 3`, reason === 'rpc_unreachable' && count === 3, `reason=${reason} count=${count}`);
     await watch;
     check(`${key}: 0 backfill jobs left within 60 s of the first failed health check`, emptyAfter !== null && emptyAfter <= 60, `after=${emptyAfter}s jobs=${await jobCount(ctx)}`);
     const skipped = await queuedJob(ctx);
@@ -286,8 +308,11 @@ async function oldBlocksFail() {
 async function dead() {
     const ctx = await setup('dead', 'self-hosted-t', { mode: 'dead' });
     await ctx.syncRange(1, 300);
-    await until(async () => !(await ctx.explorer.reload()).shouldSync, 60);
-    check('B dead RPC (401): explorer disabled', !ctx.explorer.shouldSync, `failures=${ctx.explorer.syncFailedAttempts}`);
+    const start = Date.now();
+    await until(async () => !(await ctx.explorer.reload()).shouldSync, 240);
+    const { shouldSync, syncDisabledReason: reason, syncFailedAttempts: count } = ctx.explorer;
+    check('B dead RPC (401): explorer disabled within 4 min, rpc_error, count exactly 3', !shouldSync && reason === 'rpc_error' && count === 3,
+        `after=${Math.round((Date.now() - start) / 1000)}s reason=${reason} count=${count}`);
     await sleep(20000);
     // Retries of jobs queued before the outage keep their original timestamp
     const newJobs = async () => (await queues.blockSync.getJobs(['wait', 'prioritized', 'delayed', 'active']))
@@ -328,6 +353,66 @@ async function nullBlock() {
     check('D null block: others stored, row incomplete, status shows 1 missing', await ctx.stored() === 299 && status.status === 'incomplete' && status.missingBlocks === 1, JSON.stringify(status));
 }
 
+/** A blip: 50 block jobs in flight at once are all refused, and the RPC is back within a minute */
+async function refusedBlip() {
+    const ctx = await setup('refused', 'self-hosted-t', { mode: 'refused' });
+    await Promise.allSettled(Array.from({ length: 50 }, (_, i) => jobs.blockSync({ opts: { priority: 1 }, data: { workspaceId: ctx.ws.id, blockNumber: i + 1 } })));
+    await ctx.explorer.reload();
+    check('refused: 50 parallel failures count once', ctx.explorer.shouldSync && ctx.explorer.syncFailedAttempts === 1, `shouldSync=${ctx.explorer.shouldSync} count=${ctx.explorer.syncFailedAttempts}`);
+    await ctx.syncRange(1, 100);
+    await sleep(40000);
+    ctx.chain.mode = 'ok';
+    await finish(ctx, 180);
+    await ctx.explorer.reload();
+    check('refused: RPC back within 60 s, explorer still on, range completes', ctx.explorer.shouldSync && await ctx.stored() === 100, `shouldSync=${ctx.explorer.shouldSync} stored=${await ctx.stored()}`);
+}
+
+async function parallelDisable() {
+    const ctx = await setup('parallel', 'self-hosted-t', {});
+    await ctx.explorer.update({ syncFailedAttempts: 2 }, { hooks: false });
+    const copies = await Promise.all(Array.from({ length: 50 }, () => m.Explorer.findByPk(ctx.explorer.id)));
+    const { autoDisableSync } = m.Explorer.prototype;
+    let disables = 0;
+    m.Explorer.prototype.autoDisableSync = function(...args) { disables++; return autoDisableSync.apply(this, args); };
+    const results = await Promise.all(copies.map(copy => copy.incrementSyncFailures('rpc_error')));
+    m.Explorer.prototype.autoDisableSync = autoDisableSync;
+    await ctx.explorer.reload();
+    check('50 parallel failures at count 2: count ends at 3, one disable', ctx.explorer.syncFailedAttempts === 3 && disables === 1 && results.every(r => r.disabled),
+        `count=${ctx.explorer.syncFailedAttempts} disables=${disables}`);
+}
+
+/** A 1,000 block gap and a live block every 1.5 s on a gateway that fails everything past 8 parallel requests */
+async function overload() {
+    const ctx = await setup('overload', 'self-hosted-t', { mode: 'overload', flight: new Set(), rejected: 0 });
+    // With the 10 of the main worker, as many block slots as production
+    const extra = new Worker('blockSync', job => jobs.blockSync(job), { connection: conn, concurrency: 40 });
+    const inRange = (from, to) => m.Block.count({ where: { workspaceId: ctx.ws.id, number: { [m.Sequelize.Op.between]: [from, to] } } });
+    let live = 0;
+    const feed = setInterval(() => {
+        const blockNumber = 2000 + ++live;
+        queues.blockSync.add(`blockSync-${ctx.ws.id}-${blockNumber}`, { workspaceId: ctx.ws.id, blockNumber, source: 'cli-light' },
+            { priority: 1, attempts: 50, backoff: { type: 'exponential', delay: 1000 } });
+    }, 1500);
+    await ctx.syncRange(1, 1000);
+    const start = Date.now();
+    await until(async () => !(await ctx.explorer.reload()).shouldSync || (await ctx.row()).status !== 'pending', 900, async i => {
+        const counts = await queues.blockSync.getJobCounts('wait', 'prioritized', 'active', 'delayed');
+        if (i % 30 === 0)
+            say('overload', `t=${Math.round((Date.now() - start) / 1000)}s gap=${await inRange(1, 1000)}/1000 live=${await inRange(2001, 9000)}/${live} rejected=${ctx.chain.rejected} limit=${await conn.zscore(`slowRpc:block:${ctx.ws.id}:limit`, 'limit')} jobs=${JSON.stringify(counts)}`);
+        if (i % 3 === 2 && !counts.wait && !counts.prioritized && !counts.active)
+            await skipWait(ctx);
+    });
+    const queued = live;
+    await until(async () => await inRange(2001, 2000 + queued) === queued, 60);
+    clearInterval(feed);
+    await ctx.explorer.reload();
+    check('overload: explorer still on', ctx.explorer.shouldSync, `count=${ctx.explorer.syncFailedAttempts} rejected=${ctx.chain.rejected}`);
+    check('overload: the gap closes', await inRange(1, 1000) === 1000, `stored=${await inRange(1, 1000)} after=${Math.round((Date.now() - start) / 1000)}s`);
+    check('overload: live blocks keep being stored', await inRange(2001, 2000 + queued) === queued, `stored=${await inRange(2001, 2000 + queued)}/${queued}`);
+    await extra.close();
+    await queues.blockSync.obliterate({ force: true });
+}
+
 let api;
 (async () => {
     await new Promise(r => rpc.listen(0, '127.0.0.1', r));
@@ -339,21 +424,32 @@ let api;
         new Worker(name, job => jobs[name](job), { connection: conn, concurrency: 10 });
 
     // One after the other: the queues are shared and the waits are skipped when they are idle
-    await outage('A-outage', false);
-    await outage('A-emptied', true);
-    await limited('http429', '429');
-    await limited('jsonlimit', 'limit');
-    await limited('timeouts', 'hang');
-    await neverAnswers('all429', '429');
-    await neverAnswers('hanging', 'hang');
-    await oldBlocksFail();
-    await Promise.all(['l1', 'trial', 'nogap'].flatMap(kind => [oldLiveBlock(kind, 'old429'), oldLiveBlock(kind, 'hangold')]));
-    await oldCatchup();
-    await oneRetry();
-    await dead();
-    await lowTier();
-    await twoDrivers();
-    await nullBlock();
+    const scenarios = {
+        'A-outage': () => outage('A-outage', false),
+        'A-emptied': () => outage('A-emptied', true),
+        http429: () => limited('http429', '429'),
+        jsonlimit: () => limited('jsonlimit', 'limit'),
+        timeouts: () => limited('timeouts', 'hang'),
+        gateway503: () => limited('gateway503', '503'),
+        all429: () => neverAnswers('all429', '429'),
+        hanging: () => neverAnswers('hanging', 'hang'),
+        dead503: () => neverAnswers('dead503', '503'),
+        refused: refusedBlip,
+        parallel: parallelDisable,
+        overload,
+        old: oldBlocksFail,
+        live: () => Promise.all(['l1', 'trial', 'nogap'].flatMap(kind => [oldLiveBlock(kind, 'old429'), oldLiveBlock(kind, 'hangold')])),
+        catchup: oldCatchup,
+        oneretry: oneRetry,
+        dead,
+        low: lowTier,
+        two: twoDrivers,
+        nul: nullBlock
+    };
+    const only = process.env.E2E_ONLY && process.env.E2E_ONLY.split(',');
+    for (const [name, scenario] of Object.entries(scenarios))
+        if (!only || only.includes(name))
+            await scenario();
 
     say(failures ? `${failures} FAILED` : 'ALL PASSED');
     process.exit(failures ? 1 : 0);

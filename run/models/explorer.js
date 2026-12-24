@@ -353,29 +353,36 @@ module.exports = (sequelize, DataTypes) => {
 
     /**
      * Increments the sync failure counter and auto-disables if threshold reached.
-     * Uses atomic increment to avoid race conditions.
+     * The row is locked, so concurrent failures disable once. An explorer whose sync
+     * is already off is left as it is: nothing is counted and its recovery check does not move.
      * @param {string} [reason='rpc_unreachable'] - Reason for the failure
      * @returns {Promise<{disabled: boolean, attempts: number}>} Result with disable status
+     * @throws {Error} If the explorer no longer exists
      */
-    async incrementSyncFailures(reason = 'rpc_unreachable') {
-        // Use atomic increment to avoid race conditions
-        await this.increment('syncFailedAttempts');
-        await this.reload();
+    incrementSyncFailures(reason = 'rpc_unreachable') {
+        return sequelize.transaction(async transaction => {
+            const explorer = await sequelize.models.Explorer.findByPk(this.id, { transaction, lock: transaction.LOCK.UPDATE, rejectOnEmpty: true });
+            if (!explorer.shouldSync)
+                return { disabled: true, attempts: explorer.syncFailedAttempts };
 
-        if (this.syncFailedAttempts >= SYNC_FAILURE_THRESHOLD) {
-            await this.autoDisableSync(reason);
-            return { disabled: true, attempts: this.syncFailedAttempts };
-        }
-        return { disabled: false, attempts: this.syncFailedAttempts };
+            const attempts = explorer.syncFailedAttempts + 1;
+            await explorer.increment('syncFailedAttempts', { transaction });
+
+            const disabled = attempts >= SYNC_FAILURE_THRESHOLD;
+            if (disabled)
+                await explorer.autoDisableSync(reason, { transaction });
+            return { disabled, attempts };
+        });
     }
 
     /**
      * Auto-disables sync and schedules first recovery check.
      * Adds random jitter to avoid thundering herd when many explorers are disabled at once.
      * @param {string} reason - Reason for disabling (e.g., 'rpc_unreachable')
+     * @param {Object} [options] - Update options, e.g. the transaction to write in
      * @returns {Promise<Explorer>} Updated explorer
      */
-    async autoDisableSync(reason) {
+    async autoDisableSync(reason, options) {
         // Add random jitter to stagger recovery checks
         const jitter = Math.floor(Math.random() * RECOVERY_JITTER_MAX);
         const nextCheck = new Date(Date.now() + RECOVERY_BACKOFF_SCHEDULE[0] + jitter);
@@ -385,7 +392,7 @@ module.exports = (sequelize, DataTypes) => {
             syncDisabledReason: reason,
             recoveryAttempts: 0,
             nextRecoveryCheckAt: nextCheck
-        });
+        }, options);
         return this;
     }
 

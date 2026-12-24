@@ -4,10 +4,17 @@
  */
 
 const logger = require('./logger');
+const redis = require('./redis');
 const { Op } = require('sequelize');
 
 // Re-export the threshold constant for use in API responses
 const SYNC_FAILURE_THRESHOLD = 3;
+
+/** Seconds during which further failures of an explorer are part of the one already counted */
+const FAILURE_WINDOW = 60;
+
+/** HTTP statuses of a gateway that can't get an answer from the node behind it: overloaded, not broken */
+const GATEWAY_STATUSES = [502, 503, 504, 520, 521, 522, 523, 524];
 
 /** JSON-RPC error codes providers use to say "slow down" */
 const RATE_LIMIT_CODES = [-32005, -32016, -32029, -32097, 429];
@@ -30,7 +37,8 @@ function classifyRpcError(error) {
         return 'rateLimited';
 
     // TRANSIENT_RPC_ERROR is what a dropped, or silent, WebSocket connection fails its calls with
-    if (error.code === 'TIMEOUT' || error.code === 'TRANSIENT_RPC_ERROR' || message.startsWith('Timed out after'))
+    if (error.code === 'TIMEOUT' || error.code === 'TRANSIENT_RPC_ERROR' || message.startsWith('Timed out after')
+        || GATEWAY_STATUSES.includes(error.status))
         return 'timeout';
 
     return 'failure';
@@ -70,6 +78,8 @@ async function resetRpcFailures(explorer) {
 
 /**
  * Report an RPC failure to the explorer and handle auto-disable logic.
+ * Counts at most one failure per explorer per minute: what matters is how long the RPC
+ * has been failing, not how many requests were in flight when it did.
  * Excludes rate-limited and timeout errors from failure counting since
  * they are expected/transient conditions, not actual RPC failures.
  *
@@ -91,6 +101,9 @@ async function reportRpcFailure(error, explorer, jobName, workspaceId) {
     }
 
     try {
+        if (!await redis.set(`rpcFailure:${explorer.id}`, 1, 'EX', FAILURE_WINDOW, 'NX'))
+            return { shouldStop: false, message: null };
+
         const result = await explorer.incrementSyncFailures('rpc_error');
         if (result.disabled) {
             logger.info({
