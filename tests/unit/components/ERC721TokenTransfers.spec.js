@@ -118,4 +118,14 @@ describe('ERC721TokenTransfers.vue', () => {
         expect(mockServer.getErc721TokenTransfers).not.toHaveBeenCalled();
         expect(wrapper.html()).toMatchSnapshot();
     });
-}); 
+
+    it('Should give a next page after a full one when the collection has no total', async () => {
+        mockServer.getTokenTransfers.mockResolvedValueOnce({ data: { items: Array.from({ length: 10 }, () => ({})) } });
+        const wrapper = mountComponent();
+        const table = wrapper.findComponent({ name: 'Token-Transfers' });
+        table.vm.$emit('update:options', { page: 2, itemsPerPage: 10, sortBy: [{ key: 'blockNumber', order: 'desc' }] });
+        await flushPromises();
+
+        expect(table.attributes('count')).toEqual('21');
+    });
+});
