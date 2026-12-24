@@ -17,6 +17,7 @@ jest.mock('../../lib/solcCompiler', () => ({
 }));
 
 const ethers = require('ethers');
+const verifierParams = require('../../lib/verifierParams');
 const solc = require('solc');
 const linker = require('solc/linker');
 const db = require('../../lib/firebase');
@@ -84,6 +85,76 @@ describe('processContractVerification with the real compiler', () => {
         expect((await verify(other)).exactMatch).toBe(false);
         db.storeContractVerificationData.mockClear();
         expect((await verify(code)).exactMatch).toBe(true);
+    });
+});
+
+describe('processContractVerification with compiler remappings', () => {
+    jest.setTimeout(60000);
+
+    const remapped = {
+        'src/Vault.sol': { content: 'pragma solidity ^0.8.0; import "@dep/Base.sol"; contract Vault is Base {}' },
+        'lib/dep/src/Base.sol': { content: 'pragma solidity ^0.8.0; abstract contract Base { uint public x; }' }
+    };
+    const remappings = ['@dep/=lib/dep/src/'];
+
+    /** Creation code a deployment tool using the remappings would send for Vault. */
+    const creationCode = () => {
+        const output = JSON.parse(solc.compile(JSON.stringify({
+            language: 'Solidity', sources: remapped,
+            settings: { remappings, optimizer: { enabled: false }, outputSelection: { '*': { '*': ['evm.bytecode.object'] } } }
+        })));
+        return '0x' + output.contracts['src/Vault.sol'].Vault.evm.bytecode.object;
+    };
+
+    /** Payload of an Etherscan-compatible standard JSON input request. */
+    const request = settings => verifierParams['solidity-standard-json-input']({
+        contractaddress: '0x123', contractname: 'src/Vault.sol:Vault', compilerversion: 'v1',
+        sourceCode: JSON.stringify({ language: 'Solidity', sources: remapped, settings })
+    });
+
+    /** For requests refused before the deployment transaction is read. */
+    const submit = settings => processContractVerification(db, { ...request(settings), publicExplorerParams: { userId: 1, workspaceId: 1 } });
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        jest.spyOn(db, 'getWorkspaceById').mockResolvedValue({ id: 1, userId: 1 });
+        jest.spyOn(db, 'getUserById').mockResolvedValue({ id: 1 });
+        jest.spyOn(db, 'storeContractVerificationData').mockResolvedValue({ id: 1 });
+    });
+
+    it('Should resolve imports through the remappings of a standard JSON input', async () => {
+        const stored = await verify(creationCode(), request({ remappings }));
+
+        expect(Object.keys(stored.sources).sort()).toEqual(['lib/dep/src/Base.sol', 'src/Vault.sol']);
+        // The metadata hash covers the remappings
+        expect(stored.exactMatch).toBe(true);
+    });
+
+    it.each([
+        ['none', {}],
+        ['an empty list', { remappings: [] }]
+    ])('Should leave the compiler input unchanged with %s', async (_label, settings) => {
+        const compile = jest.spyOn(solcCompiler, 'compile');
+
+        await expect(submit(settings)).rejects.toMatchObject({ message: expect.stringContaining('@dep/Base.sol') });
+
+        expect(JSON.parse(compile.mock.calls[0][0].input).settings).not.toHaveProperty('remappings');
+        compile.mockRestore();
+    });
+
+    it.each([
+        ['a string', '@dep/=lib/', 'Invalid remappings'],
+        ['an object', { a: 'b' }, 'Invalid remappings'],
+        ['a list holding something else than strings', ['@dep/=lib/', 1], 'Invalid remappings'],
+        ['more than 1,000 entries', Array(1001).fill('a/=b/'), 'Too many remappings'],
+        ['an entry over 1,000 characters', ['a/=' + 'b'.repeat(998)], 'Remapping too long']
+    ])('Should refuse %s before compiling', async (_label, value, message) => {
+        const compile = jest.spyOn(solcCompiler, 'compile');
+
+        await expect(submit({ remappings: value })).rejects.toThrow(message);
+
+        expect(compile).not.toHaveBeenCalled();
+        compile.mockRestore();
     });
 });
 
