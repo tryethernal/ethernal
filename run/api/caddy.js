@@ -58,7 +58,8 @@ router.get('/validDomain', async (req, res, next) => {
             throw new Error('Missing domain');
 
         // Main domain & its direct subdomains are always valid (deeper levels and lookalikes are not)
-        if (isAppDomainOrDirectSubdomain(domain, getAppDomain()))
+        // Self-hosted installs on a custom port have it in their app domain, but Caddy asks without it
+        if (isAppDomainOrDirectSubdomain(domain, getAppDomain()?.split(':')[0]))
             return res.sendStatus(200);
 
         const isValid = await db.isValidExplorerDomain(domain);

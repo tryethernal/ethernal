@@ -92,6 +92,14 @@ describe(`GET ${BASE_URL}/validDomain`, () => {
         await request.get(`${BASE_URL}/validDomain`).query({ domain: 'a.foo.example.com.' }).expect(400);
     });
 
+    it('Should ignore the port of the app domain', async () => {
+        env.getAppDomain.mockReturnValue('example.com:8443');
+        await request.get(`${BASE_URL}/validDomain`).query({ domain: 'example.com' }).expect(200);
+        await request.get(`${BASE_URL}/validDomain`).query({ domain: 'foo.example.com' }).expect(200);
+        await request.get(`${BASE_URL}/validDomain`).query({ domain: 'a.b.example.com' }).expect(400);
+        await request.get(`${BASE_URL}/validDomain`).query({ domain: 'evilexample.com' }).expect(400);
+    });
+
     it('Should return a 200 for a registered custom domain', async () => {
         db.isValidExplorerDomain.mockResolvedValueOnce(true);
         await request.get(`${BASE_URL}/validDomain`)
