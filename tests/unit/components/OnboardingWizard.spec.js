@@ -211,3 +211,47 @@ describe('OnboardingWizard.vue last step', () => {
         wrapper.unmount();
     });
 });
+
+describe('OnboardingWizard.vue side panel', () => {
+    const HOSTED_LINES = ['Free tier available, no credit card needed', 'No credit card required', '7-day free trial on paid plans', 'Cancel anytime'];
+
+    /**
+     * Returns the side panel text of the first and the account steps.
+     * @param {boolean} selfHosted - Whether the app was built for a self-hosted install
+     * @returns {Promise<string[]>} Text of the two panels
+     */
+    const panels = async (selfHosted) => {
+        const texts = [];
+        for (const step of [0, 2]) {
+            const pinia = createTestingPinia();
+            useEnvStore(pinia).isSelfHosted = selfHosted;
+            const wrapper = mount(OnboardingWizard, {
+                global: { plugins: [pinia], stubs: ['OnboardingPathSelector', 'OnboardingSignup'] }
+            });
+            await flushPromises();
+            wrapper.vm.view = 'wizard';
+            wrapper.vm.currentStep = step;
+            await flushPromises();
+            texts.push(wrapper.find('.wizard-context-panel').text());
+            wrapper.unmount();
+        }
+        return texts;
+    };
+
+    it('Should not mention the hosted offer on a self-hosted install', async () => {
+        const [first, account] = await panels(true);
+
+        for (const line of HOSTED_LINES)
+            expect(first + account).not.toContain(line);
+        expect(first).toContain('Custom domain and branding');
+        expect(account).toContain('Create your account to launch your explorer.');
+    });
+
+    it('Should keep the hosted wording on the hosted service', async () => {
+        const [first, account] = await panels(false);
+
+        expect(first).toContain(HOSTED_LINES[0]);
+        for (const line of HOSTED_LINES.slice(1))
+            expect(account).toContain(line);
+    });
+});

@@ -322,7 +322,7 @@
                                 <v-icon size="16" color="#3D95CE">mdi-check-circle</v-icon>
                                 <span>Custom domain and branding</span>
                             </div>
-                            <div class="wizard-context-feature">
+                            <div v-if="!envStore.isSelfHosted" class="wizard-context-feature">
                                 <v-icon size="16" color="#3D95CE">mdi-check-circle</v-icon>
                                 <span>Free tier available, no credit card needed</span>
                             </div>
@@ -373,15 +373,15 @@
                         <h3 class="wizard-context-title">Almost there</h3>
                         <p class="wizard-context-desc">Create your account to launch your {{ selectedPath === 'public' ? 'explorer' : 'workspace' }}. You'll be up and running in seconds.</p>
                         <div class="wizard-context-features">
-                            <div class="wizard-context-feature">
+                            <div v-if="!envStore.isSelfHosted" class="wizard-context-feature">
                                 <v-icon size="16" color="#3D95CE">mdi-check-circle</v-icon>
                                 <span>No credit card required</span>
                             </div>
-                            <div class="wizard-context-feature">
+                            <div v-if="!envStore.isSelfHosted" class="wizard-context-feature">
                                 <v-icon size="16" color="#3D95CE">mdi-check-circle</v-icon>
                                 <span>7-day free trial on paid plans</span>
                             </div>
-                            <div class="wizard-context-feature">
+                            <div v-if="!envStore.isSelfHosted" class="wizard-context-feature">
                                 <v-icon size="16" color="#3D95CE">mdi-check-circle</v-icon>
                                 <span>Cancel anytime</span>
                             </div>
