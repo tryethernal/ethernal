@@ -141,6 +141,7 @@ describe('updateExplorerSyncingProcess', () => {
             slug: 'test-explorer',
             stripeSubscription: {},
             hasReachedTransactionQuota,
+            shouldSync: true,
             incrementSyncFailures: mockIncrementSyncFailures,
             workspace: {
                 rpcHealthCheck: {
@@ -168,6 +169,7 @@ describe('updateExplorerSyncingProcess', () => {
             slug: 'test-explorer',
             stripeSubscription: {},
             hasReachedTransactionQuota,
+            shouldSync: true,
             incrementSyncFailures: mockIncrementSyncFailures,
             workspace: {
                 rpcHealthCheck: {
@@ -368,5 +370,26 @@ describe('updateExplorerSyncingProcess', () => {
         expect(increment).toHaveBeenCalledWith('rpc_unreachable');
         expect(start).not.toHaveBeenCalled();
         expect(reset).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['a process', { pm2_env: { status: 'online' }}, 'Process deleted: sync is disabled.', 1],
+        ['no process', null, 'No process change.', 0]
+    ])('Should not count an unreachable RPC once sync is off, with %s', async (_, process, expected, deletions) => {
+        const remove = jest.fn();
+        PM2.mockImplementationOnce(() => ({ delete: remove, find: jest.fn().mockResolvedValue({ data: process }) }));
+        const increment = jest.fn();
+        jest.spyOn(Explorer, 'findOne').mockResolvedValueOnce({
+            slug: 'explorer',
+            stripeSubscription: {},
+            hasReachedTransactionQuota,
+            shouldSync: false,
+            incrementSyncFailures: increment,
+            workspace: { rpcHealthCheckEnabled: true, rpcHealthCheck: { isReachable: false } }
+        });
+
+        expect(await updateExplorerSyncingProcess({ data: { explorerSlug: 'explorer' }})).toEqual(expected);
+        expect(increment).not.toHaveBeenCalled();
+        expect(remove).toHaveBeenCalledTimes(deletions);
     });
 });

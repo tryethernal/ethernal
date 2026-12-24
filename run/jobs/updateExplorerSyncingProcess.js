@@ -82,9 +82,10 @@ module.exports = async job => {
             await pm2.delete(explorer.slug);
             return 'Process deleted: no workspace.';
         }
-        else if (explorer.workspace && explorer.workspace.rpcHealthCheck && !explorer.workspace.rpcHealthCheck.isReachable
+        // An explorer that is already off is not counted again: only its process is deleted, below
+        else if (explorer.shouldSync && explorer.workspace.rpcHealthCheck && !explorer.workspace.rpcHealthCheck.isReachable
             // Without a process it still counts, or starting one would reset the count every other run
-            && (existingProcess || (explorer.shouldSync && explorer.workspace.rpcHealthCheckEnabled))) {
+            && (existingProcess || explorer.workspace.rpcHealthCheckEnabled)) {
             if (existingProcess)
                 await pm2.delete(explorer.slug);
             // Track RPC failure and potentially auto-disable

@@ -11,7 +11,7 @@ const { enqueue } = require('../lib/queue');
 const RateLimiter = require('../lib/rateLimiter');
 const logger = require('../lib/logger');
 const { classifyRpcError, reportRpcFailure, resetRpcFailures } = require('../lib/syncHelpers');
-const { callSlowAware, HELD_BACK_DELAY } = require('../lib/slowRpc');
+const { callSlowAware, heldBackDelay } = require('../lib/slowRpc');
 const {
     isTransactionDepositedEvent,
     isDisputeGameCreatedEvent,
@@ -191,7 +191,7 @@ module.exports = async job => {
                 throw error;
 
             return enqueue('receiptSync', `receiptSync-${data.workspaceId}-${transaction.hash}-${Date.now()}`,
-                requeueData, priority, null, error.heldBack ? HELD_BACK_DELAY : rateLimitInterval || 5000, !!data.rateLimited);
+                requeueData, priority, null, error.heldBack ? heldBackDelay() : rateLimitInterval || 5000, !!data.rateLimited);
         }
 
         if (!hasCachedWorkspace)

@@ -15,7 +15,7 @@ const RateLimiter = require('../lib/rateLimiter');
 const constants = require('../constants/orbit');
 const { isBatchTransaction } = require('../lib/opBatches');
 const { classifyRpcError, reportRpcFailure, resetRpcFailures } = require('../lib/syncHelpers');
-const { callSlowAware, HELD_BACK_DELAY } = require('../lib/slowRpc');
+const { callSlowAware, heldBackDelay } = require('../lib/slowRpc');
 const { getBackfillStopReason } = require('../lib/backfill');
 const { enqueueBlockRetry } = require('../lib/blockRetry');
 const { isPermanentDataError, unrecoverableError } = require('../lib/errors');
@@ -317,11 +317,7 @@ module.exports = async job => {
                 return failureResult.message;
             }
 
-            // HTTP 520 errors are infrastructure/provider issues that should be retried
-            // Cloudflare 520 = "Web Server Returned an Unknown Error" (upstream RPC provider issue)
-            const retryable = classifyRpcError(error) !== 'failure'
-                || !!(error.message && error.message.includes('bad response (status=520)'));
-            if (!retryable)
+            if (classifyRpcError(error) === 'failure')
                 throw error;
 
             return enqueueBlockRetry(job, {
@@ -332,7 +328,7 @@ module.exports = async job => {
                 // Preserve cached workspace data to avoid N+1 query on retry
                 cachedWorkspace: data.cachedWorkspace,
                 ...(data.backfill && { backfill: data.backfill })
-            }, priority, error.heldBack ? HELD_BACK_DELAY : workspace.rateLimitInterval || 5000);
+            }, priority, error.heldBack ? heldBackDelay() : workspace.rateLimitInterval || 5000);
         }
 
         await resetRpcFailures(quotaExplorer || workspace.explorer);

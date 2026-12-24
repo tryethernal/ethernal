@@ -2,6 +2,7 @@ require('../mocks/lib/queue');
 require('../mocks/lib/firebase');
 const { Explorer } = require('../mocks/models');
 
+const redis = require('../../lib/redis');
 const { classifyRpcError, reportRpcFailure, resetRpcFailures, SYNC_FAILURE_THRESHOLD } = require('../../lib/syncHelpers');
 
 describe('syncHelpers', () => {
@@ -12,6 +13,53 @@ describe('syncHelpers', () => {
     });
 
     describe('reportRpcFailure', () => {
+        /** Keys set with NX stay until their time to live is over */
+        const keys = new Map();
+        beforeEach(() => {
+            keys.clear();
+            jest.useFakeTimers();
+            redis.set.mockImplementation(async (key, value, ex, ttl, nx) => {
+                if (nx === 'NX' && keys.get(key) > Date.now()) return null;
+                keys.set(key, Date.now() + ttl * 1000);
+                return 'OK';
+            });
+        });
+        afterEach(() => jest.useRealTimers());
+
+        const refused = () => new Error('Connection refused');
+        const running = id => ({ id, shouldSync: true, incrementSyncFailures: jest.fn().mockResolvedValue({ disabled: false, attempts: 1 }) });
+
+        it('Should count 50 failures of requests in flight together once', async () => {
+            const explorer = running(1);
+
+            const results = await Promise.all(Array.from({ length: 50 }, () => reportRpcFailure(refused(), explorer, 'blockSync', 123)));
+
+            expect(explorer.incrementSyncFailures).toHaveBeenCalledTimes(1);
+            expect(results.every(result => !result.shouldStop)).toBe(true);
+        });
+
+        it('Should count again a minute later, not before', async () => {
+            const explorer = running(1);
+            await reportRpcFailure(refused(), explorer, 'blockSync', 123);
+
+            jest.advanceTimersByTime(59000);
+            await reportRpcFailure(refused(), explorer, 'receiptSync', 123);
+            expect(explorer.incrementSyncFailures).toHaveBeenCalledTimes(1);
+
+            jest.advanceTimersByTime(2000);
+            await reportRpcFailure(refused(), explorer, 'blockSync', 123);
+            expect(explorer.incrementSyncFailures).toHaveBeenCalledTimes(2);
+        });
+
+        it('Should count each explorer on its own', async () => {
+            const [first, second] = [running(1), running(2)];
+
+            await reportRpcFailure(refused(), first, 'blockSync', 123);
+            await reportRpcFailure(refused(), second, 'blockSync', 456);
+
+            expect(second.incrementSyncFailures).toHaveBeenCalledTimes(1);
+        });
+
         it('Should not count rate-limited errors as failures', async () => {
             const error = new Error('Rate limited');
             const explorer = {
@@ -124,6 +172,17 @@ describe('syncHelpers', () => {
             expect(classifyRpcError(error)).toEqual('rateLimited');
         });
 
+        it.each([502, 503, 504, 520, 521, 522, 523, 524])('Should see a gateway HTTP %i as a timeout', status => {
+            expect(classifyRpcError(Object.assign(new Error(`bad response (status=${status})`), { code: 'SERVER_ERROR', status }))).toEqual('timeout');
+        });
+
+        it('Should see the captured gateway 503 as a timeout', () => {
+            const body = '{"ok":false,"error":"upstream_unavailable"}';
+            const error = Object.assign(new Error(`bad response (status=503, body=${JSON.stringify(body)}, code=SERVER_ERROR)`), { code: 'SERVER_ERROR', status: 503, body });
+
+            expect(classifyRpcError(error)).toEqual('timeout');
+        });
+
         it('Should see an ethers timeout as a timeout', () => {
             expect(classifyRpcError(Object.assign(new Error('timeout (code=TIMEOUT)'), { code: 'TIMEOUT' }))).toEqual('timeout');
         });
@@ -134,7 +193,10 @@ describe('syncHelpers', () => {
 
         it.each([
             ['HTTP 401', Object.assign(new Error('bad response (status=401)'), { code: 'SERVER_ERROR', status: 401 })],
-            ['HTTP 503', Object.assign(new Error('bad response (status=503)'), { code: 'SERVER_ERROR', status: 503 })],
+            ['HTTP 403', Object.assign(new Error('bad response (status=403)'), { code: 'SERVER_ERROR', status: 403 })],
+            ['HTTP 404', Object.assign(new Error('bad response (status=404)'), { code: 'SERVER_ERROR', status: 404 })],
+            ['HTTP 500', Object.assign(new Error('bad response (status=500)'), { code: 'SERVER_ERROR', status: 500 })],
+            ['HTTP 530', Object.assign(new Error('bad response (status=530)'), { code: 'SERVER_ERROR', status: 530 })],
             ['a refused connection', Object.assign(new Error('missing response (serverError={"code":"ECONNREFUSED"})'), { code: 'SERVER_ERROR' })],
             ['a block size limit', jsonError(-32603, 'block size limit exceeded')]
         ])('Should see %s as a failure', (_, error) => {

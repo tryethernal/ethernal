@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.57] - 2026-12-24
+### Fixed
+- A short burst of RPC errors no longer switches an explorer's sync off; requests slow down and speed up again as the RPC recovers
+### Changed
+- Self-hosted: Redis 6.2 or later is required (already the version in `docker-compose.prod.yml`)
+
 ## [5.19.56] - 2026-12-24
 ### Fixed
 - Monitoring no longer sends repeated close requests to OpsGenie for alerts that are already closed
