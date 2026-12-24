@@ -183,7 +183,7 @@ describe('blockSync', () => {
 
         blockSync({ opts: { priority: 1 }, data : { source: 'cli-light', workspaceId: 1, userId: '123', workspace: 'My Workspace', blockNumber: 1 }})
             .then(() => {
-                expect(enqueue).toHaveBeenCalledWith('blockSync', 'blockSync-1-1-1609459200000', {
+                expect(enqueue).toHaveBeenCalledWith('blockSync', expect.stringMatching(/^blockSync-1-1-1609459200000-[0-9a-f]{8}$/), {
                     workspaceId: 1,
                     blockNumber: 1,
                     source: 'cli-light',
@@ -217,7 +217,7 @@ describe('blockSync', () => {
 
         blockSync({ opts: { priority: 1 }, data : { source: 'cli-light', rateLimited: true, workspaceId: 1, userId: '123', workspace: 'My Workspace', blockNumber: 1 }})
             .then(() => {
-                expect(enqueue).toHaveBeenCalledWith('blockSync', 'blockSync-1-1-1609459200000', {
+                expect(enqueue).toHaveBeenCalledWith('blockSync', expect.stringMatching(/^blockSync-1-1-1609459200000-[0-9a-f]{8}$/), {
                     workspaceId: 1,
                     blockNumber: 1,
                     source: 'cli-light',
@@ -973,7 +973,7 @@ describe('blockSync transaction quota', () => {
 
         await blockSync({ opts: { priority: 1 }, data: { workspaceId: 1, blockNumber: 1 }});
 
-        expect(enqueue).toHaveBeenCalledWith('blockSync', 'blockSync-1-1-1609459200000', expect.anything(), 1, null, 5000, true);
+        expect(enqueue).toHaveBeenCalledWith('blockSync', expect.stringMatching(/^blockSync-1-1-1609459200000-[0-9a-f]{8}$/), expect.anything(), 1, null, 5000, true);
         expect(incrementSyncFailures).not.toHaveBeenCalled();
     });
 
