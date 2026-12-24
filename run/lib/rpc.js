@@ -17,7 +17,7 @@ const { withTimeout, sanitize, toWeiString } = require('../lib/utils');
 const abiChecker = require('../lib/contract');
 const rpcCapabilityCache = require('./rpcCapabilityCache');
 const { guardRpcUrl } = require('./ssrfGuard');
-const { classifyRpcError } = require('./syncHelpers');
+const { classifyRpcError, isTemporaryRpcError } = require('./syncHelpers');
 
 /** Module-level bytecode cache shared across Tracer instances (immutable data) */
 const bytecodeCache = new LRUCache({ max: 5000, ttl: 3600000 });
@@ -917,6 +917,8 @@ class ContractConnector {
             // Not an answer of the contract: the caller has to be able to retry
             if (error.code === 'TRANSIENT_RPC_ERROR')
                 throw error;
+            if (isTemporaryRpcError(error))
+                throw Object.assign(new Error(`Temporary RPC error: ${(error.error || error).reason || error.message}`), { code: 'TRANSIENT_RPC_ERROR' });
             return (error.body ? JSON.parse(error.body).error.message : error.reason) || error.message || "Can't connect to the server";
         }
     }
