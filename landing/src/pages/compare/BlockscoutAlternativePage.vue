@@ -302,7 +302,7 @@
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">Can I migrate from Blockscout to Ethernal?</h3>
-                        <p class="faq-a">Yes. Point Ethernal at the same RPC endpoint your Blockscout instance uses, and it starts indexing new blocks. On an established chain, older blocks are not loaded by default. You can request them through the API.</p>
+                        <p class="faq-a">Yes. Point Ethernal at the same RPC endpoint your Blockscout instance uses. Historical data re-indexes automatically. There is no manual data migration required.</p>
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">Does Ethernal support as many chains as Blockscout?</h3>
@@ -425,7 +425,7 @@ useHead({
                 "mainEntity": [
                     { "@type": "Question", "name": "Which is easier to set up, Ethernal or Blockscout?", "acceptedAnswer": { "@type": "Answer", "text": "Ethernal. Clone the repo, run make start, paste your RPC URL. Under 5 minutes. Blockscout self-hosted requires an Elixir runtime and more infrastructure." } },
                     { "@type": "Question", "name": "Are Ethernal and Blockscout both open source?", "acceptedAnswer": { "@type": "Answer", "text": "Ethernal is. It is MIT licensed: you can fork it, extend it, and self-host it without restrictions. Blockscout moved from GPLv3 to its own source-available license with v11 in April 2026. Earlier versions stay under GPLv3." } },
-                    { "@type": "Question", "name": "Can I migrate from Blockscout to Ethernal?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Point Ethernal at the same RPC endpoint your Blockscout instance uses, and it starts indexing new blocks. On an established chain, older blocks are not loaded by default. You can request them through the API." } },
+                    { "@type": "Question", "name": "Can I migrate from Blockscout to Ethernal?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Point Ethernal at the same RPC endpoint your Blockscout instance uses. Historical data re-indexes automatically." } },
                     { "@type": "Question", "name": "Does Ethernal support as many chains as Blockscout?", "acceptedAnswer": { "@type": "Answer", "text": "Blockscout supports 1,000+ chains. Ethernal supports 370+ unique EVM chains. Both work with any EVM-compatible chain." } },
                     { "@type": "Question", "name": "Which has better L2 support?", "acceptedAnswer": { "@type": "Answer", "text": "Ethernal has deeper built-in OP Stack and Arbitrum Orbit bridge support. Blockscout supports more L2 types overall, including ZK rollups." } },
                     { "@type": "Question", "name": "Is Blockscout free?", "acceptedAnswer": { "@type": "Answer", "text": "Self-hosted Blockscout is free for your own chain if you don't charge for access. Since v11, charging others to host, bundle, or maintain it requires a commercial license from Blockscout. Earlier GPLv3 versions are not affected. Autoscout and EaaS have paid tiers. Ethernal is also free to self-host (MIT license) and has a free hosted Starter tier." } }
