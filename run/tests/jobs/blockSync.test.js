@@ -29,7 +29,7 @@ beforeEach(() => {
 
 /** Redis answering that the workspace is limited to one call and another one holds the slot */
 const slotTaken = () => {
-    redis.zscore.mockResolvedValueOnce('1');
+    redis.zmscore.mockResolvedValueOnce(['1', '1']);
     const multi = { zremrangebyscore: () => multi, zadd: () => multi, zcard: () => multi, expire: () => multi,
         exec: async () => [[null, 0], [null, 1], [null, 2], [null, 1]] };
     redis.multi.mockReturnValueOnce(multi);

@@ -8,6 +8,9 @@
 const http = require('http');
 const { Worker } = require('bullmq');
 const conn = require('../../lib/redis');
+// This one process has the block slots of production's five workers (overload), so it needs more than one pool of connections.
+// Set before the models are loaded.
+require('../../config/database').development.pool = { max: 60, acquire: 30000 };
 const m = require('../../models');
 const jobs = require('../../jobs');
 const queues = require('../../queues');
@@ -395,7 +398,7 @@ async function overload() {
     await until(async () => !(await ctx.explorer.reload()).shouldSync || (await ctx.row()).status !== 'pending', 900, async i => {
         const counts = await queues.blockSync.getJobCounts('wait', 'prioritized', 'active', 'delayed');
         if (i % 30 === 0)
-            say('overload', `t=${Math.round((Date.now() - start) / 1000)}s gap=${await inRange(1, 1000)}/1000 live=${await inRange(2001, 9000)}/${live} rejected=${ctx.chain.rejected} jobs=${JSON.stringify(counts)}`);
+            say('overload', `t=${Math.round((Date.now() - start) / 1000)}s gap=${await inRange(1, 1000)}/1000 live=${await inRange(2001, 9000)}/${live} rejected=${ctx.chain.rejected} limit=${await conn.zscore(`slowRpc:block:${ctx.ws.id}:limit`, 'limit')} jobs=${JSON.stringify(counts)}`);
         if (i % 3 === 2 && !counts.wait && !counts.prioritized && !counts.active)
             await skipWait(ctx);
     });

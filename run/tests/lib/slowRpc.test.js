@@ -17,8 +17,10 @@ const members = key => {
         store.set(key, { value: new Map(), expiresAt: Infinity });
     return entry(key).value;
 };
+const score = (key, member) => entry(key) && entry(key).value.has(member) ? String(entry(key).value.get(member)) : null;
 const commands = {
-    zscore: async (key, member) => entry(key) && entry(key).value.has(member) ? String(entry(key).value.get(member)) : null,
+    zscore: async (key, member) => score(key, member),
+    zmscore: async (key, ...wanted) => wanted.map(member => score(key, member)),
     zadd: async (key, ...args) => {
         const flags = [];
         while (['NX', 'XX', 'INCR'].includes(args[0]))
@@ -129,20 +131,49 @@ describe('callSlowAware', () => {
         expect(await allowed()).toEqual(4);
     });
 
-    it('Should halve the limit on a failure, at most once per 35 s, never below 1', async () => {
+    it('Should halve the limit on a failure, never below 1', async () => {
         await fail();
         await succeed(7); // limit 4.09
 
         await fail(); // 2.05
-        await fail();
         expect(await allowed()).toEqual(2);
-
-        seconds(36);
         await fail(); // 1.02
         expect(await allowed()).toEqual(1);
-        seconds(36);
         await fail();
         expect(await allowed()).toEqual(1);
+    });
+
+    it('Should halve once for requests that were in flight together', async () => {
+        await fail();
+        await succeed(7); // limit 4.09
+        const ends = [];
+        const burst = Array.from({ length: 4 }, () => callSlowAware(1, 'block', () => new Promise((_, reject) => ends.push(reject))));
+        const settled = Promise.allSettled(burst);
+        for (let i = 0; i < 100; i++)
+            await null;
+
+        ends.forEach(reject => reject(gatewayError()));
+        await settled;
+
+        expect(ends).toHaveLength(4);
+        expect(await allowed()).toEqual(2);
+    });
+
+    it('Should count requests sent before the limit as one burst', async () => {
+        const ends = [];
+        const burst = Array.from({ length: 2 }, () => callSlowAware(1, 'block', () => new Promise((_, reject) => ends.push(reject))));
+        const settled = Promise.allSettled(burst);
+        for (let i = 0; i < 100; i++)
+            await null;
+
+        ends[0](gatewayError());
+        for (let i = 0; i < 100; i++)
+            await null;
+        await succeed(4); // limit 3.24
+        ends[1](gatewayError());
+        await settled;
+
+        expect(await allowed()).toEqual(3);
     });
 
     it('Should drop the limit 10 minutes after the last failure, successes or not', async () => {
@@ -189,7 +220,7 @@ describe('callSlowAware', () => {
         await succeed();
 
         const used = Object.keys(commands).concat('multi').flatMap(name => redis[name].mock.calls.map(() => name));
-        expect(used).toEqual(['zscore']);
+        expect(used).toEqual(['zmscore']);
     });
 
     it('Should fail, without calling the RPC, when Redis cannot take a slot', async () => {

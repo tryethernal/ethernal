@@ -13,13 +13,13 @@ const { classifyRpcError } = require('./syncHelpers');
 const SLOW_TTL = 10 * 60;
 /** Seconds a request holds its slot at most, so that a killed worker frees it: longer than any RPC timeout */
 const LEASE_TTL = 35;
-/** Seconds between two halvings of the limit: the requests of one burst fail together */
-const HALVING_INTERVAL = 35;
 /** Bounds of the wait before a held back job is queued again, in milliseconds */
 const MIN_HELD_BACK_DELAY = 1000;
 const MAX_HELD_BACK_DELAY = 15000;
 /** The limit is the score of this member: ZADD XX changes it without creating it or touching its expiry */
 const LIMIT = 'limit';
+/** Score of this member, in the same set: how many times the limit was lowered */
+const EPOCH = 'epoch';
 
 /**
  * Random, so that held back jobs don't all come back at once and leave slots unused in between.
@@ -61,17 +61,24 @@ async function takeSlot(leasesKey, limit) {
 }
 
 /**
- * Limits a workspace to one request at a time, or halves its limit if it already has one.
+ * Limits a workspace to one request at a time, or halves its limit if it already has one. The requests of
+ * one burst fail together, so they lower it once: only the first failure among the requests sent since the
+ * limit was last lowered does.
  *
  * @param {string} key - Prefix of the keys of the workspace and kind of calls
+ * @param {number} epoch - How many times the limit had been lowered when the failed request was sent
  * @returns {Promise<void>}
  */
-async function slowDown(key) {
+async function slowDown(key, epoch) {
     const limitKey = `${key}:limit`;
     const added = await redis.zadd(limitKey, 'NX', 1, LIMIT);
     await redis.expire(limitKey, SLOW_TTL);
 
-    if (!added && await redis.set(`${key}:halved`, 1, 'EX', HALVING_INTERVAL, 'NX')) {
+    if (!await redis.set(`${key}:lowered:${epoch}`, 1, 'EX', SLOW_TTL, 'NX'))
+        return;
+
+    await redis.zadd(limitKey, 'INCR', 1, EPOCH);
+    if (!added) {
         const limit = Number(await redis.zscore(limitKey, LIMIT));
         await redis.zadd(limitKey, 'XX', Math.max(1, limit / 2), LIMIT);
     }
@@ -92,7 +99,7 @@ async function callSlowAware(workspaceId, kind, call) {
     const key = `slowRpc:${kind}:${workspaceId}`;
     const leasesKey = `${key}:leases`;
 
-    const limit = Number(await redis.zscore(`${key}:limit`, LIMIT));
+    const [limit, epoch] = (await redis.zmscore(`${key}:limit`, LIMIT, EPOCH) || []).map(Number);
     const lease = limit ? await takeSlot(leasesKey, limit) : null;
 
     try {
@@ -102,7 +109,7 @@ async function callSlowAware(workspaceId, kind, call) {
         return result;
     } catch(error) {
         if (classifyRpcError(error) === 'timeout')
-            await slowDown(key);
+            await slowDown(key, epoch || 0);
         throw error;
     } finally {
         if (lease)
