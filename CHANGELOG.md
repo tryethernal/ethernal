@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.54] - 2026-12-24
+### Added
+- NFT transfer lists can be paged
+### Fixed
+- Contract events filtered by signature load faster on busy contracts
+- Self-hosted: live updates and public explorers work on a non-standard port
+- A contract is removed only after two checks, five minutes apart, find no code at its address
+- Contract processing no longer undoes name and ABI edits
+- Token balance changes are retried after rate limits and short RPC outages
+- Signed-in users without a workspace no longer bounce between sign-in and overview
+
 ## [5.19.53] - 2026-12-24
 ### Added
 - Self-hosted: explorers' custom domains are served over HTTPS (standard port only; existing installs: see the README upgrade step)
