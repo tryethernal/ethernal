@@ -105,6 +105,10 @@ module.exports = async () => {
         // Each parent chain is finalized independently. A chain we cannot
         // reach must not cost the others their sweep.
         try {
+            // Without a child chain there is nothing to finalize, so the RPC isn't needed
+            if (!workspace.orbitChildConfigs.length)
+                continue;
+
             if (!workspace.rpcServer) {
                 logger.warn(`Skipping parent workspace ${workspace.id}: no RPC server configured`, {
                     location: 'jobs.finalizePendingOrbitBatches',
