@@ -2222,6 +2222,7 @@ const findQuicknodeWorkspace = (qnId, qnEndpointId) => {
  * @param {string} qnId - The QuickNode ID
  * @param {string} qnEndpointId - The QuickNode endpoint ID
  * @returns {Promise<Workspace[]>} The workspaces, each with its explorer and user
+ * @throws {Error} If either ID is missing
  */
 const findQuicknodeWorkspaces = (qnId, qnEndpointId) => {
     if (!qnId || !qnEndpointId)
