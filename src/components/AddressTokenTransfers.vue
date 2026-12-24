@@ -105,9 +105,7 @@ const getTransfers = ({ page, itemsPerPage, sortBy } = {}) => {
             if (data.total)
                 transferCount.value = data.total;
             else
-                transferCount.value = data.items.length == itemsPerPage ?
-                    (page * data.items.length) + 1 :
-                    page * data.items.length;
+                transferCount.value = (page - 1) * itemsPerPage + data.items.length + (data.items.length == itemsPerPage ? 1 : 0);
         })
         .catch(error => {
             console.log(error);

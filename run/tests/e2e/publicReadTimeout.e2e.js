@@ -10,20 +10,27 @@
  *     REDIS_URL=redis://127.0.0.1:6379 npx jest --config tests/e2e/jest.config.js publicReadTimeout
  */
 
+const { randomBytes } = require('crypto');
+
 process.env.NODE_ENV = 'development';
 process.env.APP_DOMAIN = 'ethernal.test';
-process.env.ENCRYPTION_KEY = '382A5C31A96D38E3DF430E5101E8D07D';
-process.env.ENCRYPTION_JWT_SECRET = '26F95488BA7D7E545B1B8669990739BB21A0A6D3EFB4910C0460B068BDDD3E1C';
+process.env.ENCRYPTION_KEY = randomBytes(16).toString('hex');
+process.env.ENCRYPTION_JWT_SECRET = randomBytes(32).toString('hex');
 process.env.REDIS_URL = process.env.REDIS_URL || 'redis://127.0.0.1:6379';
 process.env.DB_HOST = process.env.DB_HOST || '127.0.0.1';
 process.env.DB_PORT = process.env.DB_PORT || '5432';
 process.env.DB_USER = process.env.DB_USER || 'postgres';
-process.env.DB_PASSWORD = process.env.DB_PASSWORD || 'postgres';
 
 const models = require('../../models');
 const db = require('../../lib/firebase');
 const { PublicReadTimeoutError } = require('../../lib/errors');
 
+/**
+ * Runs a statement and returns its rows.
+ * @param {string} sql - The statement
+ * @param {Object} [options] - Sequelize query options
+ * @returns {Promise<Array>} The rows
+ */
 const select = (sql, options = {}) => models.sequelize.query(sql, { type: models.Sequelize.QueryTypes.SELECT, ...options });
 
 afterAll(() => models.sequelize.close());

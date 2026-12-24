@@ -41,8 +41,19 @@ const ADDRESS = '0x1234567890123456789012345678901234567890';
  */
 const apiError = status => Object.assign(new Error('Request failed'), { response: { status } });
 
+/**
+ * Counts the timeout messages shown.
+ * @param {Object} wrapper - Mounted component
+ * @returns {number} How many times the message appears
+ */
 const messagesIn = wrapper => wrapper.text().split(MESSAGE).length - 1;
 
+/**
+ * Mounts a component with the stores and events it needs, and waits for its first load.
+ * @param {Object} component - Vue component
+ * @param {Object} props - Its props
+ * @returns {Promise<Object>} The wrapper
+ */
 const render = async (component, props) => {
     const pinia = createTestingPinia();
     useExplorerStore(pinia).gasAnalyticsEnabled = true;

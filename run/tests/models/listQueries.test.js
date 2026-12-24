@@ -17,7 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { Sequelize, DataTypes } = require('sequelize');
 
-const sequelize = new Sequelize('postgres://user:password@localhost:5432/database', { logging: false });
+const sequelize = new Sequelize({ dialect: 'postgres', logging: false });
 const directory = path.join(__dirname, '../../models');
 const models = {};
 fs.readdirSync(directory)
@@ -122,6 +122,12 @@ describe('contract events', () => {
 });
 
 describe('transactions', () => {
+    /**
+     * The sort by a column, then row id.
+     * @param {string} column - Sort column
+     * @param {string} [order='ASC'] - Direction of both keys
+     * @returns {string} The ORDER BY clause
+     */
     const sorted = (column, order = 'ASC') => `ORDER BY "Transaction"."${column}" ${order}, "Transaction"."id" ${order}`;
 
     it.each(['ASC', 'DESC'])('sorts by block number, then row id, %s', async order => {
