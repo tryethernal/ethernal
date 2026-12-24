@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { createPinia, setActivePinia } from 'pinia';
 
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
+import { useEnvStore } from '@/stores/env';
 import { useExplorerStore } from '@/stores/explorer';
 import { useUserStore } from '@/stores/user';
 
@@ -105,5 +106,31 @@ describe('pusher plugin channel authorization', () => {
 
         expect(channelAuthorization.params).toEqual({ firebaseUserId: 'user-uid', workspace: 'My Workspace' });
         expect(channelAuthorization.headersProvider()).toEqual({ Authorization: 'Bearer secret-token' });
+    });
+});
+
+describe('pusher plugin websocket port', () => {
+    beforeEach(() => {
+        pusherInstances.length = 0;
+        setActivePinia(createPinia());
+    });
+
+    it('Should connect to the port the page was served from', () => {
+        // jsdom serves the tests from http://localhost:3000
+        initPlugin();
+
+        const { options } = pusherInstances[pusherInstances.length - 1];
+        expect(options.wsPort).toBe(3000);
+        expect(options.wssPort).toBe(3000);
+    });
+
+    it('Should connect to VITE_SOKETI_PORT when it is set', () => {
+        useEnvStore().$patch({ soketiPort: '6001' });
+
+        initPlugin();
+
+        const { options } = pusherInstances[pusherInstances.length - 1];
+        expect(options.wsPort).toBe(6001);
+        expect(options.wssPort).toBe(6001);
     });
 });

@@ -153,7 +153,8 @@ const lookupByDomain = (host) => cachedLookup(`publicExplorer:domain:${host}`, (
  * @returns {Promise<Object|null>} Resolver result without `via`, or null
  */
 const resolveHost = async (host) => {
-    const appDomain = (getAppDomain() || '').toLowerCase();
+    // The normalised host has no port, so compare it to APP_DOMAIN without its port (self-hosted on a non-standard port)
+    const appDomain = (getAppDomain() || '').toLowerCase().replace(/:\d+$/, '');
 
     if (appDomain) {
         if (host === appDomain || host === `www.${appDomain}`)

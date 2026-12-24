@@ -7,6 +7,17 @@
 const { TokenTransfer, Workspace, Transaction } = require('../models');
 const { getBalanceChange, getNativeBalanceChange } = require('../lib/rpc');
 const logger = require('../lib/logger');
+const { isTemporaryRpcError, classifyRpcError } = require('../lib/syncHelpers');
+const { unrecoverableError } = require('../lib/errors');
+
+/** Runs of a job whose lookups fail temporarily, spaced by the queue backoff (1, 2, 4 and 8s) */
+const MAX_ATTEMPTS = 5;
+
+/**
+ * @param {Error} error - Error of a balance lookup
+ * @returns {boolean} True if the lookup is worth running again later
+ */
+const isTemporary = error => error.code === 'TRANSIENT_RPC_ERROR' || isTemporaryRpcError(error);
 
 module.exports = async job => {
     const data = job.data;
@@ -56,7 +67,8 @@ module.exports = async job => {
             tokenTransfer.src, 
             tokenTransfer.token, 
             transaction.blockNumber, 
-            workspace.rpcServer
+            workspace.rpcServer,
+            job.attemptsMade
         );
         balanceChangePromises.push(balanceChangePromise);
     }
@@ -67,7 +79,8 @@ module.exports = async job => {
             tokenTransfer.dst, 
             tokenTransfer.token, 
             transaction.blockNumber, 
-            workspace.rpcServer
+            workspace.rpcServer,
+            job.attemptsMade
         );
         balanceChangePromises.push(balanceChangePromise);
     }
@@ -75,6 +88,12 @@ module.exports = async job => {
     // Process all balance changes in parallel
     const balanceChangeResults = await Promise.allSettled(balanceChangePromises);
     
+    const temporary = balanceChangeResults.find(result => result.status === 'rejected' && isTemporary(result.reason));
+    const lastAttempt = job.attemptsMade >= MAX_ATTEMPTS - 1;
+    // Nothing is saved before the last attempt, so that a retry can't store a change twice
+    if (temporary && !lastAttempt)
+        throw Object.assign(new Error(temporary.reason.message), { sentryIgnore: true });
+
     // Filter successful results and non-zero changes
     const changes = balanceChangeResults
         .filter(result => result.status === 'fulfilled' && result.value && result.value.diff != '0')
@@ -85,11 +104,14 @@ module.exports = async job => {
         await tokenTransfer.safeCreateBalanceChanges(changes);
     }
 
+    if (temporary)
+        throw Object.assign(unrecoverableError(temporary.reason.message), { sentryIgnore: true });
+
     return true;
 };
 
 // Helper function to get balance change with retry logic and better error handling
-async function getBalanceChangeWithRetry(address, token, blockNumber, rpcServer) {
+async function getBalanceChangeWithRetry(address, token, blockNumber, rpcServer, attemptsMade) {
     const maxRetries = 2;
     let lastError;
 
@@ -116,6 +138,10 @@ async function getBalanceChangeWithRetry(address, token, blockNumber, rpcServer)
                 return null; // Return null instead of throwing to continue processing other addresses
             }
             
+            // A rate limit needs the delay of a job retry, and later runs don't repeat the quick retries
+            if (isTemporary(error) && (attemptsMade > 0 || classifyRpcError(error.error || error) === 'rateLimited'))
+                throw error;
+
             // Log retry attempts
             if (attempt < maxRetries) {
                 logger.warn(`Retrying balance change request for ${address} (attempt ${attempt + 1}/${maxRetries})`, {

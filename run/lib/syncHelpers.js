@@ -37,6 +37,22 @@ function classifyRpcError(error) {
 }
 
 /**
+ * Tells an RPC that is limiting or unreachable from a call that will fail every time, like a revert.
+ * ethers v5 reports any failed eth_call as a revert, with what really happened in `error.error`.
+ *
+ * @param {Error} error - Error thrown by an RPC call
+ * @returns {boolean} True if the same call can succeed later
+ */
+function isTemporaryRpcError(error) {
+    const cause = error.code === 'CALL_EXCEPTION' ? error.error : error;
+    if (!cause || /revert/i.test((cause.error && cause.error.message) || ''))
+        return false;
+
+    return classifyRpcError(cause) !== 'failure' || cause.code === 'NETWORK_ERROR' || cause.reason === 'missing response'
+        || (cause.message || '').startsWith('missing response');
+}
+
+/**
  * Resets the consecutive failure count after a successful fetch. Updates the row
  * directly, so no model hook runs.
  *
@@ -101,6 +117,7 @@ async function reportRpcFailure(error, explorer, jobName, workspaceId) {
 
 module.exports = {
     classifyRpcError,
+    isTemporaryRpcError,
     reportRpcFailure,
     resetRpcFailures,
     SYNC_FAILURE_THRESHOLD

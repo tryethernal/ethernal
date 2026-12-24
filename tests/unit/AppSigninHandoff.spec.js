@@ -24,7 +24,7 @@ const openAuth = async (search) => {
 };
 
 const signedOut = () => server.getCurrentUser.mockRejectedValue({ response: { status: 401 } });
-const signedInAs = (firebaseUserId) => server.getCurrentUser.mockResolvedValue({ data: { firebaseUserId } });
+const signedInAs = (firebaseUserId, currentWorkspace) => server.getCurrentUser.mockResolvedValue({ data: { firebaseUserId, currentWorkspace } });
 const session = () => localStorage.getItem('apiToken');
 
 beforeAll(() => vi.stubGlobal('location', location));
@@ -144,7 +144,7 @@ describe('App.vue sign-in hand-off', () => {
 
     it('Should drop the parameters of an old link when a user is signed in', async () => {
         localStorage.setItem('apiToken', 'old-session');
-        signedInAs('uid-a');
+        signedInAs('uid-a', { id: 1 });
 
         await openAuth('?apiToken=from-the-address&path=%2Fexplorers%2F7');
 

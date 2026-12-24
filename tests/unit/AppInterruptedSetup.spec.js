@@ -89,7 +89,13 @@ describe('App.vue sign-in that stays as it was', () => {
     it('Should send a hosted user without a workspace to the sign-in page', async () => {
         signedIn(null);
 
-        expect((await visit('/overview', { selfHosted: false }))[0]).toEqual('/auth');
+        expect(await visit('/overview', { selfHosted: false })).toEqual(['/auth']);
+    });
+
+    it('Should leave a hosted user without a workspace on the sign-in page', async () => {
+        signedIn(null);
+
+        expect(await visit('/auth', { selfHosted: false })).toEqual([]);
     });
 
     it('Should send a signed out self-hosted visitor to the sign-in page', async () => {
