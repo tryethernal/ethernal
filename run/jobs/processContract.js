@@ -393,7 +393,13 @@ module.exports = async job => {
         }
     }
 
-    await storeProcessedData(contract, metadata);
+    // Writing back the name or ABI read at the start would undo an edit made since, and an ABI change queues this job again
+    const { name, abi: processedAbi, ...processed } = metadata;
+    await storeProcessedData(contract, sanitize({
+        ...processed,
+        name: name === contract.name ? null : name,
+        abi: processedAbi === contract.abi ? null : processedAbi
+    }));
 
     // Stored after the name and ABI, which are not written once the contract has a verification
     if (scannerMetadata.verificationData)

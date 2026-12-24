@@ -824,7 +824,8 @@ describe('processContract', () => {
 
             const written = await run(ownAbi);
 
-            expect(written).toEqual([ownAbi]);
+            // Its own ABI is already stored: nothing is written back
+            expect(written).toEqual([]);
         });
 
         it('Should copy the ABI to a contract with none', async () => {
@@ -984,5 +985,79 @@ describe('processContract', () => {
 
         expect(safeDestroy).toHaveBeenCalledTimes(1);
         expect(enqueue).not.toHaveBeenCalled();
+    });
+
+    describe('name and ABI edited while the job runs', () => {
+        /**
+         * Runs jobs against a contract kept in memory, queuing one more on each ABI change like the model hook does.
+         * A queued job reads the contract as soon as it is queued, as a free worker does while another job still runs.
+         * @param {Object} stored - Stored name and ABI, updated by the writes
+         * @param {Object} [options]
+         * @param {Function} [options.duringFirstJob] - Edit made while the first job runs
+         * @param {Object} [options.sameCode] - Local contract with the same code
+         * @returns {Promise<number>} Number of jobs run, at most 10
+         */
+        const runQueue = async (stored, { duringFirstJob, sameCode } = {}) => {
+            const queue = [{ ...stored }];
+            let jobs = 0;
+            db.getContractByHashedBytecode.mockReset().mockResolvedValue(sameCode || null);
+            db.storeContractData.mockImplementation(async (_, __, address, data) => {
+                if (address !== '0x123')
+                    return;
+                if (data.name)
+                    stored.name = data.name;
+                if (data.abi && JSON.stringify(data.abi) !== JSON.stringify(stored.abi)) {
+                    stored.abi = data.abi;
+                    queue.push({ ...stored });
+                }
+            });
+            while (queue.length && jobs < 10) {
+                const read = queue.shift();
+                const first = ++jobs === 1;
+                jest.spyOn(Contract, 'findByPk').mockResolvedValueOnce({
+                    id: 2,
+                    address: '0x123',
+                    name: read.name,
+                    abi: read.abi,
+                    workspace: { id: 1, name: 'My Workspace', public: true, networkId: '1', user: { id: 1, firebaseUserId: '123' } }
+                });
+                ContractConnector.mockImplementation(() => ({
+                    isErc20: jest.fn().mockResolvedValue(false),
+                    isErc721: jest.fn().mockResolvedValue(false),
+                    isErc1155: jest.fn().mockResolvedValue(false),
+                    getBytecode: jest.fn().mockImplementation(async () => {
+                        if (first && duringFirstJob) {
+                            duringFirstJob(stored);
+                            queue.push({ ...stored });
+                        }
+                        return '0x1234';
+                    })
+                }));
+                await processContract({ data: { contractId: 2 } });
+            }
+            db.storeContractData.mockReset();
+            return jobs;
+        };
+
+        it('Should keep a name and ABI edited while the job runs, and not queue itself again', async () => {
+            const stored = { name: 'Old', abi: [{ old: 'function' }] };
+            const edited = [{ edited: 'function' }];
+
+            const jobs = await runQueue(stored, { duringFirstJob: contract => Object.assign(contract, { name: 'New', abi: edited }) });
+
+            expect(stored).toEqual({ name: 'New', abi: edited });
+            // The first job, then the one the edit queued
+            expect(jobs).toEqual(2);
+        });
+
+        it('Should settle on the scanner ABI when the one copied from a local contract differs', async () => {
+            const stored = { name: null, abi: null };
+
+            const jobs = await runQueue(stored, { sameCode: { address: '0x456', abi: [{ other: 'function' }] } });
+
+            expect(stored.abi).toEqual([{ my: 'function' }]);
+            // The first job, then one for each of its two ABI writes
+            expect(jobs).toEqual(3);
+        });
     });
 });
