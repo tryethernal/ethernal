@@ -42,6 +42,7 @@
 <script setup>
 import { computed } from 'vue';
 import { isIpSubdomainUrl } from '@/lib/ipInstall';
+import { installUrl } from '@/lib/installUrl';
 
 const props = defineProps({
   explorer: {
@@ -52,13 +53,13 @@ const props = defineProps({
 
 const explorerUrl = computed(() => {
   if (props.explorer.domains && props.explorer.domains.length > 0) {
-    return `https://${props.explorer.domains[0].domain}`;
+    return installUrl(props.explorer.domains[0].domain);
   }
   if (props.explorer.domain) {
-    return `https://${props.explorer.domain}`;
+    return installUrl(props.explorer.domain);
   }
   if (props.explorer.slug) {
-    return `https://${props.explorer.slug}.${window.location.host}`;
+    return installUrl(`${props.explorer.slug}.${window.location.host}`);
   }
   return window.location.origin;
 });

@@ -57,6 +57,7 @@ import RpcConnector from './components/RpcConnector.vue';
 import PrivateExplorerFooter from './components/PrivateExplorerFooter.vue';
 import PublicExplorerFooter from './components/PublicExplorerFooter.vue';
 import { sameOriginUrl } from '@/lib/sameOriginUrl';
+import { sanitizeBanner } from '@/lib/sanitizeBanner';
 
 import { useRoute } from 'vue-router';
 
@@ -182,6 +183,10 @@ function loadCurrentUser() {
                 migrateExplorer();
             else if (data.currentWorkspace)
                 initWorkspace({ ...data.currentWorkspace, firebaseUserId: data.firebaseUserId });
+            else if (envStore.isSelfHosted)
+                // The setup stopped before the explorer was created: /setup resumes on that step. Going to /auth
+                // would loop, as /auth sends a signed-in user back to the app.
+                window.location.assign('/setup');
             else {
                 // Logged in but no workspace — let them create one
                 userStore.updateUser({ onboarded: false, firebaseUserId: data.firebaseUserId });
@@ -262,7 +267,7 @@ function setupPublicExplorer(explorer) {
         if (explorer.themes.links)
             links.value = explorer.themes.links;
         if (explorer.themes.banner)
-            banner.value = explorer.themes.banner;
+            banner.value = sanitizeBanner(explorer.themes.banner, { allowMigrationLink: explorer.isDemo });
         const customThemeKeys = Object.keys(lightTheme);
 
         const customTheme = { ...theme.global.current.value.colors };

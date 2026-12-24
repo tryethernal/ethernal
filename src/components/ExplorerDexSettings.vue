@@ -6,7 +6,7 @@
                     <v-card class="my-6">
                         <v-card-text>
                             <v-switch @click.prevent="toggleDex()" :loading="loading || !v2Dex || v2Dex.active === null" class="mt-1" v-model="v2Dex.active" inset :label="`${v2Dex.active ? 'Active' : 'Inactive'}`"></v-switch>
-                            <strong>URL:</strong> <a :href="`//${mainExplorerDomain}/dex`" target="_blank">https://{{ mainExplorerDomain }}/dex</a><br>
+                            <strong>URL:</strong> <a :href="`//${mainExplorerDomain}/dex`" target="_blank">{{ installUrl(mainExplorerDomain) }}/dex</a><br>
                             <strong>Router:</strong> <Hash-Link :type="'address'" :hash="explorer.v2Dex.routerAddress" :fullHash="true" :withName="false" /><br>
                             <strong>Factory:</strong> <Hash-Link :type="'address'" :hash="explorer.v2Dex.factoryAddress" :fullHash="true" :withName="false" /><br>
                             <strong>Wrapped Native Token:</strong> <Hash-Link :contract="explorer.v2Dex.wrappedNativeTokenContract" :type="'address'" :hash="explorer.v2Dex.wrappedNativeTokenContract.address" :withTokenName="true" :withName="true" /><br>
@@ -72,6 +72,7 @@ import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import CreateExplorerDexModal from './CreateExplorerDexModal.vue';
 import ExplorerDexSettingsDangerZone from './ExplorerDexSettingsDangerZone.vue';
 import HashLink from './HashLink.vue';
+import { installUrl } from '@/lib/installUrl';
 
 export default {
     name: 'ExplorerDexSettings',
@@ -99,6 +100,7 @@ export default {
             clearTimeout(this.statusLoadingInterval);
     },
     methods: {
+        installUrl,
         deletedExplorer() {
             if (this.statusLoadingInterval)
                 clearTimeout(this.statusLoadingInterval);

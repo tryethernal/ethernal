@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.49] - 2026-12-24
+### Changed
+- Explorer banners can hold text, links, images (https) and basic formatting, up to 2,000 characters
+- Self-hosted: sign-up no longer asks for a hosted plan
+### Fixed
+- Self-hosted: signing in after an interrupted setup resumes where it stopped
+- Self-hosted: links to explorers use the protocol the install is served on
+
 ## [5.19.48] - 2026-12-24
 ### Changed
 - Token transfers and contract events are returned in block order, so paging no longer repeats or skips rows

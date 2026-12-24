@@ -51,7 +51,7 @@ exports[`ExplorerDexSettings.vue > Should display fully synced active dex settin
               </transition-group-stub>
               <!---->
             </div>
-          </div><strong>URL:</strong> <a href="//undefined/dex" target="_blank">https:///dex</a><br><strong>Router:</strong>
+          </div><strong>URL:</strong> <a href="//undefined/dex" target="_blank">http://undefined/dex</a><br><strong>Router:</strong>
           <hash-link-stub type="address" hash="0x123" fullhash="true" withname="false" notcopiable="false" withtokenname="false" xshash="false" unlink="false" loadcontract="false"></hash-link-stub><br><strong>Factory:</strong>
           <hash-link-stub type="address" hash="0x456" fullhash="true" withname="false" notcopiable="false" withtokenname="false" xshash="false" unlink="false" loadcontract="false"></hash-link-stub><br><strong>Wrapped Native Token:</strong>
           <hash-link-stub contract="[object Object]" type="address" hash="0x789" fullhash="false" withname="true" notcopiable="false" withtokenname="true" xshash="false" unlink="false" loadcontract="false"></hash-link-stub><br>
@@ -173,7 +173,7 @@ exports[`ExplorerDexSettings.vue > Should display limited sync 1`] = `
               </transition-group-stub>
               <!---->
             </div>
-          </div><strong>URL:</strong> <a href="//undefined/dex" target="_blank">https:///dex</a><br><strong>Router:</strong>
+          </div><strong>URL:</strong> <a href="//undefined/dex" target="_blank">http://undefined/dex</a><br><strong>Router:</strong>
           <hash-link-stub type="address" hash="0x123" fullhash="true" withname="false" notcopiable="false" withtokenname="false" xshash="false" unlink="false" loadcontract="false"></hash-link-stub><br><strong>Factory:</strong>
           <hash-link-stub type="address" hash="0x456" fullhash="true" withname="false" notcopiable="false" withtokenname="false" xshash="false" unlink="false" loadcontract="false"></hash-link-stub><br><strong>Wrapped Native Token:</strong>
           <hash-link-stub contract="[object Object]" type="address" hash="0x789" fullhash="false" withname="true" notcopiable="false" withtokenname="true" xshash="false" unlink="false" loadcontract="false"></hash-link-stub><br>
@@ -249,7 +249,7 @@ exports[`ExplorerDexSettings.vue > Should display message if no subscription 1`]
               </transition-group-stub>
               <!---->
             </div>
-          </div><strong>URL:</strong> <a href="//undefined/dex" target="_blank">https:///dex</a><br><strong>Router:</strong>
+          </div><strong>URL:</strong> <a href="//undefined/dex" target="_blank">http://undefined/dex</a><br><strong>Router:</strong>
           <hash-link-stub type="address" hash="0x123" fullhash="true" withname="false" notcopiable="false" withtokenname="false" xshash="false" unlink="false" loadcontract="false"></hash-link-stub><br><strong>Factory:</strong>
           <hash-link-stub type="address" hash="0x456" fullhash="true" withname="false" notcopiable="false" withtokenname="false" xshash="false" unlink="false" loadcontract="false"></hash-link-stub><br><strong>Wrapped Native Token:</strong>
           <hash-link-stub contract="[object Object]" type="address" hash="0x789" fullhash="false" withname="true" notcopiable="false" withtokenname="true" xshash="false" unlink="false" loadcontract="false"></hash-link-stub><br>
@@ -325,7 +325,7 @@ exports[`ExplorerDexSettings.vue > Should display syncing dex 1`] = `
               </transition-group-stub>
               <!---->
             </div>
-          </div><strong>URL:</strong> <a href="//undefined/dex" target="_blank">https:///dex</a><br><strong>Router:</strong>
+          </div><strong>URL:</strong> <a href="//undefined/dex" target="_blank">http://undefined/dex</a><br><strong>Router:</strong>
           <hash-link-stub type="address" hash="0x123" fullhash="true" withname="false" notcopiable="false" withtokenname="false" xshash="false" unlink="false" loadcontract="false"></hash-link-stub><br><strong>Factory:</strong>
           <hash-link-stub type="address" hash="0x456" fullhash="true" withname="false" notcopiable="false" withtokenname="false" xshash="false" unlink="false" loadcontract="false"></hash-link-stub><br><strong>Wrapped Native Token:</strong>
           <hash-link-stub contract="[object Object]" type="address" hash="0x789" fullhash="false" withname="true" notcopiable="false" withtokenname="true" xshash="false" unlink="false" loadcontract="false"></hash-link-stub><br>
