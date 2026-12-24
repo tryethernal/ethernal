@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.46] - 2026-12-24
+### Fixed
+- A requested block range is remembered until all its blocks are stored, so an RPC outage or rate limit no longer loses part of it
+- Slow or rate-limited RPCs are retried without piling up jobs
+
 ## [5.19.45] - 2026-12-24
 ### Fixed
 - fix(api): bound page sizes and date ranges (#1488)
