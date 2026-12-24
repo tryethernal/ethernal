@@ -28,7 +28,9 @@ jest.mock('../../../models/index.js', () => ({
     SentryPipelineRun: require('./SentryPipelineRun').SentryPipelineRun,
     DemoDripSchedule: require('./DemoDripSchedule').DemoDripSchedule,
     RpcHealthCheck: require('./RpcHealthCheck').RpcHealthCheck,
+    BlockBackfill: require('./BlockBackfill').BlockBackfill,
     sequelize: {
+        query: jest.fn().mockResolvedValue([]),
         transaction: jest.fn(cb => cb()),
         literal: jest.fn(sql => sql)
     }
@@ -63,8 +65,10 @@ const { OpWithdrawal } = require('./OpWithdrawal');
 const { SentryPipelineRun } = require('./SentryPipelineRun');
 const { DemoDripSchedule } = require('./DemoDripSchedule');
 const { RpcHealthCheck } = require('./RpcHealthCheck');
+const { BlockBackfill } = require('./BlockBackfill');
 
 module.exports = {
+    BlockBackfill,
     Transaction,
     User,
     Workspace,

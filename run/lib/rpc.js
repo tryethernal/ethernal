@@ -17,6 +17,7 @@ const { withTimeout, sanitize, toWeiString } = require('../lib/utils');
 const abiChecker = require('../lib/contract');
 const rpcCapabilityCache = require('./rpcCapabilityCache');
 const { guardRpcUrl } = require('./ssrfGuard');
+const { classifyRpcError } = require('./syncHelpers');
 
 /** Module-level bytecode cache shared across Tracer instances (immutable data) */
 const bytecodeCache = new LRUCache({ max: 5000, ttl: 3600000 });
@@ -454,11 +455,12 @@ class ProviderConnector {
         } catch (error) {
             // Handle RPC provider limitations gracefully
 
-            // Rate limiting
-            if (error.error && error.error.code === -32005) {
+            // Rate limiting. Checked first: a rate-limit JSON error would otherwise
+            // be swallowed below as an unprocessable response.
+            if (classifyRpcError(error) === 'rateLimited') {
                 logger.warn('RPC rate limited during block fetch', {
                     blockNumber,
-                    error: error.error.message
+                    error: error.error ? error.error.message : error.message
                 });
                 throw new Error('Rate limited');
             }
@@ -517,6 +519,9 @@ class ProviderConnector {
             // reportRpcFailure and accrue toward the explorer auto-disable threshold
             // — wrapping them as TRANSIENT_RPC_ERROR (which syncHelpers explicitly
             // skips) would let a permanently broken RPC retry forever in silence.
+            if (classifyRpcError(error) === 'rateLimited')
+                throw new Error('Rate limited');
+
             const message = error && error.message ? error.message : '';
             const isFailedResponse = message.includes('failed response');
             const isMissingResponse = message.includes('missing response');

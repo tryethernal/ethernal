@@ -132,6 +132,15 @@ describe('bulkEnqueue', () => {
     });
 });
 
+describe('bulkEnqueue delays', () => {
+    it('Should pass on the delay of each job that has one', async () => {
+        await bulkEnqueue('blockSync', [{ name: 'a', data: {}, delay: 500 }, { name: 'b', data: {} }]);
+
+        const [[added]] = queues['blockSync'].addBulk.mock.calls;
+        expect(added.map(job => job.opts)).toEqual([{ priority: 10, jobId: 'a', delay: 500 }, { priority: 10, jobId: 'b' }]);
+    });
+});
+
 describe('enqueue cap enforcement', () => {
     it('skips cap check when queue is uncapped', async () => {
         queueCaps.getCap.mockReturnValue(Infinity);

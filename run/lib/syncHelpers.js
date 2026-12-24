@@ -4,9 +4,53 @@
  */
 
 const logger = require('./logger');
+const { Op } = require('sequelize');
 
 // Re-export the threshold constant for use in API responses
 const SYNC_FAILURE_THRESHOLD = 3;
+
+/** JSON-RPC error codes providers use to say "slow down" */
+const RATE_LIMIT_CODES = [-32005, -32016, -32029, -32097, 429];
+const RATE_LIMIT_MESSAGE = /rate.?limit|too many requests|request (rate |count )?limit|compute units|capacity limit|throttl/i;
+
+/**
+ * Tells an RPC that is slow or limiting us from one that is broken.
+ * ethers reports an HTTP 429 as "failed response" (its retries are exhausted), and a
+ * JSON-RPC error as "processing response error" with the node's error attached.
+ *
+ * @param {Error} error - Error thrown by an RPC call
+ * @returns {'rateLimited'|'timeout'|'failure'} What happened
+ */
+function classifyRpcError(error) {
+    const message = error.message || '';
+    const rpcError = error.error || {};
+
+    if (message === 'Rate limited' || message.startsWith('failed response') || error.status === 429
+        || RATE_LIMIT_CODES.includes(rpcError.code) || RATE_LIMIT_MESSAGE.test(rpcError.message || ''))
+        return 'rateLimited';
+
+    // TRANSIENT_RPC_ERROR is what a dropped, or silent, WebSocket connection fails its calls with
+    if (error.code === 'TIMEOUT' || error.code === 'TRANSIENT_RPC_ERROR' || message.startsWith('Timed out after'))
+        return 'timeout';
+
+    return 'failure';
+}
+
+/**
+ * Resets the consecutive failure count after a successful fetch. Updates the row
+ * directly, so no model hook runs.
+ *
+ * @param {Object} [explorer] - Explorer loaded with its syncFailedAttempts
+ * @returns {Promise<void>}
+ */
+async function resetRpcFailures(explorer) {
+    if (!explorer || !(explorer.syncFailedAttempts > 0))
+        return;
+
+    // Required here: rpc.js loads this module, and the models load rpc.js
+    const { Explorer } = require('../models');
+    await Explorer.update({ syncFailedAttempts: 0 }, { where: { id: explorer.id, syncFailedAttempts: { [Op.gt]: 0 } } });
+}
 
 /**
  * Report an RPC failure to the explorer and handle auto-disable logic.
@@ -21,7 +65,7 @@ const SYNC_FAILURE_THRESHOLD = 3;
  */
 async function reportRpcFailure(error, explorer, jobName, workspaceId) {
     // Don't count rate limiting, timeouts, or transient network errors as failures
-    if (error.message === 'Rate limited' || error.message.startsWith('Timed out after') || error.code === 'TRANSIENT_RPC_ERROR') {
+    if (classifyRpcError(error) !== 'failure' || error.code === 'TRANSIENT_RPC_ERROR') {
         return { shouldStop: false, message: null };
     }
 
@@ -56,6 +100,8 @@ async function reportRpcFailure(error, explorer, jobName, workspaceId) {
 }
 
 module.exports = {
+    classifyRpcError,
     reportRpcFailure,
+    resetRpcFailures,
     SYNC_FAILURE_THRESHOLD
 };

@@ -4,7 +4,8 @@ require('../mocks/lib/queue');
 require('../mocks/lib/firebase');
 require('../mocks/lib/transactions');
 require('../mocks/lib/logger');
-const { Transaction } = require('../mocks/models');
+const { Transaction, Explorer } = require('../mocks/models');
+const redis = require('../../lib/redis');
 
 const db = require('../../lib/firebase');
 const { ProviderConnector } = require('../../lib/rpc');
@@ -374,5 +375,51 @@ describe('receiptSync', () => {
                 }, 1, null, 1000, false);
                 done();
             });
+    });
+
+    const transactionWith = explorer => ({
+        id: 1,
+        hash: '0x123',
+        workspace: { id: 1, public: true, rpcServer: 'rpc', explorer: { stripeSubscription: {}, shouldSync: true, ...explorer } },
+        safeCreateReceipt: jest.fn()
+    });
+    const job = { opts: { priority: 1 }, data: { transactionId: 1, transactionHash: '0x123', workspaceId: 1 }};
+
+    it('Should re-enqueue after 5s without counting a failure on an ethers timeout', async () => {
+        const incrementSyncFailures = jest.fn();
+        jest.spyOn(Transaction, 'findOne').mockResolvedValueOnce(transactionWith({ incrementSyncFailures }));
+        ProviderConnector.mockImplementationOnce(() => ({
+            fetchTransactionReceipt: jest.fn().mockRejectedValueOnce({ message: 'timeout', code: 'TIMEOUT' })
+        }));
+
+        await receiptSync(job);
+
+        expect(enqueue).toHaveBeenCalledWith('receiptSync', expect.anything(), expect.anything(), 1, null, 5000, false);
+        expect(incrementSyncFailures).not.toHaveBeenCalled();
+    });
+
+    it('Should reset the failure count after a successful fetch', async () => {
+        Explorer.update = jest.fn();
+        jest.spyOn(Transaction, 'findOne').mockResolvedValueOnce(transactionWith({ id: 9, syncFailedAttempts: 1 }));
+        ProviderConnector.mockImplementationOnce(() => ({
+            fetchTransactionReceipt: jest.fn().mockResolvedValueOnce(null)
+        }));
+
+        await receiptSync(job);
+
+        expect(Explorer.update).toHaveBeenCalledWith({ syncFailedAttempts: 0 }, { where: expect.objectContaining({ id: 9 }) });
+    });
+
+    it('Should not call an RPC that another job is trying, and queue the receipt again', async () => {
+        jest.spyOn(Transaction, 'findOne').mockResolvedValueOnce(transactionWith({}));
+        redis.get.mockResolvedValueOnce('1');
+        redis.set.mockResolvedValueOnce(null);
+        const fetchTransactionReceipt = jest.fn();
+        ProviderConnector.mockImplementationOnce(() => ({ fetchTransactionReceipt }));
+
+        await receiptSync(job);
+
+        expect(fetchTransactionReceipt).not.toHaveBeenCalled();
+        expect(enqueue).toHaveBeenCalledWith('receiptSync', expect.anything(), expect.anything(), 1, null, 15000, false);
     });
 });

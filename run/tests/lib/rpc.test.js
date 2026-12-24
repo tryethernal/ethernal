@@ -407,3 +407,21 @@ describe('ProviderConnector raw reads keep wei amounts exact', () => {
         expect(receipts).toEqual([{ effectiveGasPrice: exactDecimal, gasUsed: 21000 }]);
     });
 });
+
+describe('ProviderConnector rate limits', () => {
+    const failingWith = error => {
+        const connector = new ProviderConnector('http://localhost:8545');
+        connector.blockProvider = { send: jest.fn().mockRejectedValue(error) };
+        connector.provider = { send: jest.fn().mockRejectedValue(error) };
+        return connector;
+    };
+    // How ethers reports a JSON-RPC error, and an HTTP 429 once its retries are spent
+    const jsonLimit = Object.assign(new Error('processing response error'), { error: { code: -32029, message: 'rate limit reached' } });
+    const http429 = Object.assign(new Error('failed response (code=SERVER_ERROR)'), { code: 'SERVER_ERROR' });
+
+    it.each([['a JSON rate limit error', jsonLimit], ['an HTTP 429', http429]])(
+        'Should report %s as rate limited for blocks and receipts, not drop it', async (_, error) => {
+            await expect(failingWith(error).fetchRawBlockWithTransactions(1)).rejects.toThrow('Rate limited');
+            await expect(failingWith(error).fetchTransactionReceipt('0xabc')).rejects.toThrow('Rate limited');
+        });
+});

@@ -1,7 +1,8 @@
 require('../mocks/lib/queue');
 require('../mocks/lib/firebase');
+const { Explorer } = require('../mocks/models');
 
-const { reportRpcFailure, SYNC_FAILURE_THRESHOLD } = require('../../lib/syncHelpers');
+const { classifyRpcError, reportRpcFailure, resetRpcFailures, SYNC_FAILURE_THRESHOLD } = require('../../lib/syncHelpers');
 
 describe('syncHelpers', () => {
     describe('SYNC_FAILURE_THRESHOLD', () => {
@@ -107,6 +108,54 @@ describe('syncHelpers', () => {
 
             expect(result.shouldStop).toBe(false);
             expect(result.message).toBeNull();
+        });
+    });
+
+    describe('classifyRpcError', () => {
+        const jsonError = (code, message) => Object.assign(new Error('processing response error'), { error: { code, message } });
+
+        it.each([
+            ['an HTTP 429, as ethers reports it', Object.assign(new Error('failed response (requestBody="{}", code=SERVER_ERROR)'), { code: 'SERVER_ERROR' })],
+            ['JSON code -32005', jsonError(-32005, 'limit exceeded')],
+            ['JSON code -32029', jsonError(-32029, 'slow down')],
+            ['a rate limit message under another code', jsonError(-32000, 'Your app has exceeded its compute units per second capacity')],
+            ['a too many requests message', jsonError(-32603, 'Too Many Requests')]
+        ])('Should see %s as rate limiting', (_, error) => {
+            expect(classifyRpcError(error)).toEqual('rateLimited');
+        });
+
+        it('Should see an ethers timeout as a timeout', () => {
+            expect(classifyRpcError(Object.assign(new Error('timeout (code=TIMEOUT)'), { code: 'TIMEOUT' }))).toEqual('timeout');
+        });
+
+        it('Should see a call on a dropped WebSocket connection as a timeout', () => {
+            expect(classifyRpcError(Object.assign(new Error('WebSocket connection closed'), { code: 'TRANSIENT_RPC_ERROR' }))).toEqual('timeout');
+        });
+
+        it.each([
+            ['HTTP 401', Object.assign(new Error('bad response (status=401)'), { code: 'SERVER_ERROR', status: 401 })],
+            ['HTTP 503', Object.assign(new Error('bad response (status=503)'), { code: 'SERVER_ERROR', status: 503 })],
+            ['a refused connection', Object.assign(new Error('missing response (serverError={"code":"ECONNREFUSED"})'), { code: 'SERVER_ERROR' })],
+            ['a block size limit', jsonError(-32603, 'block size limit exceeded')]
+        ])('Should see %s as a failure', (_, error) => {
+            expect(classifyRpcError(error)).toEqual('failure');
+        });
+    });
+
+    describe('resetRpcFailures', () => {
+        beforeEach(() => { Explorer.update = jest.fn(); });
+
+        it('Should reset a non zero failure count without loading the model', async () => {
+            await resetRpcFailures({ id: 1, syncFailedAttempts: 2 });
+
+            expect(Explorer.update).toHaveBeenCalledWith({ syncFailedAttempts: 0 }, { where: expect.objectContaining({ id: 1 }) });
+        });
+
+        it('Should not write when there is nothing to reset', async () => {
+            await resetRpcFailures({ id: 1, syncFailedAttempts: 0 });
+            await resetRpcFailures(null);
+
+            expect(Explorer.update).not.toHaveBeenCalled();
         });
     });
 });
