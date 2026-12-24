@@ -285,6 +285,25 @@ const checkLibraries = (libraries) => {
     return count;
 };
 
+/** Same bounds as for libraries: far above what a real project submits */
+const MAX_REMAPPINGS = 1000;
+const MAX_REMAPPING_LENGTH = 1000;
+
+/**
+ * Refuses anything that isn't a reasonably sized list of import remappings. Their syntax is checked by solc.
+ * @param {*} remappings - Submitted import remappings, as in standard JSON input ("prefix=target")
+ * @throws {Error} If it is not an array of strings, or there are too many or too long ones
+ * @private
+ */
+const checkRemappings = (remappings) => {
+    if (!Array.isArray(remappings) || remappings.some(remapping => typeof remapping != 'string'))
+        throw new Error('Invalid remappings: they must be an array of strings.');
+    if (remappings.length > MAX_REMAPPINGS)
+        throw new Error(`Too many remappings: the maximum is ${MAX_REMAPPINGS}.`);
+    if (remappings.some(remapping => remapping.length > MAX_REMAPPING_LENGTH))
+        throw new Error(`Remapping too long: the maximum is ${MAX_REMAPPING_LENGTH} characters.`);
+};
+
 /**
  * Links compiled codes with the submitted libraries, with the same rules as solc's linker (solc/linker linkBytecode):
  * same placeholders, address checks and precedence. That linker is not used, as it hashes every submitted name on each
@@ -398,7 +417,7 @@ const getUsedSources = (metadata, sources, imports) => {
  * metadata hash equals the deployment data) and the stored one is not.
  * @param {Object} db - Database interface (firebase.js)
  * @param {Object} payload - Verification payload
- * @param {Object} payload.code - Source code object with sources and optional libraries
+ * @param {Object} payload.code - Source code object with sources and optional libraries and import remappings
  * @param {string} payload.compilerVersion - Solidity compiler version (e.g., "v0.8.19+commit.7dd6d404")
  * @param {string} payload.contractAddress - Address of deployed contract
  * @param {string} [payload.constructorArguments] - ABI-encoded constructor arguments
@@ -421,6 +440,8 @@ module.exports = async function(db, payload, { signal } = {}) {
         throw new Error('Missing source code.');
 
     const hasLibraries = typeof code.libraries == 'object' && checkLibraries(code.libraries) > 0;
+    const remappings = code.remappings ?? [];
+    checkRemappings(remappings);
 
     const imports = payload.code.imports || {};
     const compilerVersion = payload.compilerVersion;
@@ -471,6 +492,8 @@ module.exports = async function(db, payload, { signal } = {}) {
     // If it's false, we don't want to set it at all
     if (viaIR === true)
         inputs['settings']['viaIR'] = true;
+    if (remappings.length)
+        inputs.settings.remappings = remappings;
 
     const { output: compiledCode, missingImports } = await solcCompiler.compile({
         version: compilerVersion, input: JSON.stringify(inputs), imports, signal

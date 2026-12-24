@@ -175,3 +175,16 @@ describe('processTransactionError', () => {
         expect(res).toEqual('Not allowed on private workspaces');
     });
 });
+describe('processTransactionError on a dropped connection', () => {
+    it('Should fail the job, to be retried, rather than store the drop as the transaction error', async () => {
+        const dropped = Object.assign(new Error('WebSocket connection closed'), { code: 'TRANSIENT_RPC_ERROR' });
+        getProvider.mockImplementationOnce(() => ({ call: jest.fn().mockRejectedValueOnce(dropped) }));
+        const transaction = { ...Transaction, receipt: { status: 0, ...Transaction }, workspace: { ...workspace, public: true } };
+        jest.spyOn(db, 'getTransactionForProcessing').mockResolvedValueOnce(transaction);
+        const store = jest.spyOn(db, 'storeFailedTransactionError');
+
+        await expect(processTransactionError({ data: { transactionId: 1 } })).rejects.toBe(dropped);
+
+        expect(store).not.toHaveBeenCalled();
+    });
+});

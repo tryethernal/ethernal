@@ -642,7 +642,7 @@ module.exports = (sequelize, DataTypes) => {
                 sanitizedOrderBy = `"t"."blockNumber" ${sanitizedOrder}, "t"."transactionIndex" ${sanitizedOrder}`;
                 break;
             case 'amount':
-                sanitizedOrderBy = '"tte"."amount"::numeric';
+                sanitizedOrderBy = `"tte"."amount"::numeric ${sanitizedOrder}`;
                 break;
             default:
                 sanitizedOrderBy = `"t"."timestamp" ${sanitizedOrder}, "t"."transactionIndex" ${sanitizedOrder}`;

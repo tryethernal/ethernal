@@ -27,7 +27,8 @@ const solidityStandardJsonInput = data => {
     const constructorArguments = data.constructorArguements;
     const code = {
         sources: source.sources,
-        libraries: source.settings.libraries
+        libraries: source.settings.libraries,
+        remappings: source.settings.remappings
     }
     const optimizer = source.settings.optimizer ? source.settings.optimizer.enabled : false;
     const runs = source.settings.optimizer ? source.settings.optimizer.runs : 0;
