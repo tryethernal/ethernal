@@ -1245,6 +1245,39 @@ describe(`Signed-in user in ${BASE_URL} routes`, () => {
                 done();
             });
     });
+
+    it('Should not let the caller pick the user nor more than 100 explorers per page', async () => {
+        jest.spyOn(db, 'getUserExplorers').mockResolvedValueOnce({ items: [], total: 0 });
+
+        await request.get(`${BASE_URL}?user[id]=2&uid=456&page=2&itemsPerPage=1000000`)
+            .send({ data: { user: { id: 3 }, uid: '789' } })
+            .expect(200);
+
+        expect(db.getUserExplorers).toHaveBeenCalledWith(1, '2', '100', undefined, undefined);
+    });
+
+    it('Should cap a page size sent in the request body', async () => {
+        jest.spyOn(db, 'getUserExplorers').mockResolvedValueOnce({ items: [], total: 0 });
+
+        await request.get(BASE_URL)
+            .send({ data: { itemsPerPage: 1000000 } })
+            .expect(200);
+
+        expect(db.getUserExplorers).toHaveBeenCalledWith(1, undefined, '100', undefined, undefined);
+    });
+
+    it('Should answer when the page or page size is malformed, in the query or in the body', async () => {
+        jest.spyOn(db, 'getUserExplorers').mockResolvedValue({ items: [], total: 0 });
+
+        await request.get(`${BASE_URL}?page[toString]=1&itemsPerPage[toString]=1`)
+            .expect(200);
+        await request.get(BASE_URL)
+            .send({ data: { page: { toString: '1' }, itemsPerPage: [{ toString: '1' }] } })
+            .expect(200);
+
+        expect(db.getUserExplorers).toHaveBeenNthCalledWith(1, 1, '1', '10', undefined, undefined);
+        expect(db.getUserExplorers).toHaveBeenNthCalledWith(2, 1, '1', '10', undefined, undefined);
+    });
 });
 
 describe(`GET ${BASE_URL}/plans`, () => {

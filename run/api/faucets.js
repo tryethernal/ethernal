@@ -25,6 +25,7 @@ const { ProviderConnector, WalletConnector } = require('../lib/rpc');
 const authMiddleware = require('../middlewares/auth');
 const workspaceAuth = require('../middlewares/workspaceAuth');
 const { managedError, unmanagedError } = require('../lib/errors');
+const { dateRange } = require('../lib/dateRange');
 
 /**
  * Tells whether the caller is the owner of a faucet. The owner is decided by who owns the faucet, not by which of
@@ -83,7 +84,7 @@ router.get('/:id/transactionHistory', workspaceAuth, async (req, res, next) => {
     }
 });
 
-router.get('/:id/tokenVolume', workspaceAuth, async (req, res, next) => {
+router.get('/:id/tokenVolume', workspaceAuth, dateRange, async (req, res, next) => {
     const data = req.query;
 
     try {
@@ -102,7 +103,7 @@ router.get('/:id/tokenVolume', workspaceAuth, async (req, res, next) => {
     }
 });
 
-router.get('/:id/requestVolume', workspaceAuth, async (req, res, next) => {
+router.get('/:id/requestVolume', workspaceAuth, dateRange, async (req, res, next) => {
     const data = req.query;
 
     try {

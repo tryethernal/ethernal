@@ -65,8 +65,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       - name: order
         in: query
         required: false
@@ -150,8 +151,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       - name: order
         in: query
         required: false
@@ -221,8 +223,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       - name: order
         in: query
         required: false
@@ -313,8 +316,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 20
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       responses:
         '200':
           description: Success
@@ -354,8 +358,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       - name: order
         in: query
         required: false
@@ -411,8 +416,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       responses:
         '200':
           description: Success
@@ -471,8 +477,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       - name: order
         in: query
         required: false
@@ -528,8 +535,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 50
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       responses:
         '200':
           description: Success
@@ -565,8 +573,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       - name: order
         in: query
         required: false
@@ -808,8 +817,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       - name: order
         in: query
         required: false
@@ -876,8 +886,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       responses:
         '200':
           description: Success
@@ -936,8 +947,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       - name: order
         in: query
         required: false
@@ -1016,8 +1028,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       - name: order
         in: query
         required: false
@@ -1109,8 +1122,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       - name: order
         in: query
         required: false
@@ -1202,8 +1216,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       - name: order
         in: query
         required: false
@@ -1469,8 +1484,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       - name: patterns
         in: query
         required: false
@@ -2194,8 +2210,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 50
-        description: Maximum number of rows.
+        description: Maximum number of rows. A larger value returns 100.
       responses:
         '200':
           description: Success
@@ -2239,8 +2256,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 50
-        description: Maximum number of rows.
+        description: Maximum number of rows. A larger value returns 100.
       responses:
         '200':
           description: Success
@@ -2622,8 +2640,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       - name: order
         in: query
         required: false
@@ -2699,8 +2718,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       - name: order
         in: query
         required: false
@@ -2753,8 +2773,9 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 100
           default: 10
-        description: Number of items per page.
+        description: Number of items per page. A larger value returns 100.
       - name: order
         in: query
         required: false
@@ -2808,7 +2829,8 @@ paths:
         schema:
           type: integer
           minimum: 1
-        description: Number of items per page. Required.
+          maximum: 100
+        description: Number of items per page. Required. A larger value returns 100.
       - name: order
         in: query
         required: true
@@ -2861,7 +2883,8 @@ paths:
         schema:
           type: integer
           minimum: 1
-        description: Number of items per page. Required.
+          maximum: 100
+        description: Number of items per page. Required. A larger value returns 100.
       - name: order
         in: query
         required: false
@@ -3430,8 +3453,9 @@ components:
       schema:
         type: integer
         minimum: 1
+        maximum: 100
         default: 10
-      description: Number of items per page.
+      description: Number of items per page. A larger value returns 100.
     Order:
       name: order
       in: query
@@ -3451,7 +3475,8 @@ components:
         format: date-time
         examples:
         - '1970-01-01T00:00:00.000Z'
-      description: Start of the range (ISO 8601). `1970-01-01` means "since the first indexed block".
+      description: Start of the range (ISO 8601). `1970-01-01` means "since the first indexed block", and so does
+        any date before `2015-07-30`. A future date is moved to the start of today (UTC). An invalid date answers 400.
     To:
       name: to
       in: query
@@ -3459,7 +3484,8 @@ components:
       schema:
         type: string
         format: date-time
-      description: End of the range (ISO 8601).
+      description: End of the range (ISO 8601). A future date is moved to the end of today (UTC). An invalid date
+        answers 400.
   responses:
     BadRequest:
       description: Invalid or missing parameters. Plain-text message.

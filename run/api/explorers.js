@@ -40,7 +40,7 @@ const { enqueue } = require('../lib/queue');
 const logger = require('../lib/logger');
 const { managedError, unmanagedError } = require('../lib/errors');
 const { Explorer } = require('../models');
-const { withTimeout, validateBNString, sanitize } = require('../lib/utils');
+const { withTimeout, validateBNString, sanitize, boundPaginationParams } = require('../lib/utils');
 const { bulkEnqueue } = require('../lib/queue');
 const PM2 = require('../lib/pm2');
 const db = require('../lib/firebase');
@@ -1493,7 +1493,10 @@ router.get('/:id', authMiddleware, async (req, res, next) => {
 });
 
 router.get('/', authMiddleware, async (req, res, next) => {
+    boundPaginationParams(req.query);
     const data = { ...req.body.data, ...req.query, user: req.body.data.user, uid: req.body.data.uid };
+    // The page size can also come from the request body, which the spread above lets through
+    boundPaginationParams(data);
 
     try {
         const explorers = await db.getUserExplorers(data.user.id, data.page, data.itemsPerPage, data.order, data.orderBy)

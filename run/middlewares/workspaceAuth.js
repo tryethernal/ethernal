@@ -6,12 +6,13 @@
 
 const { getAuth, connectAuthEmulator } = require('firebase-admin/auth');
 const db = require('../lib/firebase');
-const { sanitize, getEnv }  = require('../lib/utils');
+const { sanitize, getEnv, boundPaginationParams }  = require('../lib/utils');
 const { decrypt, decode, encode } = require('../lib/crypto');
 const logger = require('../lib/logger');
 const { resolvePublicExplorer, loadPublicWorkspace } = require('../lib/publicExplorer');
 
 module.exports = async (req, res, next) => {
+    boundPaginationParams(req.query);
     let firebaseUser = {};
     const pusherData =  sanitize({ socket_id: req.body.socket_id, channel_name: req.body.channel_name, firebaseAuthToken: req.body.firebaseAuthToken, firebaseUserId: req.body.firebaseUserId, workspace: req.body.workspace });
     const authorizationHeader = req.headers['authorization'];

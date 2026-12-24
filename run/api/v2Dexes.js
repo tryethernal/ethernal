@@ -14,6 +14,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../lib/firebase');
 const { getMaxV2DexPairsForTrial } = require('../lib/env');
+const { sanitizePagination } = require('../lib/utils');
 const { DexFactoryConnector } = require('../lib/rpc');
 const authMiddleware = require('../middlewares/auth');
 const { managedError, unmanagedError } = require('../lib/errors');
@@ -76,7 +77,7 @@ router.put('/:id/activate', authMiddleware, async (req, res, next) => {
 
 router.get('/:id/pairs', async (req, res, next) => {
     try {
-        const { page = 1, itemsPerPage = 10, order = 'DESC' } = req.query;
+        const { page, itemsPerPage, order } = sanitizePagination(req.query.page, req.query.itemsPerPage, req.query.order);
 
         const dex = await db.getExplorerV2Dex(req.params.id);
         if (!dex)

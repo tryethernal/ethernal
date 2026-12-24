@@ -1,5 +1,13 @@
 const db = require('../../lib/firebase');
 const { managedError, unmanagedError } = require('../../lib/errors');
+const { dateRange } = require('../../lib/dateRange');
+
+/**
+ * Runs a handler once the request's date range is normalised.
+ * @param {Function} handler - Express handler reading `from` and `to`
+ * @returns {Function} Express handler
+ */
+const withDateRange = handler => (req, res, next) => dateRange(req, res, () => handler(req, res, next));
 
 const holderHistory = async (req, res, next) => {
     const data = req.query;
@@ -57,4 +65,9 @@ const transfers = async (req, res, next) => {
     }
 };
 
-module.exports = { holderHistory, circulatingSupply, holders, transfers };
+module.exports = {
+    holderHistory: withDateRange(holderHistory),
+    circulatingSupply: withDateRange(circulatingSupply),
+    holders,
+    transfers
+};
