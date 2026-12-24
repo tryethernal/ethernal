@@ -182,6 +182,10 @@ function loadCurrentUser() {
                 migrateExplorer();
             else if (data.currentWorkspace)
                 initWorkspace({ ...data.currentWorkspace, firebaseUserId: data.firebaseUserId });
+            else if (envStore.isSelfHosted)
+                // The setup stopped before the explorer was created: /setup resumes on that step. Going to /auth
+                // would loop, as /auth sends a signed-in user back to the app.
+                window.location.assign('/setup');
             else {
                 // Logged in but no workspace — let them create one
                 userStore.updateUser({ onboarded: false, firebaseUserId: data.firebaseUserId });
