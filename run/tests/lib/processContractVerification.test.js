@@ -26,11 +26,6 @@ jest.mock('solc', () => ({
 }));
 const solc = require('solc');
 
-jest.mock('solc/linker', () => ({
-    linkBytecode: jest.fn().mockReturnValue('12341234123412341234123412341234abcd000100011110001')
-}));
-const linker = require('solc/linker');
-
 // The compiler runs in another process (see solcCompiler.test.js): here it is replaced by the solc mock above
 jest.mock('../../lib/solcCompiler', () => ({
     compile: jest.fn(({ version, input, imports }) => new Promise((resolve, reject) => {
@@ -271,7 +266,7 @@ describe('processContractVerification', () => {
     });
 
     it('Should link bytecode if libraries are passed', async () => {
-        jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x12341234123412341234123412341234abcd000100011110001' });
+        jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x12341234123412341234123412341234000100011110001' });
 
         const message = {
             compilerVersion: '1',
@@ -694,13 +689,11 @@ describe('processContractVerification', () => {
         });
 
         it('Should link libraries into the runtime bytecode', async () => {
-            // First call links the creation bytecode, second one the runtime bytecode
-            linker.linkBytecode.mockReturnValueOnce('6080604052').mockReturnValueOnce('1234123412341234abcd0001');
-            mockCompiledContract('6080604052', '1234__$placeholder$__1234');
-            mockOnChainCode('0x1234123412341234abcd0001');
+            const placeholder = '__MyLibrary'.padEnd(40, '_');
+            mockCompiledContract('6080604052', `1234${placeholder}1234`);
+            mockOnChainCode('0x1234' + 'abcd'.padStart(40, '0') + '1234');
 
             await expect(processContractVerification(db, baseMessage({ code: { sources: { source: 'source' }, libraries: { MyLibrary: '0xabcd' } } }))).resolves.toEqual({ verificationSucceded: true });
-            expect(linker.linkBytecode).toHaveBeenCalledWith('1234__$placeholder$__1234', { MyLibrary: '0xabcd' });
             expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, ADDRESS, expect.objectContaining({ libraries: { MyLibrary: '0xabcd' } }));
         });
 
