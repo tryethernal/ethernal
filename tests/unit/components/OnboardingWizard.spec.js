@@ -3,6 +3,7 @@
  */
 import OnboardingWizard from '@/components/OnboardingWizard.vue';
 import OnboardingExplorerLive from '@/components/OnboardingExplorerLive.vue';
+import OnboardingSignup from '@/components/OnboardingSignup.vue';
 import { useEnvStore } from '@/stores/env';
 
 vi.mock('vue-router', () => ({
@@ -152,6 +153,61 @@ describe('OnboardingWizard.vue explorer link', () => {
 
         expect(wrapper.find('.success-modal-explorer-link').exists()).toBe(false);
         expect(wrapper.find('.success-modal-content').text()).toContain('It needs a domain with wildcard DNS, or a custom domain added in Explorer Settings.');
+        wrapper.unmount();
+    });
+});
+
+describe('OnboardingWizard.vue last step', () => {
+    /**
+     * Mounts the wizard on the account step and reports a completed signup.
+     * @param {Object} options
+     * @param {boolean} options.selfHosted - Whether the app was built for a self-hosted install
+     * @param {string} [options.path] - "public" (explorer) or "private" (workspace)
+     * @returns {Promise<object>} The mounted wrapper
+     */
+    const signUp = async ({ selfHosted, path = 'public' }) => {
+        const pinia = createTestingPinia();
+        useEnvStore(pinia).isSelfHosted = selfHosted;
+        const wrapper = mount(OnboardingWizard, {
+            global: { plugins: [pinia], stubs: ['OnboardingSignup'], provide: { $pusher: { init: vi.fn() }}}
+        });
+        await flushPromises();
+        wrapper.vm.view = 'wizard';
+        wrapper.vm.selectedPath = path;
+        wrapper.vm.currentStep = 2;
+        await flushPromises();
+        wrapper.findComponent(OnboardingSignup).vm.$emit('signup-complete', {
+            token: 'token',
+            user: { id: 1 },
+            explorer: path === 'public' ? { id: 7, name: 'My Explorer', slug: 'my-explorer' } : undefined
+        });
+        await flushPromises();
+        return wrapper;
+    };
+
+    it('Should offer no plan on a self-hosted install and go straight to the success screen', async () => {
+        const wrapper = await signUp({ selfHosted: true });
+
+        expect(wrapper.findComponent(OnboardingExplorerLive).exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Choose a plan');
+        expect(wrapper.vm.showSuccessModal).toBe(true);
+        wrapper.unmount();
+    });
+
+    it('Should still offer the plans on the hosted service', async () => {
+        const wrapper = await signUp({ selfHosted: false });
+
+        expect(wrapper.findComponent(OnboardingExplorerLive).exists()).toBe(true);
+        expect(wrapper.text()).toContain('Choose a plan to unlock more features');
+        expect(wrapper.vm.showSuccessModal).toBe(false);
+        wrapper.unmount();
+    });
+
+    it('Should keep the workspace screen on a self-hosted private signup', async () => {
+        const wrapper = await signUp({ selfHosted: true, path: 'private' });
+
+        expect(wrapper.text()).toContain('Your workspace is ready.');
+        expect(wrapper.vm.showSuccessModal).toBe(false);
         wrapper.unmount();
     });
 });
