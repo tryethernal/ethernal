@@ -5,6 +5,7 @@
  * @module lib/blockRetry
  */
 
+const { randomBytes } = require('crypto');
 const redis = require('./redis');
 const { enqueue } = require('./queue');
 const queues = require('../queues');
@@ -48,7 +49,8 @@ async function enqueueBlockRetry(job, data, priority, delay) {
     if (await covers(previous, job.id, isBackfill))
         return alreadyPending;
 
-    const id = `blockSync-${data.workspaceId}-${data.blockNumber}-${Date.now()}`;
+    // Copies can fail in the same millisecond: sharing an ID, one would remove the other's retry as well as its own
+    const id = `blockSync-${data.workspaceId}-${data.blockNumber}-${Date.now()}-${randomBytes(4).toString('hex')}`;
     const added = await enqueue('blockSync', id, data, priority, null, delay, true);
     if (added === null)
         return added;

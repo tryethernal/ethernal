@@ -83,6 +83,31 @@ describe('one pending retry per missing block', () => {
         expect(pending.size).toEqual(1);
     });
 
+    it('Should keep retrying when a copy fails while the pending retry is running', async () => {
+        await request();
+        const [[id, data]] = pending;
+        pending.delete(id);
+        queue.getJobState.mockImplementation(async other => other === id ? 'active' : pending.has(other) ? 'delayed' : 'unknown');
+
+        await request();
+        expect(pending.size).toEqual(0);
+
+        await request(data, id);
+        expect(pending.size).toEqual(1);
+    });
+
+    it.each([
+        ['the backfill copy first', [{ backfill: { id: 7, windowPass: 3 } }, { source: 'cli-light' }]],
+        ['the live copy first', [{ source: 'cli-light' }, { backfill: { id: 7, windowPass: 3 } }]]
+    ])('Should keep the live retry when both copies fail in the same millisecond, %s', async (_label, requests) => {
+        const sameTime = jest.spyOn(Date, 'now').mockImplementation(() => 1000);
+
+        await Promise.all(requests.map(data => request(data)));
+        sameTime.mockImplementation(() => ++now);
+
+        expect([...pending.values()].map(data => data.source)).toEqual(['cli-light']);
+    });
+
     it('Should retry again once the earlier retry is gone', async () => {
         await request();
         pending.clear(); // removed from the queue without the block being stored
