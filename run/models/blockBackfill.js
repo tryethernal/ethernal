@@ -13,7 +13,7 @@
  * @property {Date|null} windowQueuedAt - When that window was queued
  * @property {number} queuedBlocks - Blocks queued during the current sweep
  * @property {number|null} queuedThrough - Last block counted in queuedBlocks
- * @property {number|null} firstQueuedBlock - First block queued during the current sweep
+ * @property {number|null} firstQueuedBlock - First block of the current sweep that was missing, or could still be deleted: the next sweep starts there
  * @property {number} missingBlocks - Blocks given up on in the current sweep
  * @property {number} sweeps - Sweeps of the range that still had blocks to queue
  * @property {number} stalls - Consecutive windows where nothing got stored

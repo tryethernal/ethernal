@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Block range backfills: windows, sweeps, stalls and restarts, with an in-memory row, blocks table and queues.
+ */
 require('../mocks/lib/queue');
 require('../mocks/lib/logger');
 require('../mocks/lib/queueCaps');
@@ -158,6 +161,7 @@ describe('backfill', () => {
 
     it('Should skip through stored blocks, at most 10 scans of 5000 numbers per pass', async () => {
         store(range(1, 60000));
+        jest.advanceTimersByTime(75 * MINUTE);
         createRow(1, 60000);
 
         await tick();
@@ -176,6 +180,24 @@ describe('backfill', () => {
         await tick();
         blockJobs = [];
         stored.delete(4);
+
+        await tick(75 * MINUTE);
+
+        expect(queuedNumbers()).toEqual([4]);
+    });
+
+    it.each([
+        ['nothing was missing', []],
+        ['a later block was missing', [8]]
+    ])('Should refetch a block that was already stored but deleted later, when %s', async (_label, missing) => {
+        store(range(1, 10).filter(n => !missing.includes(n)));
+        createRow(1, 10);
+        await tick();
+        store(missing);
+        await tick();
+        expect(row.status).toEqual('pending');
+        blockJobs = [];
+        stored.delete(4); // its receipts never came
 
         await tick(75 * MINUTE);
 

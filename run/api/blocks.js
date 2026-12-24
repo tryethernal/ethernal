@@ -22,8 +22,8 @@ const { managedError, unmanagedError } = require('../lib/errors');
 
 const router = express.Router();
 
-/** Largest number the block columns can hold */
-const MAX_BLOCK_NUMBER = 2147483647;
+/** Largest number the block columns can hold, less one: a finished backfill points at the block after its range */
+const MAX_BLOCK_NUMBER = 2147483646;
 
 router.get('/:number/transactions', workspaceAuthMiddleware, async (req, res, next) => {
     const data = { ...req.query, ...req.params };

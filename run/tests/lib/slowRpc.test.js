@@ -1,3 +1,6 @@
+/**
+ * @fileoverview One RPC request at a time after a timeout, until one succeeds.
+ */
 const redis = require('../../lib/redis');
 const { callSlowAware } = require('../../lib/slowRpc');
 

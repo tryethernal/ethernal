@@ -27,6 +27,8 @@ const MAX_STALLS = 10;
 /** Longer than the 60 minutes after which a block still missing receipts is deleted */
 const SWEEP_DELAY = 70 * MINUTE;
 const MAX_SWEEPS = 5;
+/** A block stored for less than this may still be deleted for missing receipts: those 60 minutes, and the 5 between two checks */
+const UNSETTLED_AGE = 65 * MINUTE;
 /** A pending row this long past its nextRunAt has lost its driver job */
 const DUE_GRACE = 2 * MINUTE;
 const MAX_DUE_BACKFILLS = 500;
@@ -253,7 +255,8 @@ async function createBackfill(workspaceId, from, to) {
  * @param {number} workspaceId
  * @param {number} from
  * @param {number} to
- * @returns {Promise<{missing: number[], newestStoredAt: number}>} Missing numbers, and when the latest stored block was created
+ * @returns {Promise<{missing: number[], newestStoredAt: number, firstUnsettled: number}>} Missing numbers, when the latest stored
+ * block was created, and the first stored block that may still be deleted (Infinity if none)
  */
 async function scanBlocks(workspaceId, from, to) {
     const blocks = await Block.findAll({
@@ -264,9 +267,15 @@ async function scanBlocks(workspaceId, from, to) {
 
     const stored = new Set();
     let newestStoredAt = 0;
+    let firstUnsettled = Infinity;
+    const settledBefore = Date.now() - UNSETTLED_AGE;
     for (const block of blocks) {
-        stored.add(Number(block.number));
-        newestStoredAt = Math.max(newestStoredAt, new Date(block.createdAt).getTime());
+        const number = Number(block.number);
+        const storedAt = new Date(block.createdAt).getTime();
+        stored.add(number);
+        newestStoredAt = Math.max(newestStoredAt, storedAt);
+        if (storedAt > settledBefore)
+            firstUnsettled = Math.min(firstUnsettled, number);
     }
 
     const missing = [];
@@ -274,7 +283,7 @@ async function scanBlocks(workspaceId, from, to) {
         if (!stored.has(number))
             missing.push(number);
 
-    return { missing, newestStoredAt };
+    return { missing, newestStoredAt, firstUnsettled };
 }
 
 /**
@@ -384,7 +393,12 @@ async function checkWindow(state, workspaceId, now) {
 async function openWindow(state, data, workspace, toBlock) {
     for (let scan = 0; scan < MAX_SCANS_PER_PASS && state.nextBlock <= toBlock; scan++) {
         const end = Math.min(state.nextBlock + SCAN_SIZE - 1, toBlock);
-        const { missing } = await scanBlocks(workspace.id, state.nextBlock, end);
+        const { missing, firstUnsettled } = await scanBlocks(workspace.id, state.nextBlock, end);
+
+        // The next sweep starts at the first block that was missing or could still be deleted
+        const recheckFrom = Math.min(missing.length ? missing[0] : Infinity, firstUnsettled);
+        if (state.firstQueuedBlock === null && recheckFrom !== Infinity)
+            state.firstQueuedBlock = recheckFrom;
 
         if (!missing.length) {
             state.nextBlock = end + 1;
@@ -401,8 +415,6 @@ async function openWindow(state, data, workspace, toBlock) {
         state.windowEnd = missing.length > size ? numbers[numbers.length - 1] : end;
         state.windowPass = data.pass;
         state.windowQueuedAt = state.lastProgressAt = new Date();
-        if (state.firstQueuedBlock === null)
-            state.firstQueuedBlock = numbers[0];
         // A window queued again must not count its blocks twice
         state.queuedBlocks += numbers.filter(number => state.queuedThrough === null || number > state.queuedThrough).length;
         state.queuedThrough = Math.max(state.queuedThrough || 0, state.windowEnd);
@@ -411,7 +423,7 @@ async function openWindow(state, data, workspace, toBlock) {
 }
 
 /**
- * The sweep reached the end of the range: done if it had nothing to queue, otherwise check again.
+ * The sweep reached the end of the range: done if every block was stored for good, otherwise check again.
  *
  * @param {Object} state - Row values, updated in place
  * @returns {number} How long to wait before the next pass, 0 if there is none
