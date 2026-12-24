@@ -8,6 +8,11 @@
 
 const ALLOWED_TAGS = ['a', 'span', 'img', 'b', 'strong', 'i', 'em', 'br', '#text'];
 
+/**
+ * Reads the protocol of an address.
+ * @param {string} value - Address to read
+ * @returns {string|null} Protocol with its colon, null if the address isn't absolute
+ */
 const protocolOf = (value) => {
     try {
         return new URL(value).protocol;
@@ -16,6 +21,11 @@ const protocolOf = (value) => {
     }
 };
 
+/**
+ * Checks that a value only holds digits.
+ * @param {string} value - Value to check
+ * @returns {boolean} Whether it does
+ */
 const isNumber = (value) => /^\d+$/.test(value);
 
 /** Attributes each element may carry, with the test their value must pass */
@@ -112,7 +122,7 @@ const getPurifier = () => {
  * @param {Object} [options]
  * @param {boolean} [options.allowMigrationLink=false] - Keep the demo banner's migration link attributes
  * @returns {string} Safe HTML, empty if the banner isn't a string
- * @throws {BannerTooLongError} If the banner is over the length limit
+ * @throws {BannerTooLongError} If the banner is over the length limit, before or after cleaning
  */
 const sanitizeBanner = (banner, { allowMigrationLink = false } = {}) => {
     if (typeof banner !== 'string')
@@ -125,12 +135,18 @@ const sanitizeBanner = (banner, { allowMigrationLink = false } = {}) => {
     const purify = getPurifier();
     migrationLinkAllowed = !!allowMigrationLink;
     // Unpaired surrogates become U+FFFD first: the parser behind jsdom throws on some of them
-    return purify.sanitize(Buffer.from(banner, 'utf8').toString('utf8'), {
+    const cleaned = purify.sanitize(Buffer.from(banner, 'utf8').toString('utf8'), {
         ALLOWED_TAGS,
         ALLOWED_ATTR,
         ALLOW_DATA_ATTR: false,
         ALLOW_ARIA_ATTR: false
     });
+
+    // Cleaning can lengthen a banner (& becomes &amp;): what is stored must pass this check when saved again
+    if (cleaned.length > MAX_BANNER_LENGTH)
+        throw new BannerTooLongError();
+
+    return cleaned;
 };
 
 module.exports = { sanitizeBanner, BannerTooLongError };

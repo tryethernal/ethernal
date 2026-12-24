@@ -94,6 +94,20 @@ describe('Explorer banner on save', () => {
         expect(written).toHaveLength(0);
     });
 
+    it('Should refuse a banner that cleaning makes too long', async () => {
+        await expect(save('& '.repeat(400))).rejects.toThrow(`The banner can't be longer than 2,000 characters.`);
+        expect(written).toHaveLength(0);
+    });
+
+    it('Should let other settings change once the longest banner is saved', async () => {
+        const banner = await save('&'.repeat(400));
+        expect(banner).toHaveLength(2000);
+
+        await storedExplorer({ themes: { banner } }).safeUpdateBranding({ logo: 'https://example.com/logo.png' });
+
+        expect(lastWrittenThemes()).toEqual({ banner, logo: 'https://example.com/logo.png' });
+    });
+
     it('Should not change a cleaned banner when it is saved again', async () => {
         const once = await save('Fish & chips < 5');
         const twice = await save(once, { themes: { banner: 'old' } });

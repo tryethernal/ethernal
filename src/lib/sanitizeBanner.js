@@ -9,6 +9,11 @@ import createDOMPurify from 'dompurify';
 
 const ALLOWED_TAGS = ['a', 'span', 'img', 'b', 'strong', 'i', 'em', 'br', '#text'];
 
+/**
+ * Reads the protocol of an address.
+ * @param {string} value - Address to read
+ * @returns {string|null} Protocol with its colon, null if the address isn't absolute
+ */
 const protocolOf = (value) => {
     try {
         return new URL(value).protocol;
@@ -17,6 +22,11 @@ const protocolOf = (value) => {
     }
 };
 
+/**
+ * Checks that a value only holds digits.
+ * @param {string} value - Value to check
+ * @returns {boolean} Whether it does
+ */
 const isNumber = (value) => /^\d+$/.test(value);
 
 /** Attributes each element may carry, with the test their value must pass */
