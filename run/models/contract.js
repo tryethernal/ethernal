@@ -363,7 +363,7 @@ module.exports = (sequelize, DataTypes) => {
      * @param {number} [page=1] - Page number
      * @param {number} [itemsPerPage=10] - Items per page, all of them if not positive
      * @param {string} [orderBy='id'] - Sort field; `id`, `timestamp` and `blockNumber` sort by block
-     * @param {string} [order='DESC'] - Sort direction
+     * @param {string} [order='DESC'] - Sort direction, also of the row id that breaks ties
      * @param {number} [fromBlock=0] - Lowest block to include
      * @returns {Promise<Array>} The token transfers
      */
@@ -412,7 +412,8 @@ module.exports = (sequelize, DataTypes) => {
             ],
             offset,
             limit: filteredItemPerPage,
-            order: [[...sanitizedOrderBy, order]]
+            // The id keeps the order inside a block stable, so that pages neither repeat nor skip rows
+            order: [[...sanitizedOrderBy, order], ['id', order]]
         })
     }
 
@@ -485,8 +486,9 @@ module.exports = (sequelize, DataTypes) => {
      * @param {string} [signature] - Event signature
      * @param {number} [page=1] - Page number
      * @param {number} [itemsPerPage=10] - Items per page
-     * @param {string} [orderBy='id'] - Sort field; `id`, `timestamp` and `blockNumber` sort by block
-     * @param {string} [order='DESC'] - Sort direction
+     * @param {string} [orderBy='id'] - Sort field; `id`, `timestamp` and `blockNumber` sort by the event's own
+     * block number, which the (workspaceId, address, blockNumber) index covers
+     * @param {string} [order='DESC'] - Sort direction, also of the row id that breaks ties
      * @returns {Promise<Array>} The logs
      */
     getFilteredLogs(signature, page = 1, itemsPerPage = 10, orderBy = 'id', order = 'DESC') {
@@ -495,7 +497,7 @@ module.exports = (sequelize, DataTypes) => {
             case 'id':
             case 'timestamp':
             case 'blockNumber':
-                sanitizedOrderBy = ['receipt', 'transaction', 'blockNumber'];
+                sanitizedOrderBy = ['blockNumber'];
                 break;
             default:
                 sanitizedOrderBy = [orderBy];
@@ -533,7 +535,7 @@ module.exports = (sequelize, DataTypes) => {
             where: where,
             offset: (page - 1) * itemsPerPage,
             limit: itemsPerPage,
-            order: [[...sanitizedOrderBy, order]]
+            order: [[...sanitizedOrderBy, order], ['id', order]]
         });
     }
 

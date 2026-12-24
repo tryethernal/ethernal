@@ -140,6 +140,8 @@ User (1) ──→ (M) Workspace ──→ (1) Explorer
 
 An ordinary table, not a TimescaleDB hypertable. No index on `timestamp` starts with `workspaceId`: sort an explorer's transactions by `blockNumber`, which gives the order in time.
 
+**Paging:** the public transaction, address and contract token transfer, and contract event lists add the row `id`, in the same direction, as last sort key. Several rows share a block, and without it pages repeat and skip rows.
+
 **Associations:** belongsTo Block, hasOne TransactionReceipt, hasMany TokenTransfer, hasMany TransactionLog, hasMany TransactionTraceStep
 
 ---
@@ -223,6 +225,10 @@ An ordinary table, not a TimescaleDB hypertable. Exclude the native-token placeh
 | `topics` | ARRAY | Event topics |
 | `data` | TEXT | Event data |
 | `raw` | JSON | Raw log data |
+
+**Indexes:** `(workspaceId, address)`, `(workspaceId, address, blockNumber)`
+
+A contract's events are listed by the log's own `blockNumber`, then `id`. Do not sort them through the receipt or the transaction: Postgres then reads every event of the contract before it can sort.
 
 ---
 

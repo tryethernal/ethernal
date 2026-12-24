@@ -2137,7 +2137,7 @@ module.exports = (sequelize, DataTypes) => {
      * @param {number} [page=1] - Page number
      * @param {number} [itemsPerPage=10] - Items per page
      * @param {string} [orderBy='id'] - Sort field; `id`, `timestamp` and `blockNumber` sort by block
-     * @param {string} [order='DESC'] - Sort direction
+     * @param {string} [order='DESC'] - Sort direction, also of the row id that breaks ties
      * @param {string[]} [tokenTypes=[]] - Token standards to restrict to
      * @returns {Promise<Array>} The token transfers
      * @throws {Error} If the address is missing
@@ -2201,7 +2201,7 @@ module.exports = (sequelize, DataTypes) => {
             attributes: ['id', 'src', 'dst', 'token', 'tokenId', [sequelize.cast(sequelize.col('"TokenTransfer".amount'), 'numeric'), 'amount']],
             offset: (page - 1) * itemsPerPage,
             limit: itemsPerPage,
-            order: [[...sanitizedOrderBy, order]]
+            order: [[...sanitizedOrderBy, order], ['id', order]]
         })
     }
 
@@ -2875,7 +2875,7 @@ module.exports = (sequelize, DataTypes) => {
      * Lists the workspace's transactions, optionally those of one address.
      * @param {number} [page=1] - Page number
      * @param {number} [itemsPerPage=10] - Items per page
-     * @param {string} [order='DESC'] - Sort direction
+     * @param {string} [order='DESC'] - Sort direction, also of the row id that breaks ties
      * @param {string} [orderBy='blockNumber'] - `blockNumber`, `from`, `to` or `hash`. Anything else,
      * `timestamp` included, sorts by block number: the order in time is the same and it is indexed per workspace.
      * @param {string} [address] - Sender or recipient
@@ -2894,7 +2894,7 @@ module.exports = (sequelize, DataTypes) => {
             where: where,
             offset: (page - 1) * itemsPerPage,
             limit: itemsPerPage,
-            order: [[sortColumn, order]],
+            order: [[sortColumn, order], ['id', order]],
             attributes: ['blockNumber', 'from', 'gasPrice', 'hash', 'methodDetails', 'data', 'timestamp', 'to', 'value', 'workspaceId', 'state'],
             include: [
                 {

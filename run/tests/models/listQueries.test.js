@@ -1,6 +1,7 @@
 /**
  * @fileoverview SQL of the default public lists: the joined transaction is filtered on the explorer and the
- * sort goes through its block number, so that the per-explorer indexes can be used. The real models are
+ * sort goes through a block number that a per-explorer index covers (the transaction's, or for events the
+ * event's own), with the row id as last sort key so that pages never overlap. The real models are
  * associated on an unconnected Sequelize instance and only the generated SQL is captured: nothing runs.
  * The rows themselves are compared against real Postgres outside the unit tests.
  */
@@ -50,21 +51,23 @@ const sqlOf = async list => {
     return typeof sql === 'string' ? sql : sql.query;
 };
 
+const TRANSACTION_JOIN = 'INNER JOIN "transactions" AS "transaction" ON "TokenTransfer"."transactionId" = "transaction"."id" AND "transaction"."workspaceId" = 7';
+
 const LISTS = {
     'address token transfers': {
-        list: orderBy => workspace.getFilteredAddressTokenTransfers(ADDRESS, 1, 10, orderBy, 'DESC'),
-        join: 'INNER JOIN "transactions" AS "transaction" ON "TokenTransfer"."transactionId" = "transaction"."id" AND "transaction"."workspaceId" = 7',
-        sort: 'ORDER BY "transaction"."blockNumber" DESC'
+        list: (orderBy, order = 'DESC') => workspace.getFilteredAddressTokenTransfers(ADDRESS, 1, 10, orderBy, order),
+        join: TRANSACTION_JOIN,
+        sort: order => `ORDER BY "transaction"."blockNumber" ${order}, "TokenTransfer"."id" ${order}`
     },
     'contract token transfers': {
-        list: orderBy => contract.getTokenTransfers(1, 10, orderBy, 'DESC'),
-        join: 'INNER JOIN "transactions" AS "transaction" ON "TokenTransfer"."transactionId" = "transaction"."id" AND "transaction"."workspaceId" = 7',
-        sort: 'ORDER BY "transaction"."blockNumber" DESC'
+        list: (orderBy, order = 'DESC') => contract.getTokenTransfers(1, 10, orderBy, order),
+        join: TRANSACTION_JOIN,
+        sort: order => `ORDER BY "transaction"."blockNumber" ${order}, "TokenTransfer"."id" ${order}`
     },
     'contract events': {
-        list: orderBy => contract.getFilteredLogs(null, 1, 10, orderBy, 'DESC'),
+        list: (orderBy, order = 'DESC') => contract.getFilteredLogs(null, 1, 10, orderBy, order),
         join: 'INNER JOIN "transactions" AS "receipt->transaction" ON "receipt"."transactionId" = "receipt->transaction"."id" AND "receipt->transaction"."workspaceId" = 7',
-        sort: 'ORDER BY "receipt->transaction"."blockNumber" DESC'
+        sort: order => `ORDER BY "TransactionLog"."blockNumber" ${order}, "TransactionLog"."id" ${order}`
     }
 };
 
@@ -73,8 +76,9 @@ describe.each(Object.entries(LISTS))('%s', (_, { list, join, sort }) => {
         expect(await sqlOf(() => list(undefined))).toContain(join);
     });
 
-    it.each([undefined, 'id', 'timestamp', 'blockNumber'])('sorts %s by the block of the transaction', async orderBy => {
-        expect(await sqlOf(() => list(orderBy))).toContain(sort);
+    it.each([undefined, 'id', 'timestamp', 'blockNumber'])('sorts %s by block number, then row id, both ways', async orderBy => {
+        expect(await sqlOf(() => list(orderBy, 'DESC'))).toContain(sort('DESC'));
+        expect(await sqlOf(() => list(orderBy, 'ASC'))).toContain(sort('ASC'));
     });
 });
 
@@ -84,6 +88,12 @@ describe('address token transfers', () => {
 
         expect(sql).toContain(`("TokenTransfer"."token" < '${NATIVE}' OR "TokenTransfer"."token" > '${NATIVE}')`);
         expect(sql).not.toContain('!=');
+    });
+
+    it('breaks the ties of another sort field with the row id', async () => {
+        const sql = await sqlOf(() => workspace.getFilteredAddressTokenTransfers(ADDRESS, 1, 10, 'src', 'ASC'));
+
+        expect(sql).toContain('ORDER BY "TokenTransfer"."src" ASC, "TokenTransfer"."id" ASC');
     });
 });
 
@@ -103,13 +113,20 @@ describe('contract events', () => {
 
         expect(sql).toContain('INNER JOIN "transaction_receipts" AS "receipt" ON "TransactionLog"."transactionReceiptId" = "receipt"."id"');
     });
+
+    it('breaks the ties of another sort field with the row id', async () => {
+        const sql = await sqlOf(() => contract.getFilteredLogs(null, 1, 10, 'logIndex', 'ASC'));
+
+        expect(sql).toContain('ORDER BY "TransactionLog"."logIndex" ASC, "TransactionLog"."id" ASC');
+    });
 });
 
 describe('transactions', () => {
-    const sorted = column => `ORDER BY "Transaction"."${column}" ASC`;
+    const sorted = (column, order = 'ASC') => `ORDER BY "Transaction"."${column}" ${order}, "Transaction"."id" ${order}`;
 
-    it.each(['blockNumber', 'from', 'to', 'hash'])('sorts by %s', async orderBy => {
+    it.each(['blockNumber', 'from', 'to', 'hash'])('sorts by %s, then row id, both ways', async orderBy => {
         expect(await sqlOf(() => workspace.getFilteredTransactions(1, 10, 'ASC', orderBy))).toContain(sorted(orderBy));
+        expect(await sqlOf(() => workspace.getFilteredTransactions(1, 10, 'DESC', orderBy))).toContain(sorted(orderBy, 'DESC'));
     });
 
     it.each(['timestamp', 'value', 'gasPrice', 'nope'])('sorts by block number when asked for %s', async orderBy => {
