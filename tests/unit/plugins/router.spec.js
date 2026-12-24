@@ -26,6 +26,7 @@ describe('router', () => {
         expect(server.getContract).toHaveBeenCalledWith('0x123');
         expect(wrapper.text()).toContain('Cool Cats');
         expect(wrapper.text()).not.toContain('No Contract Found');
+        wrapper.unmount();
     });
 
     it('Should keep the address when redirecting /contract/:address', async () => {
