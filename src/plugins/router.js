@@ -114,7 +114,7 @@ const routes = [
     { path: '/address/:hash/:tokenId', component: ERC721Token, props: true, beforeEnter: redirectIfLoggedOut },
     { path: '/token/:hash/:tokenId', component: ERC721Token, props: true, beforeEnter: redirectIfLoggedOut },
     { path: '/token/:address', component: TokenContract, props: true, beforeEnter: redirectIfLoggedOut },
-    { path: '/contract/:address', redirect: '/address/:address' },
+    { path: '/contract/:address', redirect: to => `/address/${to.params.address}` },
     { path: '/contracts', component: Contracts, props: true, beforeEnter: redirectIfLoggedOut },
     { path: '/verified-contracts', component: VerifiedContracts, beforeEnter: redirectIfLoggedOut },
     { path: '/tokens', component: Tokens, props: true, beforeEnter: redirectIfLoggedOut },

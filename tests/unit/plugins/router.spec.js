@@ -27,4 +27,10 @@ describe('router', () => {
         expect(wrapper.text()).toContain('Cool Cats');
         expect(wrapper.text()).not.toContain('No Contract Found');
     });
+
+    it('Should keep the address when redirecting /contract/:address', async () => {
+        await router.push('/contract/0x123?a=1#code');
+
+        expect(router.currentRoute.value.fullPath).toBe('/address/0x123?a=1#code');
+    });
 });
