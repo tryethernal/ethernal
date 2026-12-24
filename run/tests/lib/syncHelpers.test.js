@@ -2,6 +2,7 @@ require('../mocks/lib/queue');
 require('../mocks/lib/firebase');
 const { Explorer } = require('../mocks/models');
 
+const redis = require('../../lib/redis');
 const { classifyRpcError, reportRpcFailure, resetRpcFailures, SYNC_FAILURE_THRESHOLD } = require('../../lib/syncHelpers');
 
 describe('syncHelpers', () => {
@@ -12,6 +13,53 @@ describe('syncHelpers', () => {
     });
 
     describe('reportRpcFailure', () => {
+        /** Keys set with NX stay until their time to live is over */
+        const keys = new Map();
+        beforeEach(() => {
+            keys.clear();
+            jest.useFakeTimers();
+            redis.set.mockImplementation(async (key, value, ex, ttl, nx) => {
+                if (nx === 'NX' && keys.get(key) > Date.now()) return null;
+                keys.set(key, Date.now() + ttl * 1000);
+                return 'OK';
+            });
+        });
+        afterEach(() => jest.useRealTimers());
+
+        const refused = () => new Error('Connection refused');
+        const running = id => ({ id, shouldSync: true, incrementSyncFailures: jest.fn().mockResolvedValue({ disabled: false, attempts: 1 }) });
+
+        it('Should count 50 failures of requests in flight together once', async () => {
+            const explorer = running(1);
+
+            const results = await Promise.all(Array.from({ length: 50 }, () => reportRpcFailure(refused(), explorer, 'blockSync', 123)));
+
+            expect(explorer.incrementSyncFailures).toHaveBeenCalledTimes(1);
+            expect(results.every(result => !result.shouldStop)).toBe(true);
+        });
+
+        it('Should count again a minute later, not before', async () => {
+            const explorer = running(1);
+            await reportRpcFailure(refused(), explorer, 'blockSync', 123);
+
+            jest.advanceTimersByTime(59000);
+            await reportRpcFailure(refused(), explorer, 'receiptSync', 123);
+            expect(explorer.incrementSyncFailures).toHaveBeenCalledTimes(1);
+
+            jest.advanceTimersByTime(2000);
+            await reportRpcFailure(refused(), explorer, 'blockSync', 123);
+            expect(explorer.incrementSyncFailures).toHaveBeenCalledTimes(2);
+        });
+
+        it('Should count each explorer on its own', async () => {
+            const [first, second] = [running(1), running(2)];
+
+            await reportRpcFailure(refused(), first, 'blockSync', 123);
+            await reportRpcFailure(refused(), second, 'blockSync', 456);
+
+            expect(second.incrementSyncFailures).toHaveBeenCalledTimes(1);
+        });
+
         it('Should not count rate-limited errors as failures', async () => {
             const error = new Error('Rate limited');
             const explorer = {
