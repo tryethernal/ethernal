@@ -4,6 +4,7 @@
         :headers="headers"
         :loading="loading"
         :count="transferCount"
+        :withCount="!!tokenId"
         :noDataText="errorMessage"
         :address="address"
         @update:options="getTransfers"
@@ -24,7 +25,7 @@
 import { ref } from 'vue';
 import { inject } from 'vue';
 import TokenTransfers from './TokenTransfers.vue';
-import { timeoutMessage } from '@/lib/utils';
+import { timeoutMessage, estimateRowCount } from '@/lib/utils';
 
 const props = defineProps({
     address: {
@@ -84,7 +85,8 @@ const getTransfers = async ({ page, itemsPerPage, sortBy } = {}) => {
             );
 
         transfers.value = data.items || [];
-        transferCount.value = data.total || 0;
+        // The collection endpoint gives no total
+        transferCount.value = data.total || estimateRowCount(page, itemsPerPage, data.items?.length || 0);
     } catch (error) {
         console.error('Error fetching transfers:', error);
         errorMessage.value = timeoutMessage(error);

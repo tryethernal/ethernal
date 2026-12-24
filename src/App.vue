@@ -243,7 +243,9 @@ function authStateChanged(user) {
         console.log('redirecting to auth', envStore.mainDomain);
         return '/auth';
     }
-    if (currentPath == '/auth' && user) {
+    // A hosted user without a workspace stays on /auth, on the setup wizard: any other page sends them back to it
+    const needsSetup = user && !user.currentWorkspace && !envStore.isSelfHosted && !explorerToken.value && !justMigrated.value;
+    if (currentPath == '/auth' && user && !needsSetup) {
         const params = new URLSearchParams(window.location.search);
         ['next', 'apiToken', 'handoff', 'path'].forEach(key => params.delete(key));
         return window.location.origin + (params.get('next') || '/overview') + (params.toString() ? '?' + params.toString() : '');
