@@ -14,31 +14,42 @@ const quicknodeMiddleware = require('../middlewares/quicknode');
 
 const router = express.Router();
 
+/**
+ * Handles deprovision and deactivate: deletes the explorer (if any) of the endpoint's workspace, marks the
+ * workspace for deletion and enqueues the jobs that delete it. Every step can run again, so a retry after a
+ * failure finishes the removal.
+ * @param {Object} req - Express request, with `quicknode-id` and `endpoint-id` in the body
+ * @param {Object} res - Express response
+ * @returns {Promise<void>}
+ */
 const removeWorkspaceAndExplorer = async (req, res) => {
     try {
         const data = req.body;
         const { 'quicknode-id': quicknodeId, 'endpoint-id': quicknodeEndpointId } = data;
 
-        if (!quicknodeId || !quicknodeEndpointId)
+        // A list or object would widen the lookup to more than one endpoint
+        if (!quicknodeId || !quicknodeEndpointId || typeof quicknodeId === 'object' || typeof quicknodeEndpointId === 'object')
             throw new Error('Missing parameters.');
 
         const user = await db.findQuicknodeUser(quicknodeId);
         if (!user)
             return res.status(200).send({ status: 'success' });
 
-        const explorer = await db.findQuicknodeExplorer(quicknodeId, quicknodeEndpointId);
-        if (!explorer)
-            return res.status(200).send({ status: 'success' });
+        const workspaces = await db.findQuicknodeWorkspaces(quicknodeId, quicknodeEndpointId);
 
-        await db.deleteExplorerSubscription(user.id, explorer.id);
-        await db.deleteExplorer(user.id, explorer.id);
-        await db.markWorkspaceForDeletion(explorer.workspaceId);
-        await enqueue('workspaceReset', `workspaceReset-${explorer.workspaceId}`, {
-            workspaceId: explorer.workspaceId,
-            from: new Date(0),
-            to: new Date()
-        });
-        await enqueue('deleteWorkspace', `deleteWorkspace-${explorer.workspaceId}`, { workspaceId: explorer.workspaceId });
+        for (const { id: workspaceId, userId, explorer } of workspaces) {
+            if (explorer) {
+                await db.deleteExplorerSubscription(userId, explorer.id);
+                await db.deleteExplorer(userId, explorer.id);
+            }
+            await db.markWorkspaceForDeletion(userId, workspaceId);
+            await enqueue('workspaceReset', `workspaceReset-${workspaceId}`, {
+                workspaceId,
+                from: new Date(0),
+                to: new Date()
+            });
+            await enqueue('deleteWorkspace', `deleteWorkspace-${workspaceId}`, { workspaceId });
+        }
 
         res.status(200).send({ status: 'success' });
     } catch(error) {

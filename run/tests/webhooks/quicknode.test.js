@@ -19,101 +19,127 @@ const request = supertest(app);
 
 const BASE_URL = '/webhooks/quicknode';
 
-describe(`DELETE ${BASE_URL}/deprovision`, () => {
-    beforeEach(() => jest.clearAllMocks());
+describe.each(['deprovision', 'deactivate'])(`DELETE ${BASE_URL}/%s`, (action) => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        // Only reset what these tests set up: the other mocks (env, crypto, stripe) keep their values
+        [db.findQuicknodeUser, db.findQuicknodeWorkspaces, db.deleteExplorerSubscription, db.deleteExplorer, db.markWorkspaceForDeletion, enqueue]
+            .forEach(mock => mock.mockReset());
+        db.findQuicknodeUser.mockResolvedValue({ id: 7 });
+        db.findQuicknodeWorkspaces.mockResolvedValue([]);
+        enqueue.mockResolvedValue(true);
+    });
 
     const data = {
-        'quicknode-id': '123',
-        'endpoint-id': '123'
+        'quicknode-id': 'qn-user',
+        'endpoint-id': 'qn-endpoint'
     };
 
-    it('Should send success if no user', (done) => {
-        jest.spyOn(db, 'findQuicknodeUser').mockResolvedValueOnce(null);
-        request.delete(`${BASE_URL}/deprovision`)
-            .send(data)
-            .expect(200)
-            .then(({ body }) => {
-                expect(body).toEqual({ status: 'success' });
-                done();
-            });
-    });
+    const remove = (body = data) => request.delete(`${BASE_URL}/${action}`).send(body);
 
-    it('Should send success if no explorer', (done) => {
-        jest.spyOn(db, 'findQuicknodeUser').mockResolvedValueOnce({ id: 1 });
-        jest.spyOn(db, 'findQuicknodeExplorer').mockResolvedValueOnce(null);
-        request.delete(`${BASE_URL}/deprovision`)
-            .send(data)
-            .expect(200)
-            .then(({ body }) => {
-                expect(body).toEqual({ status: 'success' });
-                done();
-            });
-    });
-
-    it('Should delete everything and send success', (done) => {
-        jest.spyOn(db, 'findQuicknodeUser').mockResolvedValueOnce({ id: 1 });
-        jest.spyOn(db, 'findQuicknodeExplorer').mockResolvedValueOnce({ id: 1, workspaceId: 2 });
-        request.delete(`${BASE_URL}/deprovision`)
-            .send(data)
-            .expect(200)
-            .then(({ body }) => {
-                expect(db.deleteExplorerSubscription).toHaveBeenCalledWith(1, 1);
-                expect(db.deleteExplorer).toHaveBeenCalledWith(1, 1);
-                expect(db.markWorkspaceForDeletion).toHaveBeenCalledWith(2);
-                expect(enqueue).toHaveBeenCalledWith('workspaceReset', 'workspaceReset-2', expect.anything());
-                expect(enqueue).toHaveBeenCalledWith('deleteWorkspace', 'deleteWorkspace-2', { workspaceId: 2 });
-                expect(body).toEqual({ status: 'success' });
-                done();
-            });
-    });
-});
-
-describe(`DELETE ${BASE_URL}/deactivate`, () => {
-    beforeEach(() => jest.clearAllMocks());
-
-    const data = {
-        'quicknode-id': '123',
-        'endpoint-id': '123'
+    const expectNothingDeleted = () => {
+        expect(db.deleteExplorerSubscription).not.toHaveBeenCalled();
+        expect(db.deleteExplorer).not.toHaveBeenCalled();
+        expect(db.markWorkspaceForDeletion).not.toHaveBeenCalled();
+        expect(enqueue).not.toHaveBeenCalled();
     };
 
-    it('Should send success if no user', (done) => {
-        jest.spyOn(db, 'findQuicknodeUser').mockResolvedValueOnce(null);
-        request.delete(`${BASE_URL}/deactivate`)
-            .send(data)
-            .expect(200)
-            .then(({ body }) => {
-                expect(body).toEqual({ status: 'success' });
-                done();
-            });
+    const expectDeletionJobs = (workspaceId) => {
+        expect(enqueue).toHaveBeenCalledWith('workspaceReset', `workspaceReset-${workspaceId}`, { workspaceId, from: new Date(0), to: expect.any(Date) });
+        expect(enqueue).toHaveBeenCalledWith('deleteWorkspace', `deleteWorkspace-${workspaceId}`, { workspaceId });
+    };
+
+    it('Should send success if no user', async () => {
+        db.findQuicknodeUser.mockResolvedValue(null);
+
+        const { status, body } = await remove();
+
+        expect(status).toEqual(200);
+        expect(body).toEqual({ status: 'success' });
+        expectNothingDeleted();
     });
 
-    it('Should send success if no explorer', (done) => {
-        jest.spyOn(db, 'findQuicknodeUser').mockResolvedValueOnce({ id: 1 });
-        jest.spyOn(db, 'findQuicknodeExplorer').mockResolvedValueOnce(null);
-        request.delete(`${BASE_URL}/deactivate`)
-            .send(data)
-            .expect(200)
-            .then(({ body }) => {
-                expect(body).toEqual({ status: 'success' });
-                done();
-            });
+    it('Should send success if no workspace for this endpoint', async () => {
+        const { status, body } = await remove();
+
+        expect(status).toEqual(200);
+        expect(body).toEqual({ status: 'success' });
+        expectNothingDeleted();
     });
 
-    it('Should delete everything and send success', (done) => {
-        jest.spyOn(db, 'findQuicknodeUser').mockResolvedValueOnce({ id: 1 });
-        jest.spyOn(db, 'findQuicknodeExplorer').mockResolvedValueOnce({ id: 1, workspaceId: 2 });
-        request.delete(`${BASE_URL}/deactivate`)
-            .send(data)
-            .expect(200)
-            .then(({ body }) => {
-                expect(db.deleteExplorerSubscription).toHaveBeenCalledWith(1, 1);
-                expect(db.deleteExplorer).toHaveBeenCalledWith(1, 1);
-                expect(db.markWorkspaceForDeletion).toHaveBeenCalledWith(2);
-                expect(enqueue).toHaveBeenCalledWith('workspaceReset', 'workspaceReset-2', expect.anything());
-                expect(enqueue).toHaveBeenCalledWith('deleteWorkspace', 'deleteWorkspace-2', { workspaceId: 2 });
-                expect(body).toEqual({ status: 'success' });
-                done();
-            });
+    it('Should delete the explorer and the workspace of this endpoint', async () => {
+        db.findQuicknodeWorkspaces.mockResolvedValue([{ id: 2, userId: 7, explorer: { id: 3 } }]);
+
+        const { status, body } = await remove();
+
+        expect(status).toEqual(200);
+        expect(body).toEqual({ status: 'success' });
+        expect(db.findQuicknodeWorkspaces.mock.calls).toEqual([['qn-user', 'qn-endpoint']]);
+        expect(db.deleteExplorerSubscription.mock.calls).toEqual([[7, 3]]);
+        expect(db.deleteExplorer.mock.calls).toEqual([[7, 3]]);
+        expect(db.markWorkspaceForDeletion.mock.calls).toEqual([[7, 2]]);
+        expect(enqueue).toHaveBeenCalledTimes(2);
+        expectDeletionJobs(2);
+    });
+
+    it('Should delete a workspace that has no explorer', async () => {
+        db.findQuicknodeWorkspaces.mockResolvedValue([{ id: 2, userId: 7, explorer: null }]);
+
+        const { status } = await remove();
+
+        expect(status).toEqual(200);
+        expect(db.deleteExplorer).not.toHaveBeenCalled();
+        expect(db.markWorkspaceForDeletion.mock.calls).toEqual([[7, 2]]);
+        expectDeletionJobs(2);
+    });
+
+    it('Should delete every workspace of this endpoint, including one left over from a reset', async () => {
+        db.findQuicknodeWorkspaces.mockResolvedValue([
+            { id: 2, userId: 7, explorer: null },
+            { id: 4, userId: 7, explorer: { id: 3 } }
+        ]);
+
+        await remove();
+
+        expect(db.markWorkspaceForDeletion.mock.calls).toEqual([[7, 2], [7, 4]]);
+        expect(db.deleteExplorer.mock.calls).toEqual([[7, 3]]);
+        expectDeletionJobs(2);
+        expectDeletionJobs(4);
+    });
+
+    it.each([
+        ['deleting the subscription', () => db.deleteExplorerSubscription],
+        ['deleting the explorer', () => db.deleteExplorer],
+        ['marking the workspace', () => db.markWorkspaceForDeletion],
+        ['enqueuing the reset', () => enqueue]
+    ])('Should finish on retry after a failure while %s', async (_, failingStep) => {
+        db.findQuicknodeWorkspaces.mockResolvedValue([{ id: 2, userId: 7, explorer: { id: 3 } }]);
+        failingStep().mockRejectedValueOnce(new Error('Step failed'));
+
+        const first = await remove();
+        const retry = await remove();
+
+        expect(first.status).toEqual(401);
+        expect(first.text).toEqual('Step failed');
+        expect(retry.status).toEqual(200);
+        expect(db.markWorkspaceForDeletion).toHaveBeenLastCalledWith(7, 2);
+        expectDeletionJobs(2);
+    });
+
+    it.each([
+        ['missing endpoint id', { 'quicknode-id': 'qn-user' }],
+        ['missing quicknode id', { 'endpoint-id': 'qn-endpoint' }],
+        ['empty endpoint id', Object.assign({}, data, { 'endpoint-id': '' })],
+        ['empty quicknode id', Object.assign({}, data, { 'quicknode-id': '' })],
+        ['list of endpoint ids', Object.assign({}, data, { 'endpoint-id': ['qn-endpoint', 'other'] })],
+        ['list of quicknode ids', Object.assign({}, data, { 'quicknode-id': ['qn-user', 'other'] })]
+    ])('Should not look up or delete anything with a %s', async (_, body) => {
+        const { status, text } = await remove(body);
+
+        expect(status).toEqual(401);
+        expect(text).toEqual('Missing parameters.');
+        expect(db.findQuicknodeWorkspaces).not.toHaveBeenCalled();
+        expectNothingDeleted();
     });
 });
 

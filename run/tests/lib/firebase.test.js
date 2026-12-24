@@ -1470,6 +1470,32 @@ describe('markWorkspaceForDeletion', () => {
     });
 });
 
+describe('findQuicknodeWorkspaces', () => {
+    it.each([
+        [undefined, 'endpoint'],
+        ['', 'endpoint'],
+        ['user', undefined],
+        ['user', '']
+    ])('Should throw without querying when the ids are %p and %p', (qnId, qnEndpointId) => {
+        const findAll = jest.spyOn(Workspace, 'findAll');
+
+        expect(() => db.findQuicknodeWorkspaces(qnId, qnEndpointId)).toThrow('Missing parameter');
+        expect(findAll).not.toHaveBeenCalled();
+    });
+
+    it('Should match on both ids, including workspaces already pending deletion', async () => {
+        const findAll = jest.spyOn(Workspace, 'findAll').mockResolvedValueOnce([{ id: 1 }]);
+
+        const workspaces = await db.findQuicknodeWorkspaces('user', 'endpoint');
+
+        expect(workspaces).toEqual([{ id: 1 }]);
+        expect(findAll).toHaveBeenCalledWith({
+            where: { qnEndpointId: 'endpoint', '$user.qnId$': 'user' },
+            include: ['explorer', 'user']
+        });
+    });
+});
+
 describe('updateQuicknodeSubscription', () => {
     it('Should throw an error if no explorer', (done) => {
         jest.spyOn(Explorer, 'findOne').mockResolvedValueOnce(null);
