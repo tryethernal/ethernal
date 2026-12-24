@@ -142,9 +142,8 @@ const getTransactions = ({ page, itemsPerPage, sortBy }) => {
         if (data.total)
             transactionCount.value = data.total;
         else
-            transactionCount.value = data.items.length == currentOptions.value.itemsPerPage ?
-                (currentOptions.value.page * data.items.length) + 1 :
-                currentOptions.value.page * data.items.length;
+            // Without a total, a full page means there may be a next one
+            transactionCount.value = (page - 1) * itemsPerPage + data.items.length + (data.items.length == itemsPerPage ? 1 : 0);
 
         emit('listUpdated');
     })
