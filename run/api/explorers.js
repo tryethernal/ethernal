@@ -1079,7 +1079,7 @@ router.post('/:id/cryptoSubscription', [authMiddleware, stripeMiddleware], async
 router.delete('/:id', authMiddleware, async (req, res, next) => {
     const data = { ...req.body.data, ...req.query, user: req.body.data.user, uid: req.body.data.uid };
 
-    logger.error('Deleting explorer', { location: 'delete.api.explorers', data });
+    logger.error('Deleting explorer', { location: 'delete.api.explorers', userId: data.user.id, explorerId: req.params.id });
 
     try {
         const explorer = await db.getExplorerById(data.user.id, req.params.id);
@@ -1112,7 +1112,8 @@ router.delete('/:id', authMiddleware, async (req, res, next) => {
 
         await db.deleteExplorer(data.user.id, explorer.id);
 
-        if (data.deleteWorkspace)
+        // The workspace and its data are kept unless the caller asks otherwise (query values are strings)
+        if (String(data.deleteWorkspace) === 'true') {
             await db.markWorkspaceForDeletion(data.user.id, explorer.workspaceId);
             await enqueue('workspaceReset', `workspaceReset-${explorer.workspaceId}`, {
                 workspaceId: explorer.workspaceId,
@@ -1122,6 +1123,7 @@ router.delete('/:id', authMiddleware, async (req, res, next) => {
             await enqueue('deleteWorkspace', `deleteWorkspace-${explorer.workspaceId}`, {
                 workspaceId: explorer.workspaceId
             });
+        }
 
         res.sendStatus(200);
     } catch(error) {
