@@ -363,7 +363,7 @@
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">Can I migrate from Etherscan to Ethernal?</h3>
-                        <p class="faq-a">If you have your own chain, point Ethernal at the same RPC endpoint. It re-indexes automatically. For public Etherscan-indexed chains, Ethernal connects via your RPC URL independently. No manual data migration is required.</p>
+                        <p class="faq-a">If you have your own chain, point Ethernal at the same RPC endpoint and it starts indexing new blocks. On an established chain, older blocks are not loaded by default. You can request them through the API. For public Etherscan-indexed chains, Ethernal connects via your RPC URL independently. No manual data migration is required.</p>
                     </div>
                 </div>
             </section>
@@ -483,7 +483,7 @@ useHead({
                     { "@type": "Question", "name": "Can I self-host Etherscan?", "acceptedAnswer": { "@type": "Answer", "text": "No. Etherscan is closed-source and proprietary. Ethernal (MIT license) and Blockscout (source-available) are the main self-hostable alternatives for EVM chains." } },
                     { "@type": "Question", "name": "Does Ethernal have Etherscan-compatible APIs?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Ethernal provides Etherscan-compatible REST API endpoints. Existing tooling built for the Etherscan API format works with Ethernal out of the box." } },
                     { "@type": "Question", "name": "What happened with Etherscan and Snowtrace?", "acceptedAnswer": { "@type": "Answer", "text": "In 2023, Avalanche's Etherscan-powered explorer (Snowtrace) was discontinued, partly due to high EaaS costs. This highlighted the vendor lock-in risk of relying on closed-source explorer infrastructure." } },
-                    { "@type": "Question", "name": "Can I migrate from Etherscan to Ethernal?", "acceptedAnswer": { "@type": "Answer", "text": "If you have your own chain, point Ethernal at the same RPC endpoint. It re-indexes automatically. For public Etherscan-indexed chains, Ethernal connects via your RPC URL independently." } }
+                    { "@type": "Question", "name": "Can I migrate from Etherscan to Ethernal?", "acceptedAnswer": { "@type": "Answer", "text": "If you have your own chain, point Ethernal at the same RPC endpoint and it starts indexing new blocks. On an established chain, older blocks are not loaded by default. You can request them through the API. For public Etherscan-indexed chains, Ethernal connects via your RPC URL independently." } }
                 ]
             })
         }

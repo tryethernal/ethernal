@@ -229,7 +229,7 @@
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">Can I migrate from Routescan to Ethernal?</h3>
-                        <p class="faq-a">Yes. Point Ethernal at the same RPC endpoint your chain uses. Ethernal re-indexes historical data automatically. There is no manual data migration required.</p>
+                        <p class="faq-a">Yes. Point Ethernal at the same RPC endpoint your chain uses and it starts indexing new blocks. On an established chain, older blocks are not loaded by default. You can request them through the API.</p>
                     </div>
                     <div class="faq-item">
                         <h3 class="faq-q">Does Routescan support self-hosting?</h3>
@@ -339,7 +339,7 @@ useHead({
                 "@type": "FAQPage",
                 "mainEntity": [
                     { "@type": "Question", "name": "Is Routescan open source?", "acceptedAnswer": { "@type": "Answer", "text": "No. Routescan is closed-source. You cannot self-host, fork, or audit the code. Ethernal is MIT licensed with full source on GitHub." } },
-                    { "@type": "Question", "name": "Can I migrate from Routescan to Ethernal?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Point Ethernal at the same RPC endpoint your chain uses. Ethernal re-indexes historical data automatically. There is no manual data migration required." } },
+                    { "@type": "Question", "name": "Can I migrate from Routescan to Ethernal?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Point Ethernal at the same RPC endpoint your chain uses and it starts indexing new blocks. On an established chain, older blocks are not loaded by default. You can request them through the API." } },
                     { "@type": "Question", "name": "Does Routescan support self-hosting?", "acceptedAnswer": { "@type": "Answer", "text": "No. Routescan is a managed service only. If you need to run the explorer on your own infrastructure, Ethernal (MIT license) and Blockscout (source-available) both support self-hosting." } },
                     { "@type": "Question", "name": "How does pricing compare?", "acceptedAnswer": { "@type": "Answer", "text": "Routescan uses contact-sales pricing for its EaaS. Ethernal has published tiers: $0 self-hosted, $0 Starter (hosted), $150/mo Team, $500/mo App Chain." } }
                 ]

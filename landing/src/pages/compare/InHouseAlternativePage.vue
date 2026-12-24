@@ -113,7 +113,7 @@
                         <strong style="color: var(--text-primary);">Build in-house:</strong> 3-6 months for an MVP. 12+ months to reach feature parity with existing explorers. Every EVM upgrade (Cancun, Pectra, Glamsterdam) requires engineering work to support new transaction types, opcodes, and protocol changes.
                     </p>
                     <p>
-                        <strong style="color: var(--text-primary);">Use Ethernal:</strong> Under 5 minutes from an RPC URL. Self-hosted via Docker or instant on hosted plans. Historical data syncs automatically in the background.
+                        <strong style="color: var(--text-primary);">Use Ethernal:</strong> Under 5 minutes from an RPC URL. Self-hosted via Docker or instant on hosted plans. It starts indexing new blocks. On an established chain, older blocks are not loaded by default. You can request them through the API.
                     </p>
                     <p class="bottom-line">
                         <strong>Bottom line:</strong> Building makes sense if you need capabilities no existing explorer provides. Otherwise, you are rebuilding what already exists.
