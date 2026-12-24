@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Row counts and page buttons of the lists whose API gives no total.
+ */
 import AccountList from '@/components/AccountList.vue';
 import AddressTokenTransfers from '@/components/AddressTokenTransfers.vue';
 import AddressTraceSteps from '@/components/AddressTraceSteps.vue';
@@ -70,21 +73,20 @@ describe.each(lists)('%s row count without a total', (_, component, method, [tab
     });
 });
 
-// Pages asked for when going next twice then previous once. The first two lists are sent back by the table
-// itself; the other two ignore that while they are still loading, so the visitor uses the previous button.
 const pastTheEnd = [
-    ['AccountList', AccountList, 'getWorkspaceFilteredNativeAccounts', [1, 2, 3, 2, 1]],
-    ['BlockList', BlockList, 'getBlocks', [1, 2, 3, 2, 1]],
-    ['AddressTokenTransfers', AddressTokenTransfers, 'getAddressTokenTransfers', [1, 2, 3, 1], { address: '0x123' }],
-    ['TransactionsList', TransactionsList, 'getTransactions', [1, 2, 3, 1]]
+    ['AccountList', AccountList, 'getWorkspaceFilteredNativeAccounts'],
+    ['BlockList', BlockList, 'getBlocks'],
+    ['AddressTokenTransfers', AddressTokenTransfers, 'getAddressTokenTransfers', { address: '0x123' }],
+    ['TransactionsList', TransactionsList, 'getTransactions'],
+    ['WorkspaceTokenTransfer', WorkspaceTokenTransfer, 'getWorkspaceTokenTransfers'],
+    ['WorkspaceNFTTransfer', WorkspaceNFTTransfer, 'getWorkspaceTokenTransfers']
 ];
 
-describe.each(pastTheEnd)('%s on an empty page past the end', (_, component, method, pages, props = {}) => {
-    it('lets the visitor go back', async () => {
+describe.each(pastTheEnd)('%s on an empty page past the end', (_, component, method, props = {}) => {
+    it.each([1, 2])('goes back to the last page after %i full page(s)', async (fullPages) => {
         const fetchRows = vi.spyOn(server, method).mockReset().mockImplementation((...args) => {
-            const { page, itemsPerPage } = args.find(arg => arg?.page);
-            // Exactly two full pages
-            const items = page < 3 ? Array.from({ length: itemsPerPage }, (_, i) => row(page * 100 + i)) : [];
+            const { page } = args.find(arg => arg?.page);
+            const items = page <= fullPages ? Array.from({ length: 10 }, (_, i) => row(page * 100 + i)) : [];
             return Promise.resolve({ data: { items } });
         });
         const wrapper = mount(component, { props, global: { stubs: ['Hash-Link', 'Method-Details-Chip', 'BaseChipGroup'] } });
@@ -94,11 +96,12 @@ describe.each(pastTheEnd)('%s on an empty page past the end', (_, component, met
         };
         await flushPromises();
 
-        await click('Next page');
-        await click('Next page');
+        for (let page = 1; page <= fullPages; page++)
+            await click('Next page');
+        expect(wrapper.findAll('.v-data-table-rows-no-data')).toHaveLength(1);
         await click('Previous page');
 
-        expect(fetchRows.mock.calls.map(call => call.find(arg => arg?.page).page)).toEqual(pages);
+        expect(fetchRows.mock.calls.map(call => call.find(arg => arg?.page).page)).toEqual(fullPages == 1 ? [1, 2, 1] : [1, 2, 3, 2]);
         expect(wrapper.findAll('tbody tr')).toHaveLength(10);
     });
 });

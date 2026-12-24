@@ -286,10 +286,12 @@ export const timeoutMessage = error => error?.response?.status === 503 ? 'This t
 
 /**
  * Row count for a list whose API gives no total: the rows of the earlier pages and of this one, plus one
- * when the page is full so that there is a next page.
+ * when the page is full so that there is a next page. An empty page past the end counts one row too: the
+ * table would otherwise leave it by itself, which lists ignore while they are loading.
  * @param {number} page - Current page, starting at 1
  * @param {number} itemsPerPage - Page size
  * @param {number} rows - Number of rows on the current page
  * @returns {number} The estimated row count
  */
-export const estimateRowCount = (page, itemsPerPage, rows) => (page - 1) * itemsPerPage + rows + (rows == itemsPerPage ? 1 : 0);
+export const estimateRowCount = (page, itemsPerPage, rows) =>
+    (page - 1) * itemsPerPage + rows + (rows == itemsPerPage || (rows == 0 && page > 1) ? 1 : 0);

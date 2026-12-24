@@ -85,7 +85,7 @@ describe('estimateRowCount', () => {
         ['allows a next page after a full one', 1, 10, 10, 11],
         ['counts the earlier pages', 3, 10, 3, 23],
         ['allows a next page after a later full one', 3, 25, 25, 76],
-        ['keeps the earlier pages on an empty page past the end', 3, 10, 0, 20]
+        ['stays on an empty page past the end', 3, 10, 0, 21]
     ])('%s', (_, page, itemsPerPage, rows, count) => {
         expect(estimateRowCount(page, itemsPerPage, rows)).toEqual(count);
     });
