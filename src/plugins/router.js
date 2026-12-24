@@ -19,7 +19,6 @@ import Settings from '../components/Settings.vue';
 import Overview from '../components/Overview.vue';
 import ERC721Token from '../components/ERC721Token.vue';
 import ERC721Collections from '../components/ERC721Collections.vue';
-import ERC721Collection from '../components/ERC721Collection.vue';
 import ExplorerStatus from '../components/ExplorerStatus.vue';
 import Explorers from '../components/Explorers.vue';
 import Explorer from '../components/Explorer.vue';
@@ -120,7 +119,7 @@ const routes = [
     { path: '/verified-contracts', component: VerifiedContracts, beforeEnter: redirectIfLoggedOut },
     { path: '/tokens', component: Tokens, props: true, beforeEnter: redirectIfLoggedOut },
     { path: '/nfts', component: ERC721Collections, props: true, beforeEnter: redirectIfLoggedOut },
-    { path: '/nft/:address', component: ERC721Collection, props: true, beforeEnter: redirectIfLoggedOut },
+    { path: '/nft/:address', component: TokenContract, props: true, beforeEnter: redirectIfLoggedOut },
     { path: '/settings', component: Settings, props: true, beforeEnter: redirectIfLoggedOut },
     { path: '/analytics', component: ExplorerAnalytics, props: true, beforeEnter: redirectIfLoggedOut },
     { path: '/explorers', component: Explorers, props: true, beforeEnter: redirectIfLoggedOut },
