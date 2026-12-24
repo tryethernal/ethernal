@@ -207,7 +207,7 @@ const rows = [
         setup: 'Docker 20.10+ and Docker Compose. Runs Postgres, Redis, the backend, a proxy and several microservices',
         data: 'On your machine, in the Postgres container',
         anvil: 'Ships an anvil.yml compose config. On Linux, run the node on 0.0.0.0 instead of 127.0.0.1',
-        price: 'Self-host from the open source repo. Hosted options are separate'
+        price: 'Self-host from the source-available repo. Hosted options are separate'
     },
     {
         name: 'ethui explorer',

@@ -96,7 +96,7 @@ const guide = {
     related: [
         { to: '/guides/create-block-explorer', icon: 'mdi-book-open-variant', title: 'How to Create a Block Explorer', desc: 'Compare building, self-hosting and hosted Ethernal' },
         { to: '/build-vs-buy-block-explorer', icon: 'mdi-scale-balance', title: 'Build vs Buy', desc: 'Cost and timeline of building an explorer yourself' },
-        { to: '/blockscout-alternative', icon: 'mdi-swap-horizontal', title: 'Ethernal vs Blockscout', desc: 'Two open-source explorers compared on setup and runtime' },
+        { to: '/blockscout-alternative', icon: 'mdi-swap-horizontal', title: 'Ethernal vs Blockscout', desc: 'Two self-hostable explorers compared on setup and runtime' },
         { to: '/launch-block-explorer', icon: 'mdi-rocket-launch-outline', title: 'Block Explorer Hosting', desc: 'Skip the servers and let Ethernal run it for you' }
     ],
     cta: { label: 'Prefer hosted? Create a free explorer' },
