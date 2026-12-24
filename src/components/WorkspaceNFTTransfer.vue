@@ -7,7 +7,7 @@
                 <TokenTransfers
                     :transfers="transfers"
                     :withCount="false"
-                    noDataText="No NFT transfers found."
+                    :noDataText="errorMessage || 'No NFT transfers found.'"
                     :headers="headers"
                     :loading="loading"
                     :count="count"
@@ -21,6 +21,7 @@
 <script setup>
 import { ref, inject, shallowRef } from 'vue';
 import TokenTransfers from './TokenTransfers.vue';
+import { timeoutMessage } from '@/lib/utils';
 
 // Inject server instance
 const $server = inject('$server');
@@ -29,6 +30,7 @@ const $server = inject('$server');
 const transfers = ref([]);
 const loading = ref(false);
 const count = ref(0);
+const errorMessage = ref();
 
 // Define table headers
 const headers = shallowRef([
@@ -61,6 +63,8 @@ const fetchTransfers = (options = defaultOptions) => {
         tokenTypes: ['erc721', 'erc1155']
     };
 
+    errorMessage.value = undefined;
+
     $server.getWorkspaceTokenTransfers(params)
         .then(({ data }) => {
             transfers.value = data.items;
@@ -70,6 +74,9 @@ const fetchTransfers = (options = defaultOptions) => {
         })
         .catch(error => {
             console.error('Error fetching NFT transfers:', error);
+            errorMessage.value = timeoutMessage(error);
+            if (errorMessage.value)
+                transfers.value = [];
         })
         .finally(() => {
             loading.value = false;

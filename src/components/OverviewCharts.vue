@@ -10,6 +10,7 @@
                 :title="'Transaction Volume'"
                 :xLabels="charts.transactionVolume.xLabels"
                 :data="charts.transactionVolume.data"
+                :errorMessage="charts.transactionVolume.errorMessage"
                 :tooltipUnit="'transaction'"
                 :index="0"
             />
@@ -18,6 +19,7 @@
                 :title="'Active Wallets Count'"
                 :xLabels="charts.uniqueWalletCount.xLabels"
                 :data="charts.uniqueWalletCount.data"
+                :errorMessage="charts.uniqueWalletCount.errorMessage"
                 :tooltipUnit="'wallet'"
                 :index="4"
             />
@@ -29,6 +31,7 @@
 import { ref, onMounted, inject } from 'vue';
 import LineChart from './LineChart.vue';
 import BaseChipGroup from './base/BaseChipGroup.vue';
+import { timeoutMessage } from '@/lib/utils';
 
 // Inject server
 const $server = inject('$server');
@@ -51,7 +54,12 @@ const getTransactionVolume = () => {
                 data: data.map(t => parseInt(t.count))
             };
         })
-        .catch(console.log);
+        .catch(error => {
+            console.log(error);
+            const errorMessage = timeoutMessage(error);
+            if (errorMessage)
+                charts.value.transactionVolume = { errorMessage };
+        });
 };
 
 const getWalletVolume = () => {
@@ -62,7 +70,12 @@ const getWalletVolume = () => {
                 data: data.map(t => parseInt(t.count))
             };
         })
-        .catch(console.log);
+        .catch(error => {
+            console.log(error);
+            const errorMessage = timeoutMessage(error);
+            if (errorMessage)
+                charts.value.uniqueWalletCount = { errorMessage };
+        });
 };
 
 // Lifecycle hooks

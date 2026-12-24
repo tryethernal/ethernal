@@ -2502,6 +2502,22 @@ describe('getAddressTokenTransfers', () => {
     });
 });
 
+describe.each([
+    ['getAddressTransactions', 'getFilteredTransactions', 'countTransactions', db => db.getAddressTransactions(1, '0x123', 1, 10, 'DESC', 'blockNumber', 'false')],
+    ['getAddressTokenTransfers', 'getFilteredAddressTokenTransfers', 'countAddressTokenTransfers', db => db.getAddressTokenTransfers(1, '0x123', 1, 10, 'id', 'DESC', [], 'false')]
+])('%s without a count', (_, list, count, read) => {
+    it('returns the rows and does not count them', async () => {
+        const workspace = {
+            [list]: jest.fn().mockResolvedValueOnce([{ toJSON: () => ({ hash: '0x123' }) }]),
+            [count]: jest.fn()
+        };
+        jest.spyOn(Workspace, 'findByPk').mockResolvedValueOnce(workspace);
+
+        await expect(read(db)).resolves.toEqual({ items: [{ hash: '0x123' }], total: undefined });
+        expect(workspace[count]).not.toHaveBeenCalled();
+    });
+});
+
 describe('getAddressTransactionStats', () => {
     it('Should throw an error if workspace does not exist', async () => {
         jest.spyOn(Workspace, 'findByPk').mockResolvedValueOnce(null);

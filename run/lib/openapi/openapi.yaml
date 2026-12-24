@@ -100,6 +100,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500': &id004
           $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Timeout'
   /blocks/{number}:
     get:
       operationId: getBlock
@@ -208,6 +210,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /transactions:
     get:
       operationId: listTransactions
@@ -242,7 +246,8 @@ paths:
         schema:
           type: string
           default: blockNumber
-        description: Transaction field to sort by.
+        description: Sort field (`blockNumber`, `from`, `to` or `hash`). Any other value, `timestamp` included, sorts by
+          block number. Rows of the same block are then ordered by id, in the same direction.
       - name: withCount
         in: query
         required: false
@@ -267,13 +272,15 @@ paths:
                       $ref: '#/components/schemas/TransactionListItem'
                   total:
                     type: integer
-                    description: Total number of records.
+                    description: Total number of records. Omitted when `withCount=false`, or when counting takes too long.
                 required:
                 - items
         '400': *id001
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /transactions/{hash}:
     get:
       operationId: getTransaction
@@ -341,6 +348,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /transactions/{hash}/tokenTransfers:
     get:
       operationId: listTransactionTokenTransfers
@@ -399,6 +408,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /transactions/{hash}/tokenBalanceChanges:
     get:
       operationId: listTransactionTokenBalanceChanges
@@ -432,6 +443,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /transactions/{hash}/traceSteps:
     get:
       operationId: listTransactionTraceSteps
@@ -496,7 +509,18 @@ paths:
         schema:
           type: string
           default: blockNumber
-        description: Transaction field to sort by.
+        description: Sort field (`blockNumber`, `from`, `to` or `hash`). Any other value, `timestamp` included, sorts by
+          block number. Rows of the same block are then ordered by id, in the same direction.
+      - name: withCount
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+          default: 'true'
+        description: Set to `false` to skip computing `total` (the field is then omitted).
       responses:
         '200':
           description: Success
@@ -511,13 +535,15 @@ paths:
                       $ref: '#/components/schemas/TransactionListItem'
                   total:
                     type: integer
-                    description: Total number of records.
+                    description: Total number of records. Omitted when `withCount=false`, or when counting takes too long.
                 required:
                 - items
         '400': *id001
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /addresses/{address}/internalTransactions:
     get:
       operationId: listAddressInternalTransactions
@@ -556,6 +582,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /addresses/{address}/tokenTransfers:
     get:
       operationId: listAddressTokenTransfers
@@ -592,7 +620,8 @@ paths:
         schema:
           type: string
           default: id
-        description: Sort field (`timestamp`, `transactionHash`, `blockNumber`, `amount`, or a token transfer field).
+        description: Sort field. `id` (default), `timestamp` and `blockNumber` sort by the block of the transaction;
+          also `amount` or a token transfer field. Rows with the same value are ordered by id, in the same direction.
       - name: tokenTypes
         in: query
         required: false
@@ -605,6 +634,16 @@ paths:
             - erc721
             - erc1155
         description: Restrict to these token standards. Send as `tokenTypes[]=erc20`.
+      - name: withCount
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+          default: 'true'
+        description: Set to `false` to skip computing `total` (the field is then omitted).
       responses:
         '200':
           description: Success
@@ -619,13 +658,15 @@ paths:
                       $ref: '#/components/schemas/AddressTokenTransfer'
                   total:
                     type: integer
-                    description: Total number of records.
+                    description: Total number of records. Omitted when `withCount=false`, or when counting takes too long.
                 required:
                 - items
         '400': *id001
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /addresses/{address}/balances:
     get:
       operationId: listAddressTokenBalances
@@ -742,6 +783,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /addresses/{address}/tokenTransferHistory:
     get:
       operationId: getAddressTokenTransferHistory
@@ -771,6 +814,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /addresses/{address}/spentTransactionFeeHistory:
     get:
       operationId: getAddressSpentTransactionFeeHistory
@@ -802,6 +847,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /contracts:
     get:
       operationId: listContracts
@@ -966,7 +1013,8 @@ paths:
         schema:
           type: string
           default: id
-        description: Sort field (`timestamp`, `blockNumber` or a log field).
+        description: Sort field. `id` (default), `timestamp` and `blockNumber` sort by the block number of the log; also a
+          log field. Rows with the same value are ordered by id, in the same direction.
       - name: signature
         in: query
         required: false
@@ -991,6 +1039,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /contracts/{address}/stats:
     get:
       operationId: getContractStats
@@ -1105,6 +1155,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /contracts/{address}/transfers:
     get:
       operationId: listTokenTransfers
@@ -1141,7 +1193,8 @@ paths:
         schema:
           type: string
           default: id
-        description: Sort field (`timestamp`, `transactionHash`, `blockNumber`, `amount` or a token transfer field).
+        description: Sort field. `id` (default), `timestamp` and `blockNumber` sort by the block of the transaction;
+          also `amount` or a token transfer field. Rows with the same value are ordered by id, in the same direction.
       - name: fromBlock
         in: query
         required: false
@@ -1168,6 +1221,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /contracts/{address}/circulatingSupply:
     get:
       operationId: getTokenCirculatingSupply
@@ -1200,6 +1255,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /erc721Collections/{address}/tokens:
     get:
       operationId: listErc721Tokens
@@ -1706,6 +1763,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /stats/blockSizeHistory:
     get:
       operationId: getBlockSizeHistory
@@ -1732,6 +1791,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /stats/blockTimeHistory:
     get:
       operationId: getBlockTimeHistory
@@ -1758,6 +1819,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /stats/transactions:
     get:
       operationId: getTransactionVolume
@@ -1788,6 +1851,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /stats/tokenTransferVolume:
     get:
       operationId: getTokenTransferVolume
@@ -1830,6 +1895,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /stats/uniqueWalletCount:
     get:
       operationId: getUniqueWalletCount
@@ -1856,6 +1923,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /stats/cumulativeWalletCount:
     get:
       operationId: getCumulativeWalletCount
@@ -1882,6 +1951,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /stats/deployedContractCount:
     get:
       operationId: getDeployedContractCount
@@ -1908,6 +1979,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /stats/cumulativeDeployedContractCount:
     get:
       operationId: getCumulativeDeployedContractCount
@@ -1934,6 +2007,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /stats/averageGasPrice:
     get:
       operationId: getAverageGasPrice
@@ -1960,6 +2035,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /stats/averageTransactionFee:
     get:
       operationId: getAverageTransactionFee
@@ -1986,6 +2063,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /stats/txCount24h:
     get:
       operationId: getTxCount24h
@@ -2136,6 +2215,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /gas/limitHistory:
     get:
       operationId: getGasLimitHistory
@@ -2162,6 +2243,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /gas/utilizationRatioHistory:
     get:
       operationId: getGasUtilizationRatioHistory
@@ -2188,6 +2271,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /gas/consumers:
     get:
       operationId: listGasConsumers
@@ -2234,6 +2319,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /gas/spenders:
     get:
       operationId: listGasSpenders
@@ -2280,6 +2367,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /opBatches:
     get:
       operationId: listOpBatches
@@ -2393,6 +2482,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /opBatches/{batchIndex}/blocks:
     get:
       operationId: listOpBatchBlocks
@@ -2425,6 +2516,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /opDeposits:
     get:
       operationId: listOpDeposits
@@ -2757,6 +2850,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /orbitBatches/{batchNumber}/blocks:
     get:
       operationId: listOrbitBatchBlocks
@@ -2806,6 +2901,8 @@ paths:
         '401': *id002
         '404': *id003
         '500': *id004
+        '503':
+          $ref: '#/components/responses/Timeout'
   /orbitDeposits:
     get:
       operationId: listOrbitDeposits
@@ -3505,6 +3602,12 @@ components:
           schema: *id014
     ServerError:
       description: Unexpected error, including some "not found" conditions of detail routes (message in the body).
+      content:
+        text/plain:
+          schema: *id014
+    Timeout:
+      description: The read took too long and was stopped (15 seconds for lists, 30 seconds for date charts). Try
+        again. Plain-text message.
       content:
         text/plain:
           schema: *id014

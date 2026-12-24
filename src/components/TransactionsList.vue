@@ -11,7 +11,7 @@
         :hide-default-footer="dense"
         :hide-default-header="dense"
         :row-props="rowClasses"
-        no-data-text="No transactions indexed yet"
+        :no-data-text="errorMessage || 'No transactions indexed yet'"
         last-icon=""
         first-icon=""
         :items-per-page-options="[
@@ -94,7 +94,7 @@ import HashLink from './HashLink.vue';
 import MethodDetailsChip from './MethodDetailsChip.vue';
 
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
-import { getGasPriceFromTransaction } from '@/lib/utils';
+import { getGasPriceFromTransaction, timeoutMessage } from '@/lib/utils';
 
 const props = defineProps({
     currentAddress: String,
@@ -116,6 +116,7 @@ const currentOptions = ref({ page: 1, itemsPerPage: 10, sortBy: [{ key: 'timesta
 const transactions = shallowRef([]);
 const transactionCount = ref(0);
 const loading = ref(false);
+const errorMessage = ref();
 const lastUpdatedAt = ref(0);
 let pusherUnsubscribe = ref(null);
 const headers = shallowRef([]);
@@ -133,6 +134,7 @@ const getTransactions = ({ page, itemsPerPage, sortBy }) => {
 
     currentOptions.value = { page, itemsPerPage, sortBy };
 
+    errorMessage.value = undefined;
     const query = getQuery(page, itemsPerPage, sortBy);
 
     query.then(({ data }) => {
@@ -140,13 +142,17 @@ const getTransactions = ({ page, itemsPerPage, sortBy }) => {
         if (data.total)
             transactionCount.value = data.total;
         else
-            transactionCount.value = data.items.length == currentOptions.value.itemsPerPage ?
-                (currentOptions.value.page * data.items.length) + 1 :
-                currentOptions.value.page * data.items.length;
+            // Without a total, a full page means there may be a next one
+            transactionCount.value = (page - 1) * itemsPerPage + data.items.length + (data.items.length == itemsPerPage ? 1 : 0);
 
         emit('listUpdated');
     })
-    .catch(console.log)
+    .catch(error => {
+        console.log(error);
+        errorMessage.value = timeoutMessage(error);
+        if (errorMessage.value)
+            transactions.value = [];
+    })
     .finally(() => loading.value = false);
 };
 
@@ -207,7 +213,7 @@ onMounted(() => {
             { title: 'Mined On', key: 'timestamp' },
             { title: 'From', key: 'from' },
             { title: 'To', key: 'to' },
-            { title: 'Value', key: 'value' },
+            { title: 'Value', key: 'value', sortable: false },
             { title: 'Fee', key: 'fee', sortable: false }
         ];
 

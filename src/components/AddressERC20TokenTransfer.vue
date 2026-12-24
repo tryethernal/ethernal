@@ -5,6 +5,7 @@
         :loading="loading"
         :sort-by="currentOptions.sortBy"
         :count="count"
+        :noDataText="errorMessage"
         @pagination="getTransfers"
         @update:options="getTransfers"
     />
@@ -21,6 +22,7 @@
 <script setup>
 import { ref, inject, onMounted } from 'vue';
 import TokenTransfers from './TokenTransfers.vue';
+import { timeoutMessage } from '@/lib/utils';
 
 // Props
 const props = defineProps({
@@ -37,6 +39,7 @@ const $server = inject('$server');
 // Reactive state
 const loading = ref(true);
 const transfers = ref([]);
+const errorMessage = ref();
 const currentOptions = ref({
     page: 1,
     itemsPerPage: 10,
@@ -57,6 +60,7 @@ const headers = [
 // Methods
 const getTransfers = ({ page, itemsPerPage, sortBy } = currentOptions.value) => {
     loading.value = true;
+    errorMessage.value = undefined;
 
     $server.getTokenTransfers(props.address, {
         page: page || currentOptions.value.page,
@@ -74,7 +78,12 @@ const getTransfers = ({ page, itemsPerPage, sortBy } = currentOptions.value) => 
             sortBy: sortBy || currentOptions.value.sortBy
         };
     })
-    .catch(error => console.error('Error fetching token transfers:', error))
+    .catch(error => {
+        console.error('Error fetching token transfers:', error);
+        errorMessage.value = timeoutMessage(error);
+        if (errorMessage.value)
+            transfers.value = [];
+    })
     .finally(() => loading.value = false);
 };
 

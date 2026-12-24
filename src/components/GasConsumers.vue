@@ -12,6 +12,7 @@
         </v-card-title>
         <v-card-text>
             <v-data-table :items="gasConsumers" :headers="headers" :loading="loading"
+                :no-data-text="errorMessage"
                 :must-sort="true"
                 :sort-by="[{ key: 'percentUsed', order: 'desc' }]"
                 :items-per-page-options="[
@@ -43,7 +44,7 @@
 import { inject, ref, onMounted, watch, computed } from 'vue';
 import { ethers } from 'ethers';
 import { useTheme } from 'vuetify';
-import { getBestContrastingColor } from '../lib/utils';
+import { getBestContrastingColor, timeoutMessage } from '../lib/utils';
 
 import HashLink from './HashLink.vue';
 
@@ -55,6 +56,7 @@ const fromWei = inject('$fromWei');
 const intervalInHours = ref("24");
 const gasConsumers = ref([]);
 const loading = ref(true);
+const errorMessage = ref();
 
 const headers = [
     { title: 'Address', key: 'to' },
@@ -69,8 +71,15 @@ const headers = [
 
 const getLatestGasConsumers = () => {
     loading.value = true;
+    errorMessage.value = undefined;
     server.getLatestGasConsumers(intervalInHours.value)
         .then(response => gasConsumers.value = response.data)
+        .catch(error => {
+            errorMessage.value = timeoutMessage(error);
+            if (!errorMessage.value)
+                throw error;
+            gasConsumers.value = [];
+        })
         .finally(() => loading.value = false);
 }
 

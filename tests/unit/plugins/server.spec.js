@@ -85,6 +85,12 @@ describe('server plugin credentials', () => {
             expect(config.params.page).toEqual(1);
         });
 
+        it('Should send withCount with the transactions of an address', async () => {
+            await $server.getAddressTransactions('0xabc', { page: 1 }, false);
+
+            expect(sent().params.withCount).toEqual(false);
+        });
+
         it('Should claim a faucet without Bearer token, user id nor workspace name', async () => {
             await $server.requestFaucetToken(5, '0xabc');
 

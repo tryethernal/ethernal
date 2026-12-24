@@ -138,6 +138,10 @@ User (1) ──→ (M) Workspace ──→ (1) Explorer
 
 **Indexes:** `hash`, `from`, `to`, `(workspaceId, state, blockNumber)`
 
+An ordinary table, not a TimescaleDB hypertable. No index on `timestamp` starts with `workspaceId`: sort an explorer's transactions by `blockNumber`, which gives the order in time.
+
+**Paging:** the public transaction, address and contract token transfer, and contract event lists add the row `id`, in the same direction, as last sort key. Several rows share a block, and without it pages repeat and skip rows. The transaction lists add it only when sorted by block: with `from`, `to` or `hash`, Postgres would read every row of the busiest address to order them by `id`.
+
 **Associations:** belongsTo Block, hasOne TransactionReceipt, hasMany TokenTransfer, hasMany TransactionLog, hasMany TransactionTraceStep
 
 ---
@@ -182,7 +186,9 @@ User (1) ──→ (M) Workspace ──→ (1) Explorer
 | `amount` | STRING | Transfer amount |
 | `tokenId` | STRING | NFT token ID |
 
-**Indexes:** `(workspaceId, token)`, `src`, `dst`
+**Indexes:** `(workspaceId, token)`, `transactionId`, `transactionLogId`. There is no index on sender (`src`) or recipient (`dst`).
+
+An ordinary table, not a TimescaleDB hypertable. Exclude the native-token placeholder with `token < x OR token > x`: `token != x` cannot use the `(workspaceId, token)` index.
 
 **Associations:** belongsTo Transaction, hasMany TokenBalanceChange
 
@@ -219,6 +225,10 @@ User (1) ──→ (M) Workspace ──→ (1) Explorer
 | `topics` | ARRAY | Event topics |
 | `data` | TEXT | Event data |
 | `raw` | JSON | Raw log data |
+
+**Indexes:** `(workspaceId, address)`, `(workspaceId, address, blockNumber)`
+
+A contract's events are listed by the log's own `blockNumber`, then `id`. Do not sort them through the receipt or the transaction: Postgres then reads every event of the contract before it can sort.
 
 ---
 

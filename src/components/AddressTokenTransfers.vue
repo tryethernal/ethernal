@@ -21,6 +21,8 @@
         :loading="loading"
         :sort-by="[{ key: currentOptions.orderBy, order: currentOptions.order }]"
         :count="transferCount"
+        :withCount="false"
+        :noDataText="errorMessage"
         :address="address"
         @update:options="getTransfers" />
 </template>
@@ -40,6 +42,7 @@
 import { ref, onMounted, inject, watch } from 'vue';
 import TokenTransfers from './TokenTransfers.vue';
 import BaseChipGroup from './base/BaseChipGroup.vue';
+import { timeoutMessage } from '@/lib/utils';
 
 const props = defineProps({
     address: {
@@ -64,6 +67,7 @@ const loading = ref(true);
 const transfers = ref([]);
 const transferCount = ref(0);
 const tokenTypes = ref([]);
+const errorMessage = ref();
 
 const $server = inject('$server');
 
@@ -92,13 +96,23 @@ const getTransfers = ({ page, itemsPerPage, sortBy } = {}) => {
         return loading.value = false;
 
     currentOptions.value = { page, itemsPerPage, sortBy };
+    errorMessage.value = undefined;
 
-    $server.getAddressTokenTransfers(props.address, { page, itemsPerPage, orderBy: sortBy[0].key, order: sortBy[0].order, tokenTypes: tokenTypes.value })
+    $server.getAddressTokenTransfers(props.address, { page, itemsPerPage, orderBy: sortBy[0].key, order: sortBy[0].order, tokenTypes: tokenTypes.value, withCount: false })
         .then(({ data }) => {
             transfers.value = data.items;
-            transferCount.value = data.total;
+            // Without a total, a full page means there may be a next one
+            if (data.total)
+                transferCount.value = data.total;
+            else
+                transferCount.value = (page - 1) * itemsPerPage + data.items.length + (data.items.length == itemsPerPage ? 1 : 0);
         })
-        .catch(console.log)
+        .catch(error => {
+            console.log(error);
+            errorMessage.value = timeoutMessage(error);
+            if (errorMessage.value)
+                transfers.value = [];
+        })
         .finally(() => loading.value = false);
 };
 

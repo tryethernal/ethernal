@@ -4,6 +4,7 @@
         :headers="headers"
         :loading="loading"
         :count="transferCount"
+        :noDataText="errorMessage"
         :address="address"
         @update:options="getTransfers"
     />
@@ -23,6 +24,7 @@
 import { ref } from 'vue';
 import { inject } from 'vue';
 import TokenTransfers from './TokenTransfers.vue';
+import { timeoutMessage } from '@/lib/utils';
 
 const props = defineProps({
     address: {
@@ -55,6 +57,7 @@ const $server = inject('$server');
 const loading = ref(false);
 const transfers = ref([]);
 const transferCount = ref(0);
+const errorMessage = ref();
 
 // Methods
 const getTransfers = async ({ page, itemsPerPage, sortBy } = {}) => {
@@ -63,6 +66,7 @@ const getTransfers = async ({ page, itemsPerPage, sortBy } = {}) => {
     }
 
     loading.value = true;
+    errorMessage.value = undefined;
     try {
         const { data } = props.tokenId ?
             await $server.getErc721TokenTransfers(
@@ -83,6 +87,9 @@ const getTransfers = async ({ page, itemsPerPage, sortBy } = {}) => {
         transferCount.value = data.total || 0;
     } catch (error) {
         console.error('Error fetching transfers:', error);
+        errorMessage.value = timeoutMessage(error);
+        if (errorMessage.value)
+            transfers.value = [];
     } finally {
         loading.value = false;
     }
