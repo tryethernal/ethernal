@@ -10,13 +10,14 @@ const { Workspace, Explorer, StripeSubscription, StripePlan, StripeQuotaExtensio
 const db = require('../lib/firebase');
 const logger = require('../lib/logger');
 const { processRawRpcObject } = require('../lib/utils');
-const { enqueue, bulkEnqueue } = require('../lib/queue');
+const { bulkEnqueue } = require('../lib/queue');
 const RateLimiter = require('../lib/rateLimiter');
 const constants = require('../constants/orbit');
 const { isBatchTransaction } = require('../lib/opBatches');
 const { classifyRpcError, reportRpcFailure, resetRpcFailures } = require('../lib/syncHelpers');
 const { callSlowAware, HELD_BACK_DELAY } = require('../lib/slowRpc');
 const { getBackfillStopReason } = require('../lib/backfill');
+const { enqueueBlockRetry } = require('../lib/blockRetry');
 const { isPermanentDataError, unrecoverableError } = require('../lib/errors');
 const quota = require('../lib/quota');
 
@@ -323,7 +324,7 @@ module.exports = async job => {
             if (!retryable)
                 throw error;
 
-            return enqueue('blockSync', `blockSync-${workspace.id}-${data.blockNumber}-${Date.now()}`, {
+            return enqueueBlockRetry(job, {
                 workspaceId: workspace.id,
                 blockNumber: data.blockNumber,
                 source: data.source,
@@ -331,7 +332,7 @@ module.exports = async job => {
                 // Preserve cached workspace data to avoid N+1 query on retry
                 cachedWorkspace: data.cachedWorkspace,
                 ...(data.backfill && { backfill: data.backfill })
-            }, priority, null, error.heldBack ? HELD_BACK_DELAY : workspace.rateLimitInterval || 5000, !!data.rateLimited);
+            }, priority, error.heldBack ? HELD_BACK_DELAY : workspace.rateLimitInterval || 5000);
         }
 
         await resetRpcFailures(quotaExplorer || workspace.explorer);

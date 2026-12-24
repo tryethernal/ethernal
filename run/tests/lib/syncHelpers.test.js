@@ -128,6 +128,10 @@ describe('syncHelpers', () => {
             expect(classifyRpcError(Object.assign(new Error('timeout (code=TIMEOUT)'), { code: 'TIMEOUT' }))).toEqual('timeout');
         });
 
+        it('Should see a call on a dropped WebSocket connection as a timeout', () => {
+            expect(classifyRpcError(Object.assign(new Error('WebSocket connection closed'), { code: 'TRANSIENT_RPC_ERROR' }))).toEqual('timeout');
+        });
+
         it.each([
             ['HTTP 401', Object.assign(new Error('bad response (status=401)'), { code: 'SERVER_ERROR', status: 401 })],
             ['HTTP 503', Object.assign(new Error('bad response (status=503)'), { code: 'SERVER_ERROR', status: 503 })],

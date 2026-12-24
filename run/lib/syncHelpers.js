@@ -29,7 +29,8 @@ function classifyRpcError(error) {
         || RATE_LIMIT_CODES.includes(rpcError.code) || RATE_LIMIT_MESSAGE.test(rpcError.message || ''))
         return 'rateLimited';
 
-    if (error.code === 'TIMEOUT' || message.startsWith('Timed out after'))
+    // TRANSIENT_RPC_ERROR is what a dropped, or silent, WebSocket connection fails its calls with
+    if (error.code === 'TIMEOUT' || error.code === 'TRANSIENT_RPC_ERROR' || message.startsWith('Timed out after'))
         return 'timeout';
 
     return 'failure';

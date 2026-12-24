@@ -188,7 +188,7 @@ describe('blockSync', () => {
                     blockNumber: 1,
                     source: 'cli-light',
                     rateLimited: false
-                }, 1, null, 5000, false);
+                }, 1, null, 5000, true);
                 done();
             });
     });
@@ -973,7 +973,7 @@ describe('blockSync transaction quota', () => {
 
         await blockSync({ opts: { priority: 1 }, data: { workspaceId: 1, blockNumber: 1 }});
 
-        expect(enqueue).toHaveBeenCalledWith('blockSync', 'blockSync-1-1-1609459200000', expect.anything(), 1, null, 5000, false);
+        expect(enqueue).toHaveBeenCalledWith('blockSync', 'blockSync-1-1-1609459200000', expect.anything(), 1, null, 5000, true);
         expect(incrementSyncFailures).not.toHaveBeenCalled();
     });
 
@@ -1032,7 +1032,7 @@ describe('blockSync transaction quota', () => {
             await run({ backfill: window });
 
             expect(enqueue).toHaveBeenCalledWith('blockSync', expect.anything(),
-                expect.objectContaining({ backfill: window }), 1, null, 5000, false);
+                expect.objectContaining({ backfill: window }), 1, null, 5000, true);
         });
 
         it.each([
@@ -1054,7 +1054,7 @@ describe('blockSync transaction quota', () => {
             await run();
 
             expect(fetchBlock).not.toHaveBeenCalled();
-            expect(enqueue).toHaveBeenCalledWith('blockSync', expect.anything(), expect.anything(), 1, null, 15000, false);
+            expect(enqueue).toHaveBeenCalledWith('blockSync', expect.anything(), expect.anything(), 1, null, 15000, true);
         });
     });
 });

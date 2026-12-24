@@ -205,6 +205,20 @@ async function oldCatchup() {
     check('200 catch-up blocks queued 61 min ago are all stored', await ctx.stored() === 200, `stored=${await ctx.stored()} rpcCalls=${ctx.chain.calls}`);
 }
 
+/** The same missing block asked for by live sync, gap repair and a catch-up, over a rate limiting RPC */
+async function oneRetry() {
+    const ctx = await setup('oneretry', 'self-hosted-t', { mode: 'old429' });
+    const copies = async () => (await queues.blockSync.getJobs(['wait', 'prioritized', 'delayed', 'active'])).filter(j => j.data.workspaceId === ctx.ws.id).length;
+    const sources = [{ source: 'cli-light' }, { source: 'integrityCheck' }, { source: 'resume', rateLimited: true }];
+    for (let round = 0; round < 3; round++)
+        await queues.blockSync.addBulk(sources.map(data => ({ name: `blockSync-${ctx.ws.id}-42-${data.source}-${round}`, data: { workspaceId: ctx.ws.id, blockNumber: 42, ...data }, opts: { priority: 1 } })));
+    await sleep(60000);
+    const pending = await copies();
+    ctx.chain.mode = 'ok';
+    await until(async () => await ctx.stored() === 1 && await copies() === 0, 120);
+    check('one missing block asked for 9 times has one pending retry, then is stored', pending === 1 && await ctx.stored() === 1, `pending=${pending} stored=${await ctx.stored()}`);
+}
+
 async function neverAnswers(key, mode) {
     const ctx = await setup(key, 'self-hosted-t', {});
     await healthCycle(ctx); // process running, RPC fine
@@ -334,6 +348,7 @@ let api;
     await oldBlocksFail();
     await Promise.all(['l1', 'trial', 'nogap'].flatMap(kind => [oldLiveBlock(kind, 'old429'), oldLiveBlock(kind, 'hangold')]));
     await oldCatchup();
+    await oneRetry();
     await dead();
     await lowTier();
     await twoDrivers();
