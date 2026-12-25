@@ -3344,7 +3344,9 @@ paths:
         description: Verify a contract (POST only).
         result:
           type: string
-          description: '`1234` when the verification was submitted, `Already Verified`, or an error text.'
+          description: 'The submission ID (a UUID, different for each submission) when the contract was verified,
+            `Already Verified` (no ID), or an error text. When a submitted verification fails, its ID is in a
+            separate `guid` field.'
       - key: contract/getsourcecode
         methods:
         - GET
@@ -3378,7 +3380,9 @@ paths:
         description: Check a verification status (needs `guid`).
         result:
           type: string
-          description: Always `Pass - Verified`.
+          description: '`Pass - Verified`, `Fail - Unable to verify`, `Unknown verification ID`, or `Request
+            failed: …` when the status could not be read. Only `Pass - Verified` has `status` `1`. An ID is kept
+            for 24 hours, then it is unknown.'
       - key: account/balance
         methods:
         - GET

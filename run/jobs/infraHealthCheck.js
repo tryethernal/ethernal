@@ -1,6 +1,6 @@
 /**
  * @fileoverview Infrastructure health check job.
- * Monitors Redis, PostgreSQL, and Fly API health on a 60s schedule.
+ * Monitors Redis, PostgreSQL, and Fly API health, and paused queues, on a 60s schedule.
  * Creates OpsGenie alerts for degraded services and triggers auto-remediation
  * via GitHub Actions for P1 issues.
  * @module jobs/infraHealthCheck
@@ -273,6 +273,29 @@ async function checkReplication() {
 }
 
 /**
+ * Checks for paused queues. A paused queue keeps accepting jobs but runs none of
+ * them, without any error: nothing else notices it.
+ * @returns {Promise<Object>} Queue health status with the `paused` queue names
+ */
+async function checkPausedQueues() {
+    const result = { service: 'queues', status: 'ok', paused: [] };
+
+    try {
+        const queues = require('../queues');
+        const names = Object.keys(queues);
+        const isPaused = await withTimeout(Promise.all(names.map(name => queues[name].isPaused())), CHECK_TIMEOUT_MS);
+        result.paused = names.filter((name, index) => isPaused[index]);
+        if (result.paused.length)
+            result.status = 'degraded';
+    } catch (error) {
+        result.status = 'unhealthy';
+        result.error = error.message;
+    }
+
+    return result;
+}
+
+/**
  * Checks rate limits before triggering remediation.
  * Three layers: cooldown, hourly cap, and fail-fast escalation for repeated alerts.
  * @param {string} alertType - The type of alert for dedup tracking
@@ -440,16 +463,18 @@ module.exports = async () => {
     let incidentCreated = false;
 
     // Run all checks in parallel — each is independent
-    const [redisResult, postgresResult, replicationResult] = await Promise.all([
+    const [redisResult, postgresResult, replicationResult, queuesResult] = await Promise.all([
         checkRedis().catch(error => ({ service: 'redis', status: 'unhealthy', error: error.message })),
         checkPostgres().catch(error => ({ service: 'postgres', status: 'unhealthy', error: error.message })),
-        checkReplication().catch(error => ({ service: 'replication', status: 'unhealthy', error: error.message }))
+        checkReplication().catch(error => ({ service: 'replication', status: 'unhealthy', error: error.message })),
+        checkPausedQueues()
     ]);
 
     logger.info('Infrastructure health check', {
         redis: redisResult,
         postgres: postgresResult,
-        replication: replicationResult
+        replication: replicationResult,
+        queues: queuesResult
     });
 
     // Redis memory warnings
@@ -578,10 +603,36 @@ module.exports = async () => {
         incidentCreated = true;
     }
 
+    // Not auto-remediated: a queue may have been paused on purpose, and resuming
+    // it runs whatever piled up. A check that could not run clears nothing.
+    if (queuesResult.status === 'unhealthy') {
+        await createIncident(
+            'Paused queue check failed',
+            `Could not check for paused queues: ${queuesResult.error}`,
+            'P2',
+            { alias: 'infra-queue-pause-check-failed' }
+        );
+        incidentCreated = true;
+    } else {
+        if (queuesResult.paused.length) {
+            await createIncident(
+                'Background queue paused',
+                `Paused: ${queuesResult.paused.join(', ')}. Jobs pile up and none run until the queue is resumed.`,
+                'P2',
+                { alias: 'infra-queue-paused' }
+            );
+            incidentCreated = true;
+        } else {
+            await closeIncident('infra-queue-paused', { note: 'No queue is paused.' });
+        }
+        await closeIncident('infra-queue-pause-check-failed', { note: 'Paused queue check is running again.' });
+    }
+
     return {
         incidentCreated,
         redis: redisResult,
         postgres: postgresResult,
-        replication: replicationResult
+        replication: replicationResult,
+        queues: queuesResult
     };
 };
