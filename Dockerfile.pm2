@@ -7,7 +7,7 @@ COPY pm2-server/lib/ ./lib
 RUN yarn global add pm2
 # Block sync CLI, installed from its own lockfile: a global install resolves dependencies afresh and ignores overrides
 COPY pm2-server/cli/package.json pm2-server/cli/yarn.lock /opt/cli/
-RUN cd /opt/cli && yarn install --frozen-lockfile --production \
+RUN cd /opt/cli && yarn install --frozen-lockfile --production --network-concurrency 1 \
     && ln -s /opt/cli/node_modules/.bin/ethernal-light /usr/local/bin/ethernal-light
 RUN pm2 install pm2-logrotate
 

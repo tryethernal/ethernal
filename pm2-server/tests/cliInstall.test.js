@@ -42,4 +42,12 @@ describe('Block sync CLI in the pm2 image', () => {
         expect(dockerfile).toMatch(/yarn install --frozen-lockfile/);
         expect(dockerfile).toMatch(/ln -s \/opt\/cli\/node_modules\/\.bin\/ethernal-light \/usr\/local\/bin\/ethernal-light/);
     });
+
+    // Yarn 1 fails at random ("Extracting tar content of undefined failed") when a git dependency
+    // with a build step is fetched alongside other packages on a cold cache: yarnpkg/yarn#7212
+    it('Fetches one package at a time', () => {
+        const install = read('Dockerfile.pm2').match(/yarn install --frozen-lockfile[^&\n]*/)[0];
+
+        expect(install).toContain('--network-concurrency 1');
+    });
 });
