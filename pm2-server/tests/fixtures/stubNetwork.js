@@ -3,7 +3,9 @@
  * - dns.lookup answers from the TEST_DNS env variable (JSON: { hostname: [addresses] }), else the real resolver;
  * - when TEST_STUB_CONNECT is set, net.Socket#connect only records its arguments (nothing is ever dialed), which lets a
  *   test check that a "public" destination goes through without touching the internet;
- * - when TEST_STUB_FETCH is set, global fetch only records the options it receives.
+ * - when TEST_STUB_FETCH is set, global fetch only records the options it receives;
+ * - when TEST_FETCH_ALIAS is set ("name=address"), global fetch dials the address for URLs with that host name, so a
+ *   local server can stand for a public one.
  * Records are exposed on globalThis.__calls.
  */
 
@@ -40,4 +42,10 @@ if (process.env.TEST_STUB_FETCH) {
         globalThis.__calls.fetch.push({ url: String(input), redirect: init && init.redirect });
         return new Response('{}');
     };
+}
+
+if (process.env.TEST_FETCH_ALIAS) {
+    const [name, address] = process.env.TEST_FETCH_ALIAS.split('=');
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (input, init) => realFetch(String(input).replace(`//${name}:`, `//${address}:`), init);
 }

@@ -20,11 +20,11 @@ const {
   Sequelize,
   QueryTypes,
 } = require('sequelize');
-const { defineChain, createPublicClient, http, webSocket } = require('viem');
+const { defineChain, createPublicClient, http, custom } = require('viem');
 const moment = require('moment');
-const { sanitize, slugify, processRawRpcObject, preserveUnstorableInts } = require('../lib/utils');
+const { sanitize, slugify, processRawRpcObject, preserveUnstorableInts, withTimeout } = require('../lib/utils');
 const { getTransactionMethodDetails } = require('../lib/abi');
-const { ProviderConnector } = require('../lib/rpc');
+const { ProviderConnector, getProvider } = require('../lib/rpc');
 const { guardRpcUrl } = require('../lib/ssrfGuard');
 const logger = require('../lib/logger');
 const { getMaxBlockForSyncReset } = require('../lib/env');
@@ -219,7 +219,13 @@ module.exports = (sequelize, DataTypes) => {
                 fetchOptions: fetchOptions(),
                 timeout: 30000 // 30 seconds timeout for slower RPC nodes
             }) :
-            webSocket(new URL(this.rpcServer).origin + new URL(this.rpcServer).pathname);
+            // viem's websocket transport takes messages of any size: use our own connection, which has a limit
+            custom({
+                request: ({ method, params }) => {
+                    const provider = getProvider(new URL(this.rpcServer).origin + new URL(this.rpcServer).pathname);
+                    return withTimeout(provider.send(method, params || []), 10000); // viem's default for websockets
+                }
+            });
 
         const chain = defineChain({
             id: this.networkId,

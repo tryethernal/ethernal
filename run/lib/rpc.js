@@ -17,6 +17,7 @@ const { withTimeout, sanitize, toWeiString } = require('../lib/utils');
 const abiChecker = require('../lib/contract');
 const rpcCapabilityCache = require('./rpcCapabilityCache');
 const { guardRpcUrl } = require('./ssrfGuard');
+const { limitedFetch, shortenError, webSocketOptions } = require('./rpcReplyLimit');
 const { classifyRpcError, isTemporaryRpcError } = require('./syncHelpers');
 
 /** Module-level bytecode cache shared across Tracer instances (immutable data) */
@@ -162,10 +163,16 @@ const createWebSocketProvider = (url) => {
     let pollInterval, provider;
     global.setInterval = (...args) => (pollInterval = originalSetInterval(...args));
     try {
-        provider = new ethers.providers.WebSocketProvider(url);
+        provider = new ethers.providers.WebSocketProvider(new WebSocket(url, webSocketOptions()));
     } finally {
         global.setInterval = originalSetInterval;
     }
+
+    // ethers hands a node error over as it came: cut what it quotes of the reply
+    const send = provider.send.bind(provider);
+    provider.send = (method, params) => send(method, params).catch(error => {
+        throw shortenError(error);
+    });
 
     // ethers reports any failed contract call as a revert: give back the drop that failed it
     const perform = provider.perform.bind(provider);
@@ -295,7 +302,7 @@ const getProvider = function(url, timeout) {
 const fetchWebSocketNetworkId = async (url) => {
     guardRpcUrl(url);
 
-    const socket = new WebSocket(url);
+    const socket = new WebSocket(url, webSocketOptions());
     const send = (method) => socket.send(JSON.stringify({ jsonrpc: '2.0', id: method, method, params: [] }));
 
     try {
@@ -571,7 +578,7 @@ class ProviderConnector {
             // Use helper to get URL and auth headers
             const { url, headers } = this._getFetchOptions();
             const httpResponse = await withTimeout(
-                fetch(url, {
+                limitedFetch(url, {
                     method: 'POST',
                     // A redirect would resolve a hostname the DNS guard has never seen
                     redirect: 'error',
@@ -597,7 +604,8 @@ class ProviderConnector {
                 const r = resultsById.get(i);
                 if (!r) return null;
                 if (r.error) {
-                    logger.warn('RPC error in batch receipt result', { id: i, hash, error: r.error });
+                    const { code, message } = r.error;
+                    logger.warn('RPC error in batch receipt result', { id: i, hash, error: { code, message: String(message).slice(0, 500) } });
                     return null;
                 }
                 return r.result ? sanitize(r.result) : null;
