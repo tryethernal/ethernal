@@ -118,3 +118,49 @@ describe('startLogListener', () => {
             });
     });
 });
+
+describe('heap limit of each sync and listener process', () => {
+    const preload = require('path').join(__dirname, '../../lib/ssrfPreload.js');
+    const machineOptions = `--max-old-space-size=8192 --require ${preload}`;
+    const originalEnv = { NODE_OPTIONS: process.env.NODE_OPTIONS, SELF_HOSTED: process.env.SELF_HOSTED, FLY_APP_NAME: process.env.FLY_APP_NAME };
+    const restore = (name) => originalEnv[name] === undefined ? delete process.env[name] : process.env[name] = originalEnv[name];
+
+    beforeEach(() => {
+        process.env.NODE_OPTIONS = machineOptions;
+        process.env.FLY_APP_NAME = 'ethernal-pm2';
+        delete process.env.SELF_HOSTED;
+        pm2.start.mockClear();
+    });
+    afterAll(() => Object.keys(originalEnv).forEach(restore));
+
+    const starts = [
+        ['start', () => pm2Lib.start('slug', 1)],
+        ['startLogListener', () => pm2Lib.startLogListener('slug', '{}')],
+        ['startOpLogListener', () => pm2Lib.startOpLogListener('slug', '{}')]
+    ];
+
+    it.each(starts)('%s: Should cap the heap of the process and keep the preload', async (_, startProcess) => {
+        await startProcess();
+        const { env } = pm2.start.mock.calls[0][0];
+
+        // What Node does with the options the process is given
+        const output = require('child_process').execFileSync(process.execPath, ['-e', `
+            console.log(JSON.stringify({
+                heapMb: require('v8').getHeapStatistics().heap_size_limit / 1048576,
+                preloaded: !!globalThis[Symbol.for('ethernal.pm2.ssrfPreload')]
+            }));`], { env: { PATH: process.env.PATH, FLY_APP_NAME: 'ethernal-pm2', ...env } });
+        const { heapMb, preloaded } = JSON.parse(output);
+
+        expect(heapMb).toBeLessThan(600);
+        expect(preloaded).toBe(true);
+    });
+
+    // The self-hosted installer sets no SELF_HOSTED flag on this server: only the platform tells hosted apart
+    it.each(starts)('%s: Should leave the process alone on a self-hosted install', async (_, startProcess) => {
+        delete process.env.FLY_APP_NAME;
+
+        await startProcess();
+
+        expect(pm2.start.mock.calls[0][0].env).toBeUndefined();
+    });
+});
