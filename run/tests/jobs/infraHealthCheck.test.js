@@ -19,6 +19,12 @@ jest.mock('../../models', () => ({
     sequelize: { query: (...args) => mockQuery(...args) }
 }));
 
+jest.mock('../../queues', () => ({
+    blockSync: { isPaused: jest.fn() },
+    integrityCheckStarter: { isPaused: jest.fn() }
+}));
+const queues = require('../../queues');
+
 const infraHealthCheck = require('../../jobs/infraHealthCheck');
 
 /**
@@ -389,6 +395,55 @@ describe('infraHealthCheck - replication and WAL archiving', () => {
             'P2',
             { alias: 'infra-postgres-replication-check-failed' }
         );
+    });
+});
+
+describe('infraHealthCheck - paused queues', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        queues.blockSync.isPaused.mockResolvedValue(false);
+        queues.integrityCheckStarter.isPaused.mockResolvedValue(false);
+        mockQuery = jest.fn()
+            .mockResolvedValueOnce([[{ '?column?': 1 }]])
+            .mockResolvedValueOnce(replicationRow());
+    });
+
+    it('Should alert with the name of a paused queue', async () => {
+        queues.integrityCheckStarter.isPaused.mockResolvedValue(true);
+
+        const result = await infraHealthCheck();
+
+        expect(result.incidentCreated).toBe(true);
+        expect(createIncident).toHaveBeenCalledWith(
+            'Background queue paused',
+            expect.stringContaining('integrityCheckStarter'),
+            'P2',
+            { alias: 'infra-queue-paused' }
+        );
+        expect(createIncident.mock.calls[0][1]).not.toContain('blockSync');
+        expect(closeIncident).not.toHaveBeenCalledWith('infra-queue-paused', expect.any(Object));
+    });
+
+    it('Should clear the alert once no queue is paused', async () => {
+        await infraHealthCheck();
+
+        expect(createIncident).not.toHaveBeenCalled();
+        expect(closeIncident).toHaveBeenCalledWith('infra-queue-paused', expect.any(Object));
+    });
+
+    it('Should alert, without clearing a pause alert, when the queues cannot be read', async () => {
+        queues.blockSync.isPaused.mockRejectedValueOnce(new Error('READONLY'));
+
+        const result = await infraHealthCheck();
+
+        expect(result.queues.status).toEqual('unhealthy');
+        expect(createIncident).toHaveBeenCalledWith(
+            'Paused queue check failed',
+            expect.stringContaining('READONLY'),
+            'P2',
+            { alias: 'infra-queue-pause-check-failed' }
+        );
+        expect(closeIncident).not.toHaveBeenCalledWith('infra-queue-paused', expect.any(Object));
     });
 });
 
