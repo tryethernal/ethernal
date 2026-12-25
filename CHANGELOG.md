@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.61] - 2026-12-25
+### Changed
+- Hosted platform: replies read from RPC nodes have a maximum size
+
 ## [5.19.60] - 2026-12-25
 ### Changed
 - The backend runs on Node 24
