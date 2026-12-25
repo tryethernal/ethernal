@@ -7,6 +7,19 @@
 
 const pm2 = require('pm2');
 
+// Far above what a sync or listener process needs (under 100 MB), so that one process can't use the memory of the others
+const MAX_HEAP_MB = 512;
+
+/**
+ * Environment of a sync or listener process: the machine's Node options (which load lib/ssrfPreload.js) with a smaller
+ * heap, the last value of a flag being the one Node applies. Only on the hosted platform, like lib/ssrfPreload.js:
+ * self-hosted installs are left as they are.
+ * @returns {Object} `env` option of pm2.start, if any
+ */
+const heapLimit = () => !process.env.FLY_APP_NAME || process.env.SELF_HOSTED ? {} : {
+    env: { NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} --max-old-space-size=${MAX_HEAP_MB}`.trim() }
+};
+
 const list = () => {
     return new Promise((resolve, reject) => {
         pm2.connect(error => {
@@ -150,7 +163,8 @@ const startLogListener = (slug, jsonArgs) => {
                 script: 'node',
                 args: ['logListener.js', jsonArgs],
                 interpreter: 'none',
-                log_type: 'json'
+                log_type: 'json',
+                ...heapLimit()
             };
 
             pm2.start(options, (error) => {
@@ -178,7 +192,8 @@ const start = (slug, workspaceId) => {
                 script: 'ethernal-light',
                 args: String(workspaceId),
                 interpreter: 'none',
-                log_type: 'json'
+                log_type: 'json',
+                ...heapLimit()
             };
 
             pm2.start(options, (error) => {
@@ -206,7 +221,8 @@ const startOpLogListener = (slug, jsonArgs) => {
                 script: 'node',
                 args: ['opLogListener.js', jsonArgs],
                 interpreter: 'none',
-                log_type: 'json'
+                log_type: 'json',
+                ...heapLimit()
             };
 
             pm2.start(options, (error) => {

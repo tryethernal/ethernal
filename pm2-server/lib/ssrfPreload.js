@@ -13,7 +13,7 @@
  *   names through it.
  * - `net.Socket#connect` refuses IP literals that are not public (a literal never goes through a lookup).
  *   Unix sockets (the PM2 daemon) are not touched.
- * - global `fetch` never follows a redirect.
+ * - global `fetch` never follows a redirect, and stops reading a reply past a size limit (lib/replyLimit.js).
  *
  * The hosts this machine legitimately talks to (the backend, ETHERNAL_HOST, and Redis, ETHERNAL_REDIS_URL) are exempt:
  * they live on the private network.
@@ -26,6 +26,7 @@
 const dns = require('dns');
 const net = require('net');
 const { isPublicIp, isInternalName } = require('./ssrfPolicy');
+const { limitReply } = require('./replyLimit');
 
 const INSTALLED = Symbol.for('ethernal.pm2.ssrfPreload');
 const SERVICE_URL_VARIABLES = ['ETHERNAL_HOST', 'ETHERNAL_REDIS_URL'];
@@ -160,7 +161,8 @@ const install = (env) => {
         return originalConnect.apply(this, args);
     };
 
-    // A redirect would open a connection the caller never asked for. Exempt hosts (the backend) are left alone.
+    // A redirect would open a connection the caller never asked for; replies are size limited.
+    // Exempt hosts (the backend) are left alone.
     const originalFetch = globalThis.fetch;
     if (typeof originalFetch == 'function') {
         globalThis.fetch = function guardedFetch(input, init) {
@@ -172,7 +174,7 @@ const install = (env) => {
             }
             if (host && exempt.has(host))
                 return originalFetch.call(this, input, init);
-            return originalFetch.call(this, input, { ...init, redirect: 'error' });
+            return originalFetch.call(this, input, { ...init, redirect: 'error' }).then(limitReply);
         };
     }
 };
