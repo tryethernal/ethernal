@@ -17,7 +17,7 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 18
+          node-version: '24.24'
 
       - name: Setup timezone
         run: sudo timedatectl set-timezone Europe/Paris
@@ -31,6 +31,11 @@ jobs:
         run: |
           cd run
           npm run test tests/
+
+      # The pm2 server still ships on Node 18 (Dockerfile.pm2), so it is tested on it
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 18
 
       - name: Install pm2 server deps
         run: |
@@ -116,7 +121,7 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 18
+          node-version: '24.24'
 
       - name: Install deps
         run: cd run && npm install
