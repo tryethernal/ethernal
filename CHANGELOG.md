@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.60] - 2026-12-25
+### Changed
+- The backend runs on Node 24
+- The pm2 image installs the block sync CLI from a committed lockfile
+
 ## [5.19.59] - 2026-12-25
 ### Changed
 - API: request bodies are limited to 5 MB, and compressed request bodies are not accepted
