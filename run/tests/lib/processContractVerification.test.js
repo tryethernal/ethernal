@@ -45,6 +45,7 @@ jest.mock('../../lib/solcCompiler', () => ({
     }))
 }));
 
+const solcCompiler = require('../../lib/solcCompiler');
 const processContractVerification = require('../../lib/processContractVerification');
 
 afterEach(() => jest.clearAllMocks()); 
@@ -138,6 +139,8 @@ describe('processContractVerification', () => {
             libraries: undefined,
             runs: undefined,
             exactMatch: expect.any(Boolean),
+            partialMatch: false,
+            uncheckedConstructor: false,
             contractData: expect.objectContaining({ name: 'MyContract' })
         });
     });
@@ -298,12 +301,26 @@ describe('processContractVerification', () => {
             libraries: { MyLibrary: '0xabcd' },
             runs: 200,
             exactMatch: expect.any(Boolean),
+            partialMatch: false,
+            uncheckedConstructor: false,
             contractData: expect.objectContaining({ name: 'MyContract' })
         });
     });
 
+    const uintArgument = 'abcd'.padStart(64, '0');
+    /** Compile a constructor with a single word of deployment data. */
+    const mockUintConstructor = () => {
+        const object = '60806040';
+        const abi = [{ type: 'constructor', inputs: [{ type: 'uint256' }] }];
+        solcCompiler.compile.mockResolvedValueOnce({
+            output: JSON.stringify({ contracts: { source: { MyContract: { abi, evm: { bytecode: { object } } } } } }),
+            missingImports: []
+        });
+        db.getContractDeploymentTxByAddress.mockResolvedValueOnce({ data: '0x' + object + uintArgument.toUpperCase() });
+    };
+
     it('Should append constructor arguments properly', async () => {
-        jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x1234123412341234123412341234123400010001111000100abcd' });
+        mockUintConstructor();
 
         const message = {
             compilerVersion: '1',
@@ -319,26 +336,28 @@ describe('processContractVerification', () => {
             },
             contractAddress: '0x123',
             contractName: 'MyContract',
-            constructorArguments: '00abcd'
+            constructorArguments: uintArgument
         };
 
         await processContractVerification(db, message);
         expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({ contractData: expect.objectContaining({ name: 'MyContract' }) }));
         expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', {
             compilerVersion: '1',
-            constructorArguments: '00abcd',
+            constructorArguments: uintArgument,
             contractName: 'MyContract',
             evmVersion: 'berlin',
             sources: message.code.sources,
             libraries: undefined,
             runs: 200,
             exactMatch: expect.any(Boolean),
+            partialMatch: false,
+            uncheckedConstructor: false,
             contractData: expect.objectContaining({ name: 'MyContract' })
         });
     });
 
     it('Should accept 0x-prefixed constructor arguments and store them without the prefix', async () => {
-        jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x1234123412341234123412341234123400010001111000100abcd' });
+        mockUintConstructor();
 
         const message = {
             compilerVersion: '1',
@@ -354,12 +373,12 @@ describe('processContractVerification', () => {
             },
             contractAddress: '0x123',
             contractName: 'MyContract',
-            constructorArguments: '0x00abcd'
+            constructorArguments: '0x' + uintArgument
         };
 
         await processContractVerification(db, message);
         expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({
-            constructorArguments: '00abcd'
+            constructorArguments: uintArgument
         }));
     });
 
@@ -455,6 +474,16 @@ describe('processContractVerification', () => {
             jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x60806040' + metadata('22') });
 
             await expect(processContractVerification(db, baseMessage())).resolves.toEqual({ verificationSucceded: true });
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({ partialMatch: true }));
+        });
+
+        it('Should explain extra deployment data after the compiled code', async () => {
+            const code = '60806040' + metadata('11');
+            mockCompiledBytecode(code);
+            jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x' + code + metadata('22') });
+
+            await expect(processContractVerification(db, baseMessage())).rejects.toThrow('extra data after the contract code');
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
         });
 
         it.each([
@@ -539,9 +568,9 @@ describe('processContractVerification', () => {
         });
 
         it('Should match constructor arguments case-insensitively', async () => {
-            jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x1234123412341234123412341234123400010001111000100ABCD' });
+            mockUintConstructor();
 
-            await processContractVerification(db, message('00abcd'));
+            await processContractVerification(db, message(uintArgument));
             expect(db.storeContractVerificationData).toHaveBeenCalled();
         });
 
@@ -627,6 +656,8 @@ describe('processContractVerification', () => {
                 libraries: undefined,
                 runs: undefined,
                 exactMatch: false,
+                partialMatch: true,
+                uncheckedConstructor: false,
                 contractData: expect.objectContaining({ name: 'MyContract' })
             });
             expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, ADDRESS, expect.objectContaining({ contractData: { name: 'MyContract', abi: [] } }));
@@ -640,6 +671,14 @@ describe('processContractVerification', () => {
 
             await expect(processContractVerification(db, baseMessage())).resolves.toEqual({ verificationSucceded: true });
             expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, ADDRESS, expect.objectContaining({ constructorArguments: '' }));
+        });
+
+        it('Should mark unchecked immutables as partial even with identical metadata', async () => {
+            mockCompiledContract('6080', '6080' + push32('00') + metadata('11'), { '7': [{ start: 3, length: 32 }] });
+            mockOnChainCode('0x6080' + push32('ab') + metadata('11'));
+
+            await processContractVerification(db, baseMessage());
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, ADDRESS, expect.objectContaining({ exactMatch: false, partialMatch: true, uncheckedConstructor: true }));
         });
 
         it('Should not ignore differences outside the immutable slots', async () => {
@@ -800,11 +839,18 @@ describe('processContractVerification', () => {
             contractAddress: '0x123',
             contractName: 'MyContract'
         });
-        const verifiedAs = (exactMatch) => jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValueOnce({ verification: { exactMatch } });
+        const verifiedAs = (exactMatch, partialMatch = !exactMatch) => jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValueOnce({ verification: { exactMatch, partialMatch } });
         const deployed = (data) => jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x' + data });
         const compiled = () => jest.spyOn(solc, 'loadRemoteVersion').mockImplementationOnce((_version, cb) => cb(null, {
             compile: jest.fn().mockReturnValue(JSON.stringify({ contracts: { source: { MyContract: { abi: [], evm: { bytecode: { object: CREATION } } } } } }))
         }));
+
+        it.each([null, false])('Should leave older verifications alone (exact: %s)', async (exactMatch) => {
+            verifiedAs(exactMatch, null);
+            await expect(processContractVerification(db, message())).rejects.toMatchObject({ alreadyVerified: true });
+            expect(solc.loadRemoteVersion).not.toHaveBeenCalled();
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
 
         it('Should refuse before compiling when the stored verification is exact', async () => {
             verifiedAs(true);

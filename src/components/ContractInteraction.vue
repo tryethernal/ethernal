@@ -4,7 +4,7 @@
         <v-card class="mb-4" :loading="loading">
             <Import-Artifact-Modal ref="importArtifactModal" v-if="envStore.isAdmin" />
             <v-card-text v-if="isContractVerified" class="pb-0 text-success">
-                <v-icon class="text-success mr-1" size="small">mdi-check-circle</v-icon>Verified contract.
+                <v-icon class="text-success mr-1" size="small">mdi-check-circle</v-icon>{{ contract.verification.partialMatch ? 'Partial match' : 'Verified contract.' }}
             </v-card-text>
             <v-card-text v-if="contract.abi">
                 An ABI has been uploaded.<span v-if="envStore.isAdmin"> (<a href="#" @click.stop="openImportArtifactModal()">Edit</a>)</span>

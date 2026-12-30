@@ -12,6 +12,8 @@
  * @property {number} runs - Optimizer runs
  * @property {Object} libraries - Linked library addresses
  * @property {boolean} [exactMatch] - Whether the compiled creation code, metadata hash included, equals the deployment data
+ * @property {boolean} [partialMatch] - Partial verification. Null for older or unclassified records.
+ * @property {boolean} [uncheckedConstructor] - Runtime comparison left inputs or immutable values unchecked.
  */
 
 'use strict';
@@ -42,6 +44,8 @@ module.exports = (sequelize, DataTypes) => {
     libraries: DataTypes.JSON,
     constructorArguments: DataTypes.TEXT,
     exactMatch: DataTypes.BOOLEAN,
+    partialMatch: DataTypes.BOOLEAN,
+    uncheckedConstructor: DataTypes.BOOLEAN,
     createdAt: DataTypes.DATE,
     updatedAt: DataTypes.DATE
   }, {

@@ -214,10 +214,15 @@ describe(`GET ${BASE_URL}/me`, () => {
 describe(`POST ${BASE_URL}`, () => {
     beforeEach(() => jest.clearAllMocks());
 
+    it.each([{}, { firebaseAuthToken: 'token', firebaseUserId: 'other' }])('requires matching Firebase credentials: %j', async data => {
+        await request.post(BASE_URL).send({ data: { firebaseUserId: '123', ...data } }).expect(401);
+        expect(db.createUser).not.toHaveBeenCalled();
+    });
+
     it('Should return 200 status code', (done) => {
 
         request.post(BASE_URL)
-            .send({ data: { firebaseUserId: '123' }})
+            .send({ data: { firebaseUserId: '123', firebaseAuthToken: 'token' }})
             .expect(200)
             .then(() => {
                 expect(db.createUser).toHaveBeenCalledWith('123', {

@@ -39,8 +39,8 @@
                 <Explorer-Plan-Selector
                     :explorerId="explorerId"
                     :demoToken="explorerToken"
-                    :stripeSuccessUrl="`http://app.${mainDomain}/overview?justMigrated=${explorerId}`"
-                    :stripeCancelUrl="`http://app.${mainDomain}/overview?explorerToken=${explorerToken}`"
+                    :stripeSuccessUrl="`${origin}/overview?justMigrated=${explorerId}`"
+                    :stripeCancelUrl="`${origin}/overview?explorerToken=${explorerToken}`"
                     @planCreated="planCreated"></Explorer-Plan-Selector>
             </template>
         </v-card>
@@ -49,7 +49,6 @@
 <script>
 import { storeToRefs } from 'pinia';
 import { useUserStore } from '@/stores/user';
-import { useEnvStore } from '@/stores/env';
 
 import ExplorerPlanSelector from './ExplorerPlanSelector.vue';
 
@@ -71,9 +70,7 @@ export default {
     }),
     setup() {
         const { id: userId, canTrial, cryptoPaymentEnabled } = storeToRefs(useUserStore());
-        const { mainDomain } = storeToRefs(useEnvStore());
-
-        return { userId, canTrial, cryptoPaymentEnabled, mainDomain };
+        return { userId, canTrial, cryptoPaymentEnabled, origin: window.location.origin };
     },
     methods: {
         open(options) {
@@ -113,7 +110,7 @@ export default {
             this.finalized = true;
         },
         goToExplorer() {
-            document.location.assign(`//app.${this.mainDomain}/explorers/${this.explorerId}`);
+            document.location.assign(`/explorers/${this.explorerId}`);
         },
         close(refresh) {
             this.resolve(refresh);

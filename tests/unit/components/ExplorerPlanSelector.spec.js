@@ -28,11 +28,11 @@ describe('ExplorerPlanSelector.vue', () => {
         expect(wrapper.html()).toMatchSnapshot();
     });
 
-    it('Should start a crypto subscription', async () => {
+    it.each([undefined, 'demo-token'])('starts a crypto subscription with demo proof when present (%s)', async demoToken => {
         vi.spyOn(server, 'startCryptoSubscription').mockResolvedValueOnce();
         const wrapper = mount(ExplorerPlanSelector, {
             props: {
-                explorerId: 1
+                explorerId: 1, demoToken
             },
             global: {
                 stubs: ['Explorer-Plan-Card'],
@@ -48,14 +48,14 @@ describe('ExplorerPlanSelector.vue', () => {
         });
         await flushPromises();
         wrapper.vm.onPlanSelected('50');
-        expect(server.startCryptoSubscription).toHaveBeenCalledWith('50', 1);
+        expect(server.startCryptoSubscription).toHaveBeenCalledWith('50', 1, demoToken);
     });
 
-    it('Should redirect to a stripe checkout url', async () => {
+    it.each([undefined, 'demo-token'])('starts checkout with demo proof when present (%s)', async demoToken => {
         vi.spyOn(server, 'createStripeExplorerCheckoutSession').mockResolvedValueOnce({ data: { url: 'stripe.com' }});
         const wrapper = mount(ExplorerPlanSelector, {
             props: {
-                explorerId: 1
+                explorerId: 1, demoToken
             },
             global: {
                 stubs: ['Explorer-Plan-Card'],
@@ -72,7 +72,7 @@ describe('ExplorerPlanSelector.vue', () => {
         await flushPromises();
         wrapper.vm.onPlanSelected('50');
         expect(server.createStripeExplorerCheckoutSession)
-            .toHaveBeenCalledWith(1, '50', 'http://app.ethernal.local:8080/explorers/1?justCreated=true', 'http://app.ethernal.local:8080/explorers/1');
+            .toHaveBeenCalledWith(1, '50', 'http://app.ethernal.local:8080/explorers/1?justCreated=true', 'http://app.ethernal.local:8080/explorers/1', demoToken);
     });
 
     it('Should update a subscription', async () => {

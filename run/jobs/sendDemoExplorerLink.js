@@ -4,6 +4,7 @@
  * @module jobs/sendDemoExplorerLink
  */
 
+const { demoClaimUrl } = require('../lib/demoClaim');
 const Mailjet = require('node-mailjet');
 const logger = require('../lib/logger');
 const { getAppDomain, getMailjetPublicKey, getMailjetPrivateKey, getDemoExplorerSender } = require('../lib/env');
@@ -17,6 +18,7 @@ module.exports = async (job) => {
 
     const mailjet = Mailjet.apiConnect(getMailjetPublicKey(), getMailjetPrivateKey());
 
+    const claimLink = demoClaimUrl(job.data.explorerId);
     const explorerLink = `https://${explorerSlug}.${getAppDomain()}?utm_source=transactional&utm_medium=email&utm_campaign=demo_ready`;
 
     await mailjet.post('send', { version: 'v3.1' })
@@ -35,6 +37,8 @@ module.exports = async (job) => {
 
             Your Ethernal demo explorer is ready. You can access it at ${explorerLink}.
 
+            Keep my explorer: ${claimLink}
+
             Feel free to reply to this email if you have any questions!
 
             Regards,
@@ -44,6 +48,7 @@ module.exports = async (job) => {
                     HTMLPart: `
             <p>Hello,</p>
             <p>Your Ethernal demo explorer is ready. You can access it at <a href="${explorerLink}">${explorerLink}</a>.</p>
+            <p><a href="${claimLink}">Keep my explorer</a></p>
             <p>Feel free to reply to this email if you have any questions!</p>
             <p>Regards,</p>
             <p>The Ethernal team</p>

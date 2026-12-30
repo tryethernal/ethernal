@@ -308,6 +308,7 @@ const steps = {
                 statusStrip(host, 'Live', expires ? `${days} days left` : '', 'live'),
                 para('Your demo explorer is up and syncing. Deploy a contract or send a transaction and it&#39;ll show up in a few seconds.'),
                 button(cta, 'Open explorer'),
+                para(link(withContent(data.migrateUrl, 'keep'), 'Keep my explorer')),
                 signoff('Reply if something looks off.')
             ].join('\n'),
             text: [
@@ -317,6 +318,8 @@ const steps = {
                 ...(expires ? [`It runs for ${days} days.`] : []),
                 '',
                 'Deploy a contract or send a transaction and it\'ll show up in a few seconds.',
+                '',
+                `Keep my explorer: ${withContent(data.migrateUrl, 'keep')}`,
                 '',
                 'Reply if something looks off.',
                 '',
@@ -450,7 +453,7 @@ const SEND_OFFSET_HOURS = { 1: 0, 4: 72, 5: 120, 6: 168 };
  * @param {string} data.explorerSlug - Explorer slug
  * @param {string} data.explorerLink - Explorer URL, with drip UTM parameters
  * @param {number|null} [data.expiresAfterDays] - Lifetime of the demo's plan in days; null or missing when the plan never expires. Step 1 only states a deadline when this is set.
- * @param {string} [data.migrateUrl] - Migration URL with explorer token and drip UTM parameters (steps 4-6)
+ * @param {string} data.migrateUrl - Migration URL with explorer token and drip UTM parameters
  * @param {string} data.unsubscribeUrl - Unsubscribe URL
  * @param {string} data.appDomain - App domain for header/footer/pricing links
  * @returns {{ subject: string, textPart: string, htmlPart: string }}

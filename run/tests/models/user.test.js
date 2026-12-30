@@ -258,7 +258,9 @@ describe('User', () => {
                 expect(banner).toContain('expire after 7 days');
                 expect(banner).toContain('deleted 48 hours later');
                 expect(banner).not.toContain('24 hours');
-                expect(banner).toContain('data-vue-action="openMigrationModal"');
+                expect(banner).toContain('We emailed the link to keep this explorer to the address used to create it.');
+                expect(banner).not.toContain('data-jwt');
+                expect(banner).not.toContain('<a');
             });
 
             it('Should follow the lifetime set on the plan', async () => {

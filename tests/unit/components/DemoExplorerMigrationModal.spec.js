@@ -252,6 +252,13 @@ describe('DemoExplorerMigrationModal.vue', () => {
             expect(assign).toHaveBeenCalledWith('//app.ethernal.local/auth?handoff=1&path=%2Fexplorers%2F7');
         });
 
+        it('stays on the app when signing in from the email', async () => {
+            window.location.host = 'ethernal.local';
+            await signInWithoutTrial();
+            expect(assign).toHaveBeenCalledWith('/transactions?explorerToken=jwt');
+            expect(server.createSigninHandoff).not.toHaveBeenCalled();
+        });
+
         it('Should open the demo claim through the hand-off when the trial is used', async () => {
             await signInWithoutTrial();
 

@@ -11,7 +11,7 @@ const Analytics = require('../lib/analytics');
 const { getAppDomain, getMailjetPublicKey, getMailjetPrivateKey, getDemoExplorerSender, getDripUnsubscribeSecret, getNodeEnv } = require('../lib/env');
 const { isDripEmailEnabled } = require('../lib/flags');
 const { getEmailContent, STEPS } = require('../emails/drip-content');
-const { encode } = require('../lib/crypto');
+const { demoClaimUrl } = require('../lib/demoClaim');
 const crypto = require('crypto');
 
 /**
@@ -84,14 +84,7 @@ module.exports = async (job) => {
     const unsubscribeToken = generateUnsubscribeToken(email);
     const unsubscribeUrl = `https://${appDomain}/api/demo/unsubscribe?token=${unsubscribeToken}`;
 
-    // Step 1 links to the explorer; steps 4-6 ("Keep my explorer") link to the migration flow
-    let migrateUrl = `https://app.${appDomain}?${utm}`;
-    if (step >= 4) {
-        if (!schedule || !schedule.explorerId)
-            throw new Error(`Cannot build the migration link for drip step ${step} (${explorerSlug}): no explorer on the schedule row.`);
-        const explorerToken = encode({ explorerId: schedule.explorerId });
-        migrateUrl = `https://app.${appDomain}/?explorerToken=${explorerToken}&${utm}`;
-    }
+    const migrateUrl = `${demoClaimUrl(schedule?.explorerId)}&${utm}`;
 
     const content = getEmailContent(step, {
         explorerSlug,

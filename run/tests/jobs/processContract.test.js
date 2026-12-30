@@ -657,6 +657,18 @@ describe('processContract', () => {
             expectImported();
         });
 
+        it.each([
+            ['0x' + 'ab'.repeat(20), true],
+            ['', false],
+            [undefined, false]
+        ])('Should mark only scanner-reported similarity as partial (%s)', async (SimilarMatch, partial) => {
+            await run({ source: { ...verifiedSource, result: [{ ...verifiedSource.result[0], SimilarMatch }] } });
+
+            expectImported();
+            expect(db.storeContractVerificationData.mock.calls[0][2].partialMatch === true).toBe(partial);
+            expect(axios.get).toHaveBeenCalledTimes(2);
+        });
+
         it('Should compare code regardless of hex letter case', async () => {
             await run({ code: { jsonrpc: '2.0', id: 1, result: '0xABCD' } });
 

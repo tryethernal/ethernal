@@ -14,6 +14,7 @@ const { getAppUrl, getStripeSecretKey, getStripePremiumPriceId } = require('../l
 const stripe = require('stripe')(getStripeSecretKey());
 const db = require('../lib/firebase');
 const { sanitize } = require('../lib/utils');
+const { readDemoClaim, matchesDemoClaim } = require('../lib/demoClaim');
 const authMiddleware = require('../middlewares/auth');
 const stripeMiddleware = require('../middlewares/stripe');
 const router = express.Router();
@@ -72,9 +73,11 @@ router.post('/createExplorerCheckoutSession', [authMiddleware, stripeMiddleware]
         if (!selectedPlan.public)
             return managedError(new Error(`Couldn't find plan.`), req, res);
 
-        const explorer = await db.getExplorerById(user.id, data.explorerId, true)
+        const explorer = await db.getExplorerById(user.id, data.explorerId, true);
         if (!explorer)
             return managedError(new Error(`Couldn't find explorer.`), req, res);
+        if (explorer.isDemo && !matchesDemoClaim(explorer, readDemoClaim(data.demoToken)))
+            return managedError(new Error('Invalid token.'), req, res, 403);
 
         const trial_settings = user.canTrial ? {
             end_behavior: { missing_payment_method: 'cancel' }
@@ -87,7 +90,7 @@ router.post('/createExplorerCheckoutSession', [authMiddleware, stripeMiddleware]
             customer: user.stripeCustomerId,
             payment_method_collection,
             subscription_data: sanitize({
-                metadata: { explorerId: data.explorerId },
+                metadata: { explorerId: explorer.id },
                 trial_period_days: user.canTrial ? EXPLORER_TRIAL_DAYS : null,
                 trial_settings
             }),

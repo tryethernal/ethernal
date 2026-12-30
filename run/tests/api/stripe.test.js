@@ -16,6 +16,7 @@ jest.mock('stripe', () => {
     });
 });
 require('../mocks/models');
+process.env.ENCRYPTION_JWT_SECRET = require('crypto').randomUUID();
 require('../mocks/lib/queue');
 require('../mocks/lib/analytics');
 require('../mocks/middlewares/auth');
@@ -46,6 +47,20 @@ describe(`GET ${BASE_URL}/createUserCheckoutSession`, () => {
 });
 
 describe(`GET ${BASE_URL}/createExplorerCheckoutSession`, () => {
+    it('requires the matching email link for demo checkout', async () => {
+        const { encode } = require('../../lib/crypto');
+        for (const id of [null, 2, 1]) {
+            db.getUser.mockResolvedValueOnce({ id: 2, stripeCustomerId: 'customer' });
+            db.getStripePlan.mockResolvedValueOnce({ public: true, stripePriceId: 'price' });
+            db.getExplorerById.mockResolvedValueOnce({ id: 1, isDemo: true });
+            const demoToken = id && encode({ explorerId: id, purpose: 'demo-claim' });
+            await request.post(`${BASE_URL}/createExplorerCheckoutSession`)
+                .send({ data: { explorerId: 1, stripePlanSlug: 'explorer-150', demoToken } })
+                .expect(id === 1 ? 200 : 403);
+        }
+        expect(mockSessionCreate).toHaveBeenCalledTimes(1);
+    });
+
     it('Should return an error if plan is not public', (done) => {
         jest.spyOn(db, 'getUser').mockResolvedValueOnce({ uid: '123', stripeCustomerId: '1234' });
         jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 1, public: false });

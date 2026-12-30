@@ -64,6 +64,7 @@ const STATUS_TTL_SECONDS = 24 * 60 * 60;
 const REDIS_TIMEOUT_MS = 5000;
 const statusKey = guid => `contract-verification-status:${guid}`;
 const ALREADY_VERIFIED = { status: '1', message: 'OK', result: 'Already Verified' };
+const UNSUPPORTED_FORMAT = { status: '0', message: 'NOTOK', result: 'Unsupported source format. Use solidity-single-file or solidity-standard-json-input.' };
 
 /**
  * Keeps the outcome of a submission so that it can be asked for by ID.
@@ -237,6 +238,9 @@ router.post('/verify', verificationLimit({ status: '0', message: 'NOTOK', result
         if (!data.sourceCode || !data.contractaddress || !data.compilerversion || !data.contractname)
             throw new Error('Missing parameters.')
 
+        if (data.codeformat !== undefined && (typeof data.codeformat !== 'string' || !Object.hasOwn(verifierParamsFormatters, data.codeformat)))
+            return res.status(400).json(UNSUPPORTED_FORMAT);
+
         const contractAddress = data.contractaddress.toLowerCase();
 
         const explorer = await resolveContractApiExplorer(req, data);
@@ -257,8 +261,11 @@ router.post('/verify', verificationLimit({ status: '0', message: 'NOTOK', result
         if (!contract)
             throw new Error('Unable to locate contract. Please try running the verification command again.');
 
-        if (contract.verification && contract.verification.exactMatch)
+        if (contract.verification && (contract.verification.exactMatch || contract.verification.partialMatch == null))
             return res.status(200).json(ALREADY_VERIFIED);
+
+        if (!data.codeformat)
+            return res.status(400).json(UNSUPPORTED_FORMAT);
 
         lock = await lockContract(explorer, contract);
 

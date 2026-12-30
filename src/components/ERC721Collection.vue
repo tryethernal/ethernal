@@ -70,7 +70,7 @@
             <v-chip label size="small" value="inventory">Inventory</v-chip>
             <v-chip label size="small" value="contract">
                 <v-icon v-if="contract.verification" class="mr-1" color="success" size="small">mdi-check-circle</v-icon>
-                Contract
+                {{ contract.verification?.partialMatch ? 'Contract: Partial match' : 'Contract' }}
             </v-chip>
         </BaseChipGroup>
 

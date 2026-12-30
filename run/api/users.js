@@ -322,13 +322,25 @@ router.post('/', async (req, res, next) => {
     const data = req.body.data;
 
     try {
-        if (!data || !data.firebaseUserId)
-            return managedError(new Error('Missing parameter.'), req, res);
+        if (!isFirebaseAuthEnabled() || !data?.firebaseAuthToken || !data.firebaseUserId)
+            return res.sendStatus(401);
+
+        // This is the first local account record, so normal session lookup cannot run yet.
+        let identity;
+        try {
+            identity = await getAuth().verifyIdToken(data.firebaseAuthToken);
+        } catch(error) {
+            if (error.code?.startsWith('auth/'))
+                return res.sendStatus(401);
+            throw error;
+        }
+        if (identity?.user_id !== data.firebaseUserId)
+            return res.sendStatus(401);
 
         const apiKey = uuidAPIKey.create().apiKey;
         const encryptedKey = encrypt(apiKey);
 
-        const authUser = await getAuth().getUser(data.firebaseUserId);
+        const authUser = await getAuth().getUser(identity.user_id);
 
         // Workaround until we make the stripeCustomerId column nullable
         const customer = isStripeEnabled() ? await stripe.customers.create({
@@ -338,7 +350,7 @@ router.post('/', async (req, res, next) => {
         // If Stripe isn't setup we assume all users are premium
         const plan = isStripeEnabled() ? 'free' : 'premium';
 
-        const user = await db.createUser(data.firebaseUserId, {
+        const user = await db.createUser(identity.user_id, {
             email: authUser.email,
             apiKey: encryptedKey,
             stripeCustomerId: customer.id,

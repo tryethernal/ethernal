@@ -40,7 +40,7 @@
 </template>
 
 <script setup>
-import { ref, shallowRef, computed, defineComponent, onMounted, onBeforeUnmount, inject } from 'vue';
+import { ref, shallowRef, computed, defineComponent, onMounted, inject } from 'vue';
 import { useTheme } from 'vuetify';
 import WebFont from 'webfontloader';
 import detectEthereumProvider from '@metamask/detect-provider';
@@ -122,13 +122,6 @@ const isPrivateExplorer = computed(() => {
 });
 
 // Methods
-function handleClickEvent(event) {
-    if (event.target.matches('a[data-vue-action="openMigrationModal"]')) {
-        const jwtToken = event.target.getAttribute('data-jwt');
-        demoExplorerMigrationModal.value.open(jwtToken);
-    }
-}
-
 function setupPrivateExplorer() {
     const params = new URLSearchParams(window.location.search);
     if (window.location.pathname === '/auth' && params.has('handoff'))
@@ -201,6 +194,11 @@ function loadCurrentUser() {
         })
         .catch((error) => {
             const redirectPath = authStateChanged(null);
+            if (error.response?.status === 401 && explorerToken.value) {
+                isOverlayActive.value = false;
+                routerComponent.value = 'router-view';
+                return demoExplorerMigrationModal.value.open(explorerToken.value);
+            }
             if (redirectPath)
                 return window.location.assign(redirectPath);
             isOverlayActive.value = false;
@@ -269,7 +267,7 @@ function setupPublicExplorer(explorer) {
         if (explorer.themes.links)
             links.value = explorer.themes.links;
         if (explorer.themes.banner)
-            banner.value = sanitizeBanner(explorer.themes.banner, { allowMigrationLink: explorer.isDemo });
+            banner.value = sanitizeBanner(explorer.themes.banner);
         const customThemeKeys = Object.keys(lightTheme);
 
         const customTheme = { ...theme.global.current.value.colors };
@@ -391,7 +389,6 @@ function lightenColor(hex, percent) {
 }
 
 onMounted(() => {
-    document.addEventListener('click', handleClickEvent);
     detectEthereumProvider().then(provider => {
         if (!provider || provider !== window.ethereum) return;
         ethereum.value = provider;
@@ -418,9 +415,6 @@ onMounted(() => {
         });
 });
 
-onBeforeUnmount(() => {
-    document.removeEventListener('click', handleClickEvent);
-});
 </script>
 
 <style>
