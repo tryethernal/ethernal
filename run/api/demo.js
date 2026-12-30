@@ -28,7 +28,7 @@ const { managedError, unmanagedError } = require('../lib/errors');
 const { isChainAllowed } = require('../lib/chains');
 const logger = require('../lib/logger');
 const { DEMO_ALREADY_CLAIMED } = require('../lib/demoLifecycle');
-const { isMailjetEnabled, isDripEmailEnabled, isProspectingEnabled } = require('../lib/flags');
+const { isSelfHosted, isMailjetEnabled, isDripEmailEnabled, isProspectingEnabled } = require('../lib/flags');
 const Analytics = require('../lib/analytics');
 const analytics = new Analytics();
 
@@ -272,7 +272,7 @@ router.post('/explorers', demoCreateHourlyLimit, demoCreateDailyLimit, async (re
         if (!data.rpcServer || !data.email)
             return managedError(new Error('Missing parameters.'), req, res);
 
-        if (!isMailjetEnabled() || !getDemoExplorerSender())
+        if (isSelfHosted() || !isMailjetEnabled() || !getDemoExplorerSender())
             return managedError(new Error('Demo explorers require email delivery.'), req, res);
 
         let name = data.name;
