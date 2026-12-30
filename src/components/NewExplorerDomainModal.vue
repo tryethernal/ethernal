@@ -22,6 +22,10 @@
                         <div style="border-radius: 5px;" class="mb-1 pa-2 bg-black text-white font-weight-medium">{{ domainOrigin }}
                             A <template v-if="envStore.isSelfHosted">&lt;ethernal-server-ip&gt;</template><template v-else>37.16.1.34</template>
                         </div>
+                        <template v-if="!envStore.isSelfHosted && explorer?.domainVerification">
+                            <div class="mb-1">To verify ownership, also add this TXT record before saving:</div>
+                            <div class="mb-1 pa-2 bg-black text-white font-weight-medium text-break">_ethernal.{{ domainOrigin }} TXT {{ explorer.domainVerification }}</div>
+                        </template>
                     </template>
                     <v-card-actions>
                         <v-spacer></v-spacer>
