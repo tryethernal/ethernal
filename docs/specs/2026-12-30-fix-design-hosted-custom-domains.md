@@ -4,6 +4,13 @@ Reviewed at cc1fdde9: `Caddyfile`, `fly.caddy.toml`, `run/jobs/updateApproximate
 
 **Choice:** Approximated targets `custom-domains.tryethernal.com` with its default Host behaviour. Caddy restores the visitor's hostname from the `Apx-Incoming-Host` header, for that one hostname only.
 
+**Tech check (30 Dec, evening): approach confirmed, ready to build.** What changed:
+
+- Brief B can be built now. The trial gates its **release**, not its build: the change does nothing until an Approximated entry targets the new hostname.
+- Brief A is built (PR #1515, 2996ef60): **signed off**, see the end of this note.
+- The core Caddy rows below were re-run from scratch on 2.9.1 and match. The file has no other `request_header`, so the new ordering moves nothing else. An empty header is served as before the change.
+- Added a known limit: shared visitor address.
+
 **Revision 1 failed its live trial.** It used a hostname target with `keep_host: true`, and predicted that Approximated would still name the target in TLS. It appears to name the customer's domain instead.
 
 ## Root cause
@@ -41,7 +48,9 @@ Live, before revision 1: `custom-domains.tryethernal.com` already resolves to ou
 
 **Is the header safe?** Revision 1 rejected it as forgeable. That was too strict. Anyone can already send any Host to our Caddy, so on this hostname the header gives no extra access. The backend still ignores it: only Caddy reads it.
 
-**Still unproven, only Approximated can answer:** that with the default Host it names the target in TLS, and that it sends `Apx-Incoming-Host` correctly. Its documentation says it always injects that header and rewrites Host to the target by default.
+**Still unproven, only Approximated can answer:** that with the default Host it names the target in TLS, and that it sends `Apx-Incoming-Host` correctly. Its documentation says it always injects that header and rewrites Host to the target by default. Supporting sign: its proxy answers as `server: Caddy`, and Caddy uses the target's host as TLS server name unless told otherwise (caddyserver.com, read 30 Dec 2026).
+
+**Known limit, not fixed here:** our Caddy sees Approximated's address, not the visitor's, so visitors on custom domains share per-address limits. The one that matters there is contract verification: 30 attempts per 5 minutes. Not worth building for now, as no active customer uses a custom domain. Do not trust a forwarded address without a published Approximated address range: visitors could then choose their own.
 
 ## Options
 
@@ -73,8 +82,8 @@ Wait for `T`'s own visitor certificate before judging check 1. `sslip.io` is sha
 ## Rollout
 
 1. Ship the job fix (brief A) at any time.
-2. Run the trial. Continue only if checks 1 and 2 pass.
-3. Release the Caddy change (brief B). It does nothing until an entry targets the new hostname.
+2. Build and review the Caddy change (brief B) at any time. Run the trial (owner's go-ahead). Continue only if checks 1 and 2 pass; if either fails, close the brief B branch.
+3. Release the Caddy change.
 4. Save one broken, unused customer entry, then set its target to `custom-domains.tryethernal.com` with `keep_host` null. Run the acceptance checks.
 5. Set `APPROXIMATED_TARGET_IP=custom-domains.tryethernal.com` in production.
 6. Save, then bulk-update the other non-BuildBear entries.
@@ -88,7 +97,7 @@ Wait for `T`'s own visitor certificate before judging check 1. `sslip.io` is sha
 - `app.`, a normal explorer subdomain and the landing site are unchanged; an unregistered hostname gets no certificate.
 - Self-hosted installs are unaffected: they use their own Caddy file and skip the job.
 
-## Brief A: job fix (ship now, without `keep_host`)
+## Brief A: job fix (built, PR #1515)
 
 Entries without `keep_host` use the cluster default, as today, so visitors see no change.
 
@@ -100,7 +109,7 @@ Entries without `keep_host` use the cluster default, as today, so visitors see n
 - **Tests:** create; 422 then update; 422 then failed update throws; 401, 500 and no response throw; delete 404 succeeds; delete 500 throws; an old delete job for a re-added domain deletes nothing; the error does not contain the key; no payload contains `keep_host`.
 - **Out of bounds:** everything else. **Size:** small.
 
-## Brief B: Caddy (build after trial checks 1 and 2 pass)
+## Brief B: Caddy (build now, release only after trial checks 1 and 2 pass)
 
 - **Build**, in `Caddyfile`:
   - Global options: `order request_header first`. Without it, the `noindex` rule runs before the hostname is restored.
@@ -122,3 +131,15 @@ Entries without `keep_host` use the cluster default, as today, so visitors see n
 *An outside call fails and the job reports success, so retries never run.* Five candidates in `run/jobs`: the create and delete paths of this job are faulty (brief A); `integrityCheck.js:141`, `:145` and `sendTrialEmail.js:101` are right. Existing Approximated entries need step 6. Domains missing from Approximated can stay: none belongs to an active customer.
 
 BuildBear stays separate: Cloudflare names the sandbox in TLS, so this change does not touch it, and the integration is retired.
+
+## Owner review of brief A
+
+```
+VERDICT: SIGN OFF
+COMMIT: 2996ef60 (PR #1515)   CORPUS: N/A, no captured inputs in this area
+UNVERIFIED: the live update call on a 422, first exercised at rollout step 5
+```
+
+- Every point of brief A is met. A failed call now fails the job, and the queue retries it 15 times, 30 s apart.
+- The API key reaches neither the thrown error nor the logs. Backend checks pass on the commit.
+- Non-blocking: three test helpers lack the JSDoc the repository requires (Greptile). Fix before merge.
