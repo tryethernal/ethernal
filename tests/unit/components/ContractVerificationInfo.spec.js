@@ -9,6 +9,20 @@ const stubs = [
 ];
 
 describe('ContractVerificationInfo.vue', () => {
+    it.each([
+        [{ partialMatch: true }, 'Contract Source Code: Partial match'],
+        [{ partialMatch: false }, 'Contract Source Code Verified'],
+        [{ exactMatch: false, partialMatch: null }, 'Contract Source Code Verified'],
+        [{}, 'Contract Source Code Verified']
+    ])('Should show the recorded match without reclassifying older records (%j)', (verification, label) => {
+        const wrapper = mount(ContractVerificationInfo, {
+            props: { contract: { verification: { sources: [], ...verification } } },
+            global: { stubs }
+        });
+
+        expect(wrapper.find('.font-weight-bold').text()).toBe(label);
+    });
+
     it('Should display code / constructor arguments / libraries', async () => {
         const wrapper = mount(ContractVerificationInfo, {
             props: {

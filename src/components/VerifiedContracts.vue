@@ -52,7 +52,7 @@
                         </v-tooltip>
                     </template>
                     <template v-slot:item.verifiedAt="{ item }">
-                        {{ $dt.shortDate(item.verification.createdAt) }}<br>
+                        {{ item.verification.partialMatch ? 'Partial match · ' : '' }}{{ $dt.shortDate(item.verification.createdAt) }}<br>
                         <small class="text-caption text-medium-emphasis">{{ $dt.fromNow(item.verification.createdAt) }}</small>
                     </template>
                     <template v-slot:item.patterns="{ item }">
