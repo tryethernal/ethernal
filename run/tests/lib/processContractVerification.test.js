@@ -138,6 +138,7 @@ describe('processContractVerification', () => {
             libraries: undefined,
             runs: undefined,
             exactMatch: expect.any(Boolean),
+            partialMatch: false,
             contractData: expect.objectContaining({ name: 'MyContract' })
         });
     });
@@ -298,6 +299,7 @@ describe('processContractVerification', () => {
             libraries: { MyLibrary: '0xabcd' },
             runs: 200,
             exactMatch: expect.any(Boolean),
+            partialMatch: false,
             contractData: expect.objectContaining({ name: 'MyContract' })
         });
     });
@@ -333,6 +335,7 @@ describe('processContractVerification', () => {
             libraries: undefined,
             runs: 200,
             exactMatch: expect.any(Boolean),
+            partialMatch: false,
             contractData: expect.objectContaining({ name: 'MyContract' })
         });
     });
@@ -455,6 +458,16 @@ describe('processContractVerification', () => {
             jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x60806040' + metadata('22') });
 
             await expect(processContractVerification(db, baseMessage())).resolves.toEqual({ verificationSucceded: true });
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({ partialMatch: true }));
+        });
+
+        it('Should explain extra deployment data after the compiled code', async () => {
+            const code = '60806040' + metadata('11');
+            mockCompiledBytecode(code);
+            jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x' + code + metadata('22') });
+
+            await expect(processContractVerification(db, baseMessage())).rejects.toThrow('extra data after the contract code');
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
         });
 
         it.each([
@@ -627,6 +640,7 @@ describe('processContractVerification', () => {
                 libraries: undefined,
                 runs: undefined,
                 exactMatch: false,
+                partialMatch: true,
                 contractData: expect.objectContaining({ name: 'MyContract' })
             });
             expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, ADDRESS, expect.objectContaining({ contractData: { name: 'MyContract', abi: [] } }));
@@ -640,6 +654,14 @@ describe('processContractVerification', () => {
 
             await expect(processContractVerification(db, baseMessage())).resolves.toEqual({ verificationSucceded: true });
             expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, ADDRESS, expect.objectContaining({ constructorArguments: '' }));
+        });
+
+        it('Should not count an immutable value as a metadata difference', async () => {
+            mockCompiledContract('6080', '6080' + push32('00') + metadata('11'), { '7': [{ start: 3, length: 32 }] });
+            mockOnChainCode('0x6080' + push32('ab') + metadata('11'));
+
+            await processContractVerification(db, baseMessage());
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, ADDRESS, expect.objectContaining({ exactMatch: false, partialMatch: false }));
         });
 
         it('Should not ignore differences outside the immutable slots', async () => {
@@ -800,11 +822,18 @@ describe('processContractVerification', () => {
             contractAddress: '0x123',
             contractName: 'MyContract'
         });
-        const verifiedAs = (exactMatch) => jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValueOnce({ verification: { exactMatch } });
+        const verifiedAs = (exactMatch, partialMatch = !exactMatch) => jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValueOnce({ verification: { exactMatch, partialMatch } });
         const deployed = (data) => jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x' + data });
         const compiled = () => jest.spyOn(solc, 'loadRemoteVersion').mockImplementationOnce((_version, cb) => cb(null, {
             compile: jest.fn().mockReturnValue(JSON.stringify({ contracts: { source: { MyContract: { abi: [], evm: { bytecode: { object: CREATION } } } } } }))
         }));
+
+        it.each([null, false])('Should leave older verifications alone (exact: %s)', async (exactMatch) => {
+            verifiedAs(exactMatch, null);
+            await expect(processContractVerification(db, message())).rejects.toMatchObject({ alreadyVerified: true });
+            expect(solc.loadRemoteVersion).not.toHaveBeenCalled();
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
 
         it('Should refuse before compiling when the stored verification is exact', async () => {
             verifiedAs(true);

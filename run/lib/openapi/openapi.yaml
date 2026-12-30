@@ -3241,7 +3241,7 @@ paths:
         description: Topic 3 filter.
       responses:
         '200': &id022
-          description: 'Etherscan envelope. The HTTP status is always 200; errors are reported with `status: "0"`.
+          description: 'Etherscan envelope. Errors are reported with `status: "0"`.
             Per-action results are listed in `x-etherscan-actions`.'
           content:
             application/json:
@@ -3526,6 +3526,16 @@ paths:
               $ref: '#/components/schemas/EtherscanPostBody'
       responses:
         '200': *id022
+        '400':
+          description: Unsupported source format for contract verification.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EtherscanFailure'
+              example:
+                status: '0'
+                message: NOTOK
+                result: Unsupported source format. Use solidity-single-file or solidity-standard-json-input.
 components:
   parameters:
     ApiKey:
@@ -4259,6 +4269,11 @@ components:
           - 'null'
           properties:
             createdAt: *id009
+            partialMatch: &partialMatch
+              type:
+              - boolean
+              - 'null'
+              description: True when the code matched but compiler metadata differed. Null for older verifications.
         creationTransaction:
           type:
           - object
@@ -4286,6 +4301,7 @@ components:
           properties:
             id: *id010
             createdAt: *id009
+            partialMatch: *partialMatch
             evmVersion: *id014
             compilerVersion: *id014
             constructorArguments:
@@ -4361,6 +4377,8 @@ components:
           - 'null'
           description: Verification metadata (compilerVersion, evmVersion, contractName, runs, libraries, constructorArguments,
             createdAt, sources).
+          properties:
+            partialMatch: *partialMatch
         proxyContract:
           type:
           - object
@@ -4650,7 +4668,7 @@ components:
       required:
       - status
       - message
-      description: Failure envelope. Always returned with HTTP 200.
+      description: Failure envelope. Unsupported verification formats return HTTP 400.
     EtherscanTransaction:
       type: object
       properties:

@@ -960,7 +960,7 @@ module.exports = (sequelize, DataTypes) => {
                 include: {
                     model: sequelize.models.ContractVerification,
                     as: 'verification',
-                    attributes: ['createdAt']
+                    attributes: ['createdAt', 'partialMatch']
                 }
             },
             offset: (page - 1) * itemsPerPage,

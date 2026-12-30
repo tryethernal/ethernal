@@ -158,7 +158,7 @@ describe('Contract safeCreateVerification', () => {
     });
 
     it('Should remove a non exact verification when the new one is exact', async () => {
-        previous = { id: 1, exactMatch: null, destroy: jest.fn() };
+        previous = { id: 1, exactMatch: false, partialMatch: true, destroy: jest.fn() };
 
         await contract.safeCreateVerification(data({ exactMatch: true }));
 
@@ -166,7 +166,7 @@ describe('Contract safeCreateVerification', () => {
         expect(previous.destroy).toHaveBeenCalledWith({ transaction });
     });
 
-    it.each([[true, true], [false, false]])('Should keep the stored verification (stored exact: %s, new exact: %s)', async (stored, incoming) => {
+    it.each([[true, true], [false, false], [null, true], [false, true]])('Should keep the stored verification (stored exact: %s, new exact: %s)', async (stored, incoming) => {
         previous = { id: 1, exactMatch: stored, destroy: jest.fn() };
 
         await contract.safeCreateVerification(data({ exactMatch: incoming }));

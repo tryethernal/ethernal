@@ -414,7 +414,7 @@ const getUsedSources = (metadata, sources, imports) => {
  * When no deployment transaction is indexed for the address (e.g. the contract was created by another contract,
  * such as a token factory), the compiled runtime bytecode is compared with the code read from the explorer's RPC server instead.
  * A verified contract is only verified again when the new result is an exact match (creation code including the compiler's
- * metadata hash equals the deployment data) and the stored one is not.
+ * metadata hash equals the deployment data) and the stored one is not. Older records without a match label are kept.
  * @param {Object} db - Database interface (firebase.js)
  * @param {Object} payload - Verification payload
  * @param {Object} payload.code - Source code object with sources and optional libraries and import remappings
@@ -471,7 +471,7 @@ module.exports = async function(db, payload, { signal } = {}) {
 
     const existing = await db.getContractByWorkspaceId(publicExplorerParams.workspaceId, contractAddress);
     const previousVerification = existing && existing.verification;
-    if (previousVerification && previousVerification.exactMatch)
+    if (previousVerification && (previousVerification.exactMatch || previousVerification.partialMatch == null))
         throw alreadyVerifiedError();
 
     const inputs = {
@@ -560,10 +560,12 @@ module.exports = async function(db, payload, { signal } = {}) {
     /**
      * Stores the verification data and the contract name / ABI once the bytecode matched.
      * @param {string} verifiedConstructorArguments - Constructor arguments that were checked against the chain ('' if none could be checked)
+     * @param {boolean} exactMatch - Whether the entire creation transaction matched
+     * @param {boolean} partialMatch - Whether the compared code differed in metadata
      * @returns {Promise<{verificationSucceded: boolean}>} Verification result
      * @private
      */
-    const storeVerifiedContract = async (verifiedConstructorArguments, exactMatch) => {
+    const storeVerifiedContract = async (verifiedConstructorArguments, exactMatch, partialMatch = !exactMatch) => {
         if (previousVerification && !exactMatch)
             throw alreadyVerifiedError();
 
@@ -573,6 +575,7 @@ module.exports = async function(db, payload, { signal } = {}) {
             sources: getUsedSources(parsedCompiledCode.contracts[contractFile][contractName].metadata, code.sources, imports),
             libraries: code.libraries,
             exactMatch,
+            partialMatch,
             contractData: { name: contractName, abi: abi }
         };
         const stored = await db.storeContractVerificationData(publicExplorerParams.workspaceId, contractAddress, verificationData);
@@ -612,7 +615,7 @@ module.exports = async function(db, payload, { signal } = {}) {
 
         // Constructor arguments are not part of the runtime code, so they cannot be checked here: any provided arguments
         // are not recorded (an empty string is stored), so nothing unverified is stored as verified.
-        return storeVerifiedContract('', false);
+        return storeVerifiedContract('', false, maskedCompiled !== maskedOnChain);
     }
 
     const deploymentData = deploymentTx.data.toLowerCase().replace(/^0x/, '');
@@ -622,6 +625,9 @@ module.exports = async function(db, payload, { signal } = {}) {
     // Constructor arguments are removed once, by length, from the deployment data only. What is left must be as long as
     // the compiled code: a closing metadata section of another size would move where the arguments start.
     const deployedCode = deploymentTx.data.slice(0, deploymentTx.data.length - constructorArguments.length);
+
+    if (deployedCode.length > bytecode.length && isSameCode(bytecode, deployedCode.slice(0, bytecode.length), metadataSections))
+        throw new Error("Compiled bytecode doesn't match runtime bytecode. The deployment has extra data after the contract code. Check the constructor arguments.");
 
     if (deployedCode.length === bytecode.length && isSameCode(bytecode, deployedCode, metadataSections))
         return storeVerifiedContract(constructorArguments, `${bytecode}${constructorArguments}`.toLowerCase() === deploymentTx.data.toLowerCase());
