@@ -1070,6 +1070,17 @@ describe(`DELETE ${BASE_URL}/:id/subscription`, () => {
 });
 
 describe(`POST ${BASE_URL}/1/cryptoSubscription`, () => {
+    it('requires the email link for a demo subscription', async () => {
+        authMiddleware.mockImplementationOnce((req, res, next) => {
+            req.body.data.user = { id: 2, cryptoPaymentEnabled: true };
+            next();
+        });
+        db.getExplorerById.mockResolvedValueOnce({ id: 1, isDemo: true });
+        await request.post(`${BASE_URL}/1/cryptoSubscription`)
+            .send({ data: { stripePlanSlug: 'explorer-150' }}).expect(403);
+        expect(mockSubscriptionCreate).not.toHaveBeenCalled();
+    });
+
     it('Should return an error if crypto payment is not enabled', (done) => {
         request.post(`${BASE_URL}/1/cryptoSubscription`)
             .send({ data: { stripePlanSlug: 'slug' }})
@@ -1739,6 +1750,17 @@ describe(`POST ${BASE_URL}`, () => {
 
 describe(`GET ${BASE_URL}/search`, () => {
     const PUBLIC_WORKSPACE = { id: 12, public: true, storageEnabled: true };
+
+    it('shows email instructions instead of a stored demo link', async () => {
+        db.getPublicExplorerParamsBySlug.mockResolvedValueOnce({
+            isDemo: true, workspace: PUBLIC_WORKSPACE,
+            stripeSubscription: { stripePlan: { capabilities: { branding: true, expiresAfter: 7 }}},
+            themes: { banner: '<a data-jwt="previous">click here</a>' }
+        });
+        const { body, text } = await request.get(`${BASE_URL}/search?domain=ethernal.ethernal.com`).expect(200);
+        expect(text).not.toContain('previous');
+        expect(body.explorer.themes.banner).toContain('We emailed the link');
+    });
 
     it('Should return a 200 if this is admin domain', (done) => {
         request.get(`${BASE_URL}/search?domain=ethernal.com`)
