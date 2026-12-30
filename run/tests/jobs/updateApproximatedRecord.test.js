@@ -15,13 +15,19 @@ const DELETE_URL = 'https://cloud.approximated.app/api/vhosts/by/incoming/domain
 const job = { data: { explorerDomain: { id: 1, domain: 'domain.com' } } };
 const options = { headers: { 'api-key': API_KEY } };
 
-/** Builds an error shaped like an axios one, including the request headers */
+/**
+ * Builds an error shaped like an axios one, including the request headers.
+ * @param {number} [status] - HTTP status, none if there was no response
+ * @returns {Error} The error
+ */
 const apiError = status => Object.assign(new Error(`Request failed ${API_KEY}`), {
     config: { headers: { 'api-key': API_KEY } },
     response: status ? { status } : undefined
 });
 
+/** @returns {Function} Mock where the domain is in the database */
 const domainExists = () => ExplorerDomain.findOne.mockResolvedValueOnce({ id: 1, domain: 'domain.com' });
+/** @returns {Function} Mock where the domain is no longer in the database */
 const domainIsGone = () => ExplorerDomain.findOne.mockResolvedValueOnce(null);
 
 beforeAll(() => {
