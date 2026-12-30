@@ -64,7 +64,7 @@
 | `OPSGENIE_API_KEY` | Opsgenie alerting API key |
 | `GOOGLE_API_KEY` | Google API key |
 | `APPROXIMATED_API_KEY` | Approximated SSL API key |
-| `APPROXIMATED_TARGET_IP` | Approximated target IP |
+| `APPROXIMATED_TARGET_IP` | Hostname Approximated connects to, not an IP (`custom-domains.tryethernal.com` on the hosted service) |
 
 ## Demo Mode
 
