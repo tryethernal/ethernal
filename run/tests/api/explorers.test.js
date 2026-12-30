@@ -1315,6 +1315,115 @@ describe(`GET ${BASE_URL}/plans`, () => {
 });
 
 describe(`POST ${BASE_URL}/:id/domains`, () => {
+    describe('Hosted aliases', () => {
+        const dns = require('node:dns').promises;
+        const domain = 'chain.example.org';
+        let txt;
+
+        beforeEach(() => {
+            flags.isSelfHosted.mockReturnValue(false);
+            txt = jest.spyOn(dns, 'resolveTxt').mockResolvedValue([['another-account']]);
+            db.getExplorerById.mockResolvedValue({ id: 123, toJSON: () => ({ id: 123 }) });
+            db.createExplorerDomain.mockResolvedValue({ id: 7 });
+        });
+
+        afterEach(() => {
+            flags.isSelfHosted.mockReturnValue(true);
+            db.getExplorerById.mockReset();
+            db.createExplorerDomain.mockReset();
+            db.getPublicExplorerParamsByDomain.mockReset();
+            db.isValidExplorerDomain.mockReset();
+        });
+
+        it('Only serves the alias after the account record is published, even if DNS later fails', async () => {
+            const aliases = new Set(['existing.example.org']);
+            db.isValidExplorerDomain.mockImplementation(async host => aliases.has(host));
+            db.createExplorerDomain.mockImplementation(async (id, host) => {
+                aliases.add(host);
+                return { id: 7 };
+            });
+            db.getPublicExplorerParamsByDomain.mockImplementation(async host => aliases.has(host) ? {
+                id: 123, workspace: { public: true }, stripeSubscription: { stripePlan: { capabilities: {} } }
+            } : null);
+            const save = () => request.post(`${BASE_URL}/123/domains`).send({ data: { domain: 'Chain.Example.org' } });
+            const lookup = host => request.get(`${BASE_URL}/search`).query({ domain: host });
+            const certificate = () => request.get('/api/caddy/validDomain').query({ domain });
+
+            await save().expect(400);
+            expect(db.createExplorerDomain).not.toHaveBeenCalled();
+            await lookup(domain).expect(400);
+            await certificate().expect(400);
+            const { body } = await request.get(`${BASE_URL}/123`).expect(200);
+            expect(body.domainVerification).toMatch(/^ethernal-verification=[a-f0-9]+$/);
+            txt.mockResolvedValueOnce([[body.domainVerification]]);
+            await save().expect(200);
+            expect(txt).toHaveBeenCalledWith('_ethernal.chain.example.org');
+            txt.mockRejectedValue(new Error('DNS unavailable'));
+            await lookup(domain).expect(200);
+            await certificate().expect(200);
+            await lookup('existing.example.org').expect(200);
+            expect(txt).toHaveBeenCalledTimes(2);
+        });
+
+        it('Does not register a domain when DNS is unavailable', async () => {
+            txt.mockRejectedValueOnce(new Error('DNS unavailable'));
+            await request.post(`${BASE_URL}/123/domains`).send({ data: { domain } }).expect(400);
+            expect(db.createExplorerDomain).not.toHaveBeenCalled();
+        });
+
+        it('Allows demo-enabled accounts to include a new domain at creation without TXT', async () => {
+            db.getUser.mockResolvedValueOnce({ id: 1, canUseDemoPlan: true });
+            db.getStripePlan.mockResolvedValueOnce({ id: 1, capabilities: {} });
+            db.createExplorerFromOptions.mockResolvedValueOnce({ id: 123 });
+            await request.post(BASE_URL).send({ data: { name: 'Chain', rpcServer: 'rpc', domains: ['Chain.Example.org.'] } }).expect(200);
+            expect(db.createExplorerFromOptions).toHaveBeenCalledWith(1, expect.objectContaining({ domains: [domain] }));
+            expect(txt).not.toHaveBeenCalled();
+        });
+
+        it('Still refuses registered domains at creation for demo-enabled accounts', async () => {
+            db.getUser.mockResolvedValueOnce({ id: 1, canUseDemoPlan: true });
+            db.isValidExplorerDomain.mockResolvedValueOnce(true);
+            await request.post(BASE_URL).send({ data: { name: 'Chain', rpcServer: 'rpc', domains: [domain] } })
+                .expect(400, 'This domain is already used.');
+            expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
+        });
+
+        it('Only limits the number of domains at creation on the hosted version', async () => {
+            const domains = Array.from({ length: 11 }, (_, i) => `chain${i}.example.org`);
+            const create = () => request.post(BASE_URL).send({ data: { name: 'Chain', rpcServer: 'rpc', domains } });
+            db.getUser.mockResolvedValueOnce({ id: 1 });
+            await create().expect(400);
+            expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
+
+            flags.isSelfHosted.mockReturnValue(true);
+            db.getUser.mockResolvedValueOnce({ id: 1, canUseDemoPlan: true });
+            db.getStripePlan.mockResolvedValueOnce({ id: 1, capabilities: {} });
+            db.createExplorerFromOptions.mockResolvedValueOnce({ id: 123 });
+            await create().expect(200);
+            expect(db.createExplorerFromOptions).toHaveBeenCalledWith(1, expect.objectContaining({ domains }));
+        });
+
+        it('Checks domains supplied during explorer creation before starting a subscription', async () => {
+            db.getUser.mockResolvedValueOnce({ id: 1, canUseDemoPlan: false });
+            await request.post(BASE_URL).send({ data: { name: 'Chain', rpcServer: 'rpc', domains: [domain], canUseDemoPlan: true } }).expect(400);
+            expect(txt).toHaveBeenCalledWith('_ethernal.chain.example.org');
+            expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
+            expect(mockSubscriptionCreate).not.toHaveBeenCalled();
+        });
+    });
+
+    it('Matches reserved names regardless of case or a final dot', async () => {
+        await request.post(`${BASE_URL}/123/domains`).send({ data: { domain: 'Free.ETHERNAL.com.' } }).expect(400);
+        expect(db.getExplorerById).not.toHaveBeenCalled();
+    });
+
+    it('Rejects an uppercase duplicate of a registered alias', async () => {
+        db.getExplorerById.mockResolvedValueOnce({ id: 123 });
+        db.isValidExplorerDomain.mockImplementationOnce(async host => host === 'chain.example.org');
+        await request.post(`${BASE_URL}/123/domains`).send({ data: { domain: 'CHAIN.EXAMPLE.ORG' } }).expect(400, 'This domain is already used.');
+        expect(db.createExplorerDomain).not.toHaveBeenCalled();
+    });
+
     it('Should return an error if trying to add an app domain domain', (done) => {
         request.post(`${BASE_URL}/123/domains`)
             .send({ data: { domain: 'test.ethernal.com' }})

@@ -30,7 +30,9 @@
  * @route DELETE /:id/quotaExtension - Remove quota extension
  */
 
-const { getNodeEnv, getAppDomain, getDefaultPlanSlug, getDefaultExplorerTrialDays, getStripeSecretKey } = require('../lib/env');
+const { createHmac } = require('node:crypto');
+const dns = require('node:dns').promises;
+const { getNodeEnv, getAppDomain, getDefaultPlanSlug, getDefaultExplorerTrialDays, getStripeSecretKey, getEncryptionJwtSecret } = require('../lib/env');
 const stripe = require('stripe')(getStripeSecretKey());
 const express = require('express');
 const router = express.Router();
@@ -1152,21 +1154,79 @@ router.get('/quotaExtensionPlan', [authMiddleware, stripeMiddleware], async (req
     }
 });
 
+/**
+ * Bind the public TXT value to the authenticated account without publishing its ID.
+ * @param {number} userId - Account adding the alias
+ * @returns {string} DNS TXT value
+ */
+const domainVerification = userId => {
+    const token = createHmac('sha256', getEncryptionJwtSecret()).update(`custom-domain:${userId}`).digest('hex');
+    return `ethernal-verification=${token}`;
+};
+
+/**
+ * @param {string} value - Domain as submitted
+ * @returns {string} Canonical hostname, or an empty string for invalid input
+ */
+const normalizeDomain = value => typeof value === 'string' ? value.trim().toLowerCase().replace(/\.$/, '') : '';
+
+/**
+ * @param {string} domain - Normalized hostname
+ * @returns {Error|null} Validation error shared by both registration paths
+ */
+const domainError = domain => {
+    if (!domain) return new Error('Missing parameter');
+    const root = normalizeDomain(getAppDomain()?.split(':')[0]);
+    if (root && (domain === root || domain.endsWith(`.${root}`)))
+        return new Error(`You can only have one ${getAppDomain()} domain. If you'd like a different one, update the "Ethernal Domain" field, in the "Settings" panel.`);
+    return null;
+};
+
+/**
+ * Verify only at registration. Existing aliases never depend on a live DNS lookup.
+ * @param {string} domain - Normalized hostname
+ * @param {number} userId - Account adding the alias
+ * @param {boolean} [skipTxt] - Only for demo-enabled accounts at explorer creation
+ * @returns {Promise<Error|null>} Registration error, or null if verified
+ */
+const verifyDomain = async (domain, userId, skipTxt = false) => {
+    if (await db.isValidExplorerDomain(domain))
+        return new Error('This domain is already used.');
+    if (isSelfHosted()) return null;
+    if (!/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(domain))
+        return new Error('Invalid domain name.');
+    if (skipTxt) return null;
+
+    const name = `_ethernal.${domain}`;
+    const value = domainVerification(userId);
+    let records;
+    try {
+        records = await withTimeout(dns.resolveTxt(name));
+    } catch (error) {
+        if (!['ENODATA', 'ENOTFOUND'].includes(error.code))
+            return new Error('Could not check DNS. Please try again.');
+        records = [];
+    }
+    return records.some(parts => parts.join('') === value) ? null :
+        new Error(`To verify this domain, add ${name} TXT ${value} and try again once DNS updates.`);
+};
+
 router.post('/:id/domains', authMiddleware, async (req, res, next) => {
     const data = req.body.data;
 
     try {
-        if (!data.domain)
-            return managedError(new Error('Missing parameter'), req, res);
-
-        if (data.domain.endsWith(getAppDomain()))
-            return managedError(new Error(`You can only have one ${getAppDomain()} domain. If you'd like a different one, update the "Ethernal Domain" field, in the "Settings" panel.`), req, res);
+        const domain = normalizeDomain(data.domain);
+        const invalid = domainError(domain);
+        if (invalid) return managedError(invalid, req, res);
 
         const explorer = await db.getExplorerById(data.user.id, req.params.id);
         if (!explorer)
             return managedError(new Error('Could not find explorer.'), req, res);
 
-        const explorerDomain = await db.createExplorerDomain(explorer.id, data.domain);
+        const error = await verifyDomain(domain, data.user.id);
+        if (error) return managedError(error, req, res);
+
+        const explorerDomain = await db.createExplorerDomain(explorer.id, domain);
 
         res.status(200).send({ id: explorerDomain.id });
     } catch(error) {
@@ -1259,8 +1319,19 @@ router.post('/', authMiddleware, async (req, res, next) => {
         if (data.faucet && data.faucet.amount && data.faucet.interval)
             options['faucet'] = { amount: data.faucet.amount, interval: data.faucet.interval };
 
-        if (data.domains && Array.isArray(data.domains))
-            options['domains'] = data.domains;
+        if (Array.isArray(data.domains)) {
+            if (!isSelfHosted() && data.domains.length > 10)
+                return managedError(new Error(`Can't set more than 10 domains on creation. Use the domain creation endpoint to add more.`), req, res);
+            options.domains = [];
+            for (const alias of data.domains) {
+                const domain = normalizeDomain(alias);
+                const error = domainError(domain) || await verifyDomain(domain, user.id, user.canUseDemoPlan === true);
+                if (error) return managedError(error, req, res);
+                if (options.domains.includes(domain))
+                    return managedError(new Error('This domain is already used.'), req, res);
+                options.domains.push(domain);
+            }
+        }
 
         options['token'] = data.token;
         options['slug'] = data.slug;
@@ -1492,7 +1563,10 @@ router.get('/:id', authMiddleware, async (req, res, next) => {
         if (!explorer)
             return managedError(new Error('Could not find explorer.'), req, res);
 
-        res.status(200).json(explorer.toJSON());
+        const settings = explorer.toJSON();
+        if (!isSelfHosted())
+            settings.domainVerification = domainVerification(req.body.data.user.id);
+        res.status(200).json(settings);
     } catch(error) {
         unmanagedError(error, req, next);
     }
