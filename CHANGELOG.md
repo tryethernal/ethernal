@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.63] - 2026-12-30
+### Changed
+- Hosted platform: custom domains are reached through `custom-domains.tryethernal.com`
+### Fixed
+- Hosted platform: failed custom domain registrations are retried and reported
+
 ## [5.19.62] - 2026-12-30
 ### Added
 - Contract verification: "Partial match" label when the code matches but the metadata differs, or when constructor arguments or immutable values could not be checked
