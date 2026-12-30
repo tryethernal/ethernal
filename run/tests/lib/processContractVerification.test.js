@@ -45,6 +45,7 @@ jest.mock('../../lib/solcCompiler', () => ({
     }))
 }));
 
+const solcCompiler = require('../../lib/solcCompiler');
 const processContractVerification = require('../../lib/processContractVerification');
 
 afterEach(() => jest.clearAllMocks()); 
@@ -306,8 +307,20 @@ describe('processContractVerification', () => {
         });
     });
 
+    const uintArgument = 'abcd'.padStart(64, '0');
+    /** Compile a constructor with a single word of deployment data. */
+    const mockUintConstructor = () => {
+        const object = '60806040';
+        const abi = [{ type: 'constructor', inputs: [{ type: 'uint256' }] }];
+        solcCompiler.compile.mockResolvedValueOnce({
+            output: JSON.stringify({ contracts: { source: { MyContract: { abi, evm: { bytecode: { object } } } } } }),
+            missingImports: []
+        });
+        db.getContractDeploymentTxByAddress.mockResolvedValueOnce({ data: '0x' + object + uintArgument.toUpperCase() });
+    };
+
     it('Should append constructor arguments properly', async () => {
-        jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x1234123412341234123412341234123400010001111000100abcd' });
+        mockUintConstructor();
 
         const message = {
             compilerVersion: '1',
@@ -323,14 +336,14 @@ describe('processContractVerification', () => {
             },
             contractAddress: '0x123',
             contractName: 'MyContract',
-            constructorArguments: '00abcd'
+            constructorArguments: uintArgument
         };
 
         await processContractVerification(db, message);
         expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({ contractData: expect.objectContaining({ name: 'MyContract' }) }));
         expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', {
             compilerVersion: '1',
-            constructorArguments: '00abcd',
+            constructorArguments: uintArgument,
             contractName: 'MyContract',
             evmVersion: 'berlin',
             sources: message.code.sources,
@@ -344,7 +357,7 @@ describe('processContractVerification', () => {
     });
 
     it('Should accept 0x-prefixed constructor arguments and store them without the prefix', async () => {
-        jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x1234123412341234123412341234123400010001111000100abcd' });
+        mockUintConstructor();
 
         const message = {
             compilerVersion: '1',
@@ -360,12 +373,12 @@ describe('processContractVerification', () => {
             },
             contractAddress: '0x123',
             contractName: 'MyContract',
-            constructorArguments: '0x00abcd'
+            constructorArguments: '0x' + uintArgument
         };
 
         await processContractVerification(db, message);
         expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, '0x123', expect.objectContaining({
-            constructorArguments: '00abcd'
+            constructorArguments: uintArgument
         }));
     });
 
@@ -555,9 +568,9 @@ describe('processContractVerification', () => {
         });
 
         it('Should match constructor arguments case-insensitively', async () => {
-            jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x1234123412341234123412341234123400010001111000100ABCD' });
+            mockUintConstructor();
 
-            await processContractVerification(db, message('00abcd'));
+            await processContractVerification(db, message(uintArgument));
             expect(db.storeContractVerificationData).toHaveBeenCalled();
         });
 

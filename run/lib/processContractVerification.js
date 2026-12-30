@@ -394,6 +394,51 @@ const linkLibraries = (libraries, contracts, codes) => {
 const alreadyVerifiedError = () => Object.assign(new Error('This contract is already verified.'), { alreadyVerified: true });
 
 /**
+ * Use the ABI wire types: external functions occupy 24 bytes and Solidity strings
+ * need not contain valid UTF-8. Preserve array dimensions and tuple layouts.
+ * @param {Object} input - Compiler ABI input
+ * @returns {Object} Input for the ethers decoder
+ */
+const wireType = ({ type, components }) => ({
+    type: type.replace(/^function\b/, 'bytes24').replace(/^string\b/, 'bytes'),
+    components: components?.map(wireType)
+});
+
+/**
+ * Ethers permits trailing data. A complete suffix must decode, but removing
+ * its last byte must run out of data. Re-encoding instead would require
+ * canonical offsets and reject valid dynamic arguments with reordered tails.
+ * @param {Array<Object>} inputs - Compiled constructor inputs
+ * @param {string} args - Unprefixed hex from the deployment
+ * @returns {boolean} Whether the constructor uses the full suffix
+ */
+const matchesConstructorInputs = (inputs, args) => {
+    if (!inputs.length || !args.length)
+        return !inputs.length && !args.length;
+
+    const types = inputs.map(wireType);
+    const coder = ethers.utils.defaultAbiCoder;
+    try {
+        const values = coder.decode(types, `0x${args}`);
+        if (ethers.utils.checkResultErrors(values).length)
+            return false;
+    } catch (error) {
+        if (['BUFFER_OVERRUN', 'NUMERIC_FAULT', 'INVALID_ARGUMENT'].includes(error.code))
+            return false;
+        throw error;
+    }
+
+    try {
+        coder.decode(types, `0x${args.slice(0, -2)}`);
+        return false;
+    } catch (error) {
+        if (error.code === 'BUFFER_OVERRUN')
+            return true;
+        throw error;
+    }
+};
+
+/**
  * Keeps the files the compiled contract was built from, as listed in its compiler metadata.
  * Very old compilers give no metadata: every submitted file is kept then.
  * @param {string} [metadata] - Contract metadata returned by solc (JSON)
@@ -630,11 +675,11 @@ module.exports = async function(db, payload, { signal } = {}) {
     // the compiled code: a closing metadata section of another size would move where the arguments start.
     const deployedCode = deploymentTx.data.slice(0, deploymentTx.data.length - constructorArguments.length);
 
-    if (deployedCode.length > bytecode.length && isSameCode(bytecode, deployedCode.slice(0, bytecode.length), metadataSections))
+    if (deployedCode.length < bytecode.length || !isSameCode(bytecode, deployedCode.slice(0, bytecode.length), metadataSections))
+        throw new Error(MISMATCH_ERROR);
+
+    if (deployedCode.length > bytecode.length || !matchesConstructorInputs(constructorInputs, constructorArguments))
         throw new Error("Compiled bytecode doesn't match runtime bytecode. The deployment has extra data after the contract code. Check the constructor arguments.");
 
-    if (deployedCode.length === bytecode.length && isSameCode(bytecode, deployedCode, metadataSections))
-        return storeVerifiedContract(constructorArguments, `${bytecode}${constructorArguments}`.toLowerCase() === deploymentTx.data.toLowerCase());
-    else
-        throw new Error(MISMATCH_ERROR);
+    return storeVerifiedContract(constructorArguments, `${bytecode}${constructorArguments}`.toLowerCase() === deploymentTx.data.toLowerCase());
 }

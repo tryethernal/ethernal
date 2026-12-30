@@ -300,6 +300,37 @@ describe('processContractVerification of contracts containing other contracts', 
         expect(!!stored.uncheckedConstructor).toBe(unchecked);
     });
 
+    describe('constructor input coverage', () => {
+        /** One ABI word, including offsets and lengths in bytes. */
+        const word = value => value.toString(16).padStart(64, '0');
+        const data = 'abcd'.padEnd(64, '0');
+        it.each([
+            ['uint x', word(12)],
+            ['function() external callback', 'ab'.repeat(24) + '00'.repeat(8)],
+            ['bytes memory b', word(32) + word(2) + data],
+            // A gap before the tail and tails stored in reverse order are both decodable.
+            ['bytes memory b', word(64) + word(0) + word(2) + data],
+            ['bytes memory a, string memory b', word(128) + word(64) + word(1) + '41'.padEnd(64, '0') + word(2) + data],
+            ['uint x, bytes memory b', word(1) + word(64) + word(2) + data]
+        ])('Should accept complete arguments for %s (%s)', async (inputs, args) => {
+            const files = { 'A.sol': `contract Parent { constructor(${inputs}) {} }` };
+            paths['deployment transaction'].serve(build(toSources(files)).creation + args);
+            await expect(runParent(files, args)).resolves.toEqual({ verificationSucceded: true });
+        });
+
+        it.each([
+            ['', word(1)],
+            ['uint x', word(1) + word(2)],
+            ['bytes memory b', word(32) + word(2) + data + '01'],
+            ['bytes memory b', word(32) + word(2)]
+        ])('Should refuse unexplained constructor data for "%s"', async (inputs, args) => {
+            const files = { 'A.sol': `contract Parent { constructor(${inputs}) {} }` };
+            paths['deployment transaction'].serve(build(toSources(files)).creation + args);
+            await expect(runParent(files, args)).rejects.toThrow('extra data after the contract code');
+            expect(db.storeContractVerificationData).not.toHaveBeenCalled();
+        });
+    });
+
     /**
      * @param {string} declaration - Source of a contract named Child
      * @returns {string} Its runtime code without the metadata section
