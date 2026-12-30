@@ -873,10 +873,9 @@ const getFilteredNativeAccounts = async (workspaceId, page, itemsPerPage) => {
  * @returns {Promise<boolean>} - True if the domain is registered, false otherwise
  */
 const isValidExplorerDomain = async (domain) => {
+    if (typeof domain !== 'string') return false;
     const explorerDomain = await ExplorerDomain.findOne({
-        where: {
-            domain
-        }
+        where: Sequelize.where(Sequelize.fn('lower', Sequelize.col('domain')), domain.trim().toLowerCase().replace(/\.$/, ''))
     });
 
     return !!explorerDomain;
