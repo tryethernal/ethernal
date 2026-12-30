@@ -596,6 +596,16 @@ describe(`POST ${BASE_URL}/migrateExplorer plan choice`, () => {
 
 describe(`POST ${BASE_URL}/explorers`, () => {
     mockAxiosGet.mockResolvedValueOnce({ data: 'export default { "1": "ethereum" }' });
+    const flags = require('../../lib/flags');
+    beforeEach(() => flags.isSelfHosted.mockReturnValue(false));
+
+    it('refuses self-hosted demo creation even with email configured', async () => {
+        flags.isSelfHosted.mockReturnValue(true);
+        await request.post(`${BASE_URL}/explorers`).send({ rpcServer: 'rpc.demo', email: 'dev@example.com' })
+            .expect(400, 'Demo explorers require email delivery.');
+        expect(ProviderConnector).not.toHaveBeenCalled();
+        expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
+    });
 
     it('does not start a demo without email delivery', async () => {
         require('../../lib/flags').isMailjetEnabled.mockReturnValueOnce(false);
