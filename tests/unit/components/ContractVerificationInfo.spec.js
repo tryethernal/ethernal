@@ -17,7 +17,7 @@ describe('ContractVerificationInfo.vue', () => {
         });
 
         expect(wrapper.text()).toContain('Partial match');
-        expect(wrapper.text().includes('The constructor arguments and immutable values could not be checked.')).toBe(uncheckedConstructor);
+        expect(wrapper.text().includes('Any constructor arguments or immutable values could not be checked.')).toBe(uncheckedConstructor);
     });
 
     it.each([

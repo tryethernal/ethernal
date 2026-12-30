@@ -4,7 +4,7 @@
             <v-card-text>
                 <v-icon size="small" class="mr-1" color="success" icon="mdi-check-circle"></v-icon>
                 <span v-tooltip="verificationHint" class="font-weight-bold">{{ contract.verification.partialMatch ? 'Contract Source Code: Partial match' : 'Contract Source Code Verified' }}</span>
-                {{ contract.verification.uncheckedConstructor ? ' The constructor arguments and immutable values could not be checked.' : '' }}
+                {{ contract.verification.uncheckedConstructor ? ' Any constructor arguments or immutable values could not be checked.' : '' }}
                 <v-row class="mt-3">
                     <v-col cols="6"><b>Contract Name:</b> {{ contract.verification.contractName }}</v-col>
                     <v-col cols="6">
