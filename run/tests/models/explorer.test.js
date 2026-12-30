@@ -1,5 +1,5 @@
 /**
- * @fileoverview Tests for Explorer#migrateDemoToFreePlan.
+ * @fileoverview Tests for paid and free demo claims.
  *
  * A demo explorer picked up from the demo account onto the free plan must, in one database transaction:
  * move to the new user, switch its subscription from the demo plan to the free plan, and clear every
@@ -51,6 +51,21 @@ beforeEach(() => {
     sequelize.transaction = jest.fn(async callback => callback(transaction));
     sequelize.models.User.findByPk.mockResolvedValue(newUser);
     sequelize.models.Explorer.findByPk.mockResolvedValue({ id: 3, isDemo: true, userId: DEMO_USER_ID });
+});
+
+describe('Explorer#migrateDemoTo', () => {
+    it('restores a demo claimed on a paid plan during the deletion grace period', async () => {
+        const { explorer, workspace } = buildExplorer({
+            workspace: { id: 8, public: false, pendingDeletion: true, deleteAfter: new Date(Date.now() + 3600000) }
+        });
+        sequelize.models.StripePlan = { findOne: jest.fn().mockResolvedValue({ capabilities: { txLimit: 123 } }) };
+
+        await explorer.migrateDemoTo(42, { plan: { id: 'paid' } });
+
+        expect(workspace.update).toHaveBeenCalledWith({
+            userId: 42, dataRetentionLimit: 123, public: true, pendingDeletion: false, deleteAfter: null
+        }, { transaction });
+    });
 });
 
 describe('Explorer#migrateDemoToFreePlan', () => {

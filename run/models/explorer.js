@@ -652,7 +652,7 @@ module.exports = (sequelize, DataTypes) => {
             const dataRetentionLimit = stripePlan.capabilities.txLimit || 0;
 
             await newUser.update({ currentWorkspaceId: workspace.id }, { transaction });
-            await workspace.update({ userId, dataRetentionLimit }, { transaction });
+            await workspace.update({ userId, dataRetentionLimit, public: true, pendingDeletion: false, deleteAfter: null }, { transaction });
             await this.update({ userId, themes: { light: {} }, isDemo: false }, { transaction });
 
             return this;
