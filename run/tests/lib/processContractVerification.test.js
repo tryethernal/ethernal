@@ -139,6 +139,7 @@ describe('processContractVerification', () => {
             runs: undefined,
             exactMatch: expect.any(Boolean),
             partialMatch: false,
+            uncheckedConstructor: false,
             contractData: expect.objectContaining({ name: 'MyContract' })
         });
     });
@@ -300,6 +301,7 @@ describe('processContractVerification', () => {
             runs: 200,
             exactMatch: expect.any(Boolean),
             partialMatch: false,
+            uncheckedConstructor: false,
             contractData: expect.objectContaining({ name: 'MyContract' })
         });
     });
@@ -336,6 +338,7 @@ describe('processContractVerification', () => {
             runs: 200,
             exactMatch: expect.any(Boolean),
             partialMatch: false,
+            uncheckedConstructor: false,
             contractData: expect.objectContaining({ name: 'MyContract' })
         });
     });
@@ -641,6 +644,7 @@ describe('processContractVerification', () => {
                 runs: undefined,
                 exactMatch: false,
                 partialMatch: true,
+                uncheckedConstructor: false,
                 contractData: expect.objectContaining({ name: 'MyContract' })
             });
             expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, ADDRESS, expect.objectContaining({ contractData: { name: 'MyContract', abi: [] } }));
@@ -656,12 +660,12 @@ describe('processContractVerification', () => {
             expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, ADDRESS, expect.objectContaining({ constructorArguments: '' }));
         });
 
-        it('Should not count an immutable value as a metadata difference', async () => {
+        it('Should mark unchecked immutables as partial even with identical metadata', async () => {
             mockCompiledContract('6080', '6080' + push32('00') + metadata('11'), { '7': [{ start: 3, length: 32 }] });
             mockOnChainCode('0x6080' + push32('ab') + metadata('11'));
 
             await processContractVerification(db, baseMessage());
-            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, ADDRESS, expect.objectContaining({ exactMatch: false, partialMatch: false }));
+            expect(db.storeContractVerificationData).toHaveBeenCalledWith(1, ADDRESS, expect.objectContaining({ exactMatch: false, partialMatch: true, uncheckedConstructor: true }));
         });
 
         it('Should not ignore differences outside the immutable slots', async () => {

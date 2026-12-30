@@ -9,6 +9,17 @@ const stubs = [
 ];
 
 describe('ContractVerificationInfo.vue', () => {
+    it.each([true, false])('Should explain unchecked deployment values only when present (%s)', uncheckedConstructor => {
+        const verification = { sources: [], partialMatch: true, uncheckedConstructor };
+        const wrapper = mount(ContractVerificationInfo, {
+            props: { contract: { verification } },
+            global: { stubs }
+        });
+
+        expect(wrapper.text()).toContain('Partial match');
+        expect(wrapper.text().includes('The constructor arguments and immutable values could not be checked.')).toBe(uncheckedConstructor);
+    });
+
     it.each([
         [{ partialMatch: true }, 'Contract Source Code: Partial match'],
         [{ partialMatch: false }, 'Contract Source Code Verified'],

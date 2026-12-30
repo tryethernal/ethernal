@@ -4273,7 +4273,7 @@ components:
               type:
               - boolean
               - 'null'
-              description: True when the code matched but compiler metadata differed. Null for older verifications.
+              description: True for metadata differences, unchecked constructor data or scanner similarity matches. Null for older or unclassified records.
         creationTransaction:
           type:
           - object
@@ -4379,6 +4379,11 @@ components:
             createdAt, sources).
           properties:
             partialMatch: *partialMatch
+            uncheckedConstructor:
+              type:
+              - boolean
+              - 'null'
+              description: True when only runtime code was available and constructor inputs or immutable values could not be checked.
         proxyContract:
           type:
           - object

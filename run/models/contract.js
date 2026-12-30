@@ -83,7 +83,8 @@ module.exports = (sequelize, DataTypes) => {
      * @param {string} [verificationData.constructorArguments] - Constructor args
      * @param {string} [verificationData.contractName] - Contract name
      * @param {boolean} [verificationData.exactMatch] - Whether the creation code matched including the metadata hash
-     * @param {boolean} [verificationData.partialMatch] - Whether the compared code differed in metadata
+     * @param {boolean} [verificationData.partialMatch] - Whether the verification was partial
+     * @param {boolean} [verificationData.uncheckedConstructor] - Whether constructor inputs or immutable values went unchecked
      * @param {{name: string, abi: Object}} [verificationData.contractData] - Contract fields to store with the verification
      * @returns {Promise<ContractVerification>} Created verification, without id if nothing was stored
      */
@@ -122,7 +123,8 @@ module.exports = (sequelize, DataTypes) => {
                         })() : libraries) : null, 
                         contractName,
                         exactMatch,
-                        partialMatch
+                        partialMatch,
+                        uncheckedConstructor: verificationData.uncheckedConstructor
                     }
                 ],
                 {

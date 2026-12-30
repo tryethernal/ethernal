@@ -527,6 +527,7 @@ module.exports = async function(db, payload, { signal } = {}) {
         throw new Error(`Couldn't find contract "${contractName}" in the uploaded files.`);
 
     const abi = parsedCompiledCode.contracts[contractFile][contractName].abi;
+    const constructorInputs = abi?.find(entry => entry.type === 'constructor')?.inputs || [];
 
     const { bytecode: creationOutput } = parsedCompiledCode.contracts[contractFile][contractName].evm;
     const deployedBytecodeOutput = parsedCompiledCode.contracts[contractFile][contractName].evm.deployedBytecode || {};
@@ -561,11 +562,12 @@ module.exports = async function(db, payload, { signal } = {}) {
      * Stores the verification data and the contract name / ABI once the bytecode matched.
      * @param {string} verifiedConstructorArguments - Constructor arguments that were checked against the chain ('' if none could be checked)
      * @param {boolean} exactMatch - Whether the entire creation transaction matched
-     * @param {boolean} partialMatch - Whether the compared code differed in metadata
+     * @param {boolean} metadataDiffers - Whether the compared code differed in metadata
+     * @param {boolean} uncheckedConstructor - Runtime code could not confirm inputs or immutable values
      * @returns {Promise<{verificationSucceded: boolean}>} Verification result
      * @private
      */
-    const storeVerifiedContract = async (verifiedConstructorArguments, exactMatch, partialMatch = !exactMatch) => {
+    const storeVerifiedContract = async (verifiedConstructorArguments, exactMatch, metadataDiffers = !exactMatch, uncheckedConstructor = false) => {
         if (previousVerification && !exactMatch)
             throw alreadyVerifiedError();
 
@@ -575,7 +577,8 @@ module.exports = async function(db, payload, { signal } = {}) {
             sources: getUsedSources(parsedCompiledCode.contracts[contractFile][contractName].metadata, code.sources, imports),
             libraries: code.libraries,
             exactMatch,
-            partialMatch,
+            partialMatch: metadataDiffers || uncheckedConstructor,
+            uncheckedConstructor,
             contractData: { name: contractName, abi: abi }
         };
         const stored = await db.storeContractVerificationData(publicExplorerParams.workspaceId, contractAddress, verificationData);
@@ -615,7 +618,8 @@ module.exports = async function(db, payload, { signal } = {}) {
 
         // Constructor arguments are not part of the runtime code, so they cannot be checked here: any provided arguments
         // are not recorded (an empty string is stored), so nothing unverified is stored as verified.
-        return storeVerifiedContract('', false, maskedCompiled !== maskedOnChain);
+        const unchecked = constructorInputs.length > 0 || Object.values(immutableReferences || {}).some(slots => slots.length > 0);
+        return storeVerifiedContract('', false, maskedCompiled !== maskedOnChain, unchecked);
     }
 
     const deploymentData = deploymentTx.data.toLowerCase().replace(/^0x/, '');

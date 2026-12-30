@@ -286,6 +286,20 @@ describe('processContractVerification of contracts containing other contracts', 
     });
     const MISMATCH = "Compiled bytecode doesn't match";
 
+    it.each([
+        ['constructor(uint x) {}', true],
+        ['uint public immutable x = block.number;', true],
+        ['', false]
+    ])('Should identify unchecked runtime values for "%s"', async (body, unchecked) => {
+        const files = { 'A.sol': `contract Parent { ${body} }` };
+        paths['on-chain code'].serve(build(toSources(files)).runtime);
+
+        await runParent(files);
+        const stored = db.storeContractVerificationData.mock.calls[0][2];
+        expect(stored.partialMatch).toBe(unchecked);
+        expect(!!stored.uncheckedConstructor).toBe(unchecked);
+    });
+
     /**
      * @param {string} declaration - Source of a contract named Child
      * @returns {string} Its runtime code without the metadata section

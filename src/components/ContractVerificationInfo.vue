@@ -4,6 +4,7 @@
             <v-card-text>
                 <v-icon size="small" class="mr-1" color="success" icon="mdi-check-circle"></v-icon>
                 <span v-tooltip="verificationHint" class="font-weight-bold">{{ contract.verification.partialMatch ? 'Contract Source Code: Partial match' : 'Contract Source Code Verified' }}</span>
+                {{ contract.verification.uncheckedConstructor ? ' The constructor arguments and immutable values could not be checked.' : '' }}
                 <v-row class="mt-3">
                     <v-col cols="6"><b>Contract Name:</b> {{ contract.verification.contractName }}</v-col>
                     <v-col cols="6">
@@ -80,10 +81,14 @@ const formattedConstructorArguments = ref(true);
 // Computed properties
 /** Explain what was compared without implying that verification guarantees safety. */
 const verificationHint = computed(() => {
-    const match = props.contract.verification.partialMatch
+    const { partialMatch, uncheckedConstructor, exactMatch } = props.contract.verification;
+    const caution = "This doesn't mean the contract is safe to interact with.";
+    if (partialMatch && (uncheckedConstructor || exactMatch == null))
+        return caution;
+    const match = partialMatch
         ? 'The executable code matches, but the compiler metadata differs.'
         : 'The contract source code has been verified to match its on-chain bytecode.';
-    return `${match} This doesn't mean the contract is safe to interact with.`;
+    return `${match} ${caution}`;
 });
 
 const zeroXifiedConstructorArguments = computed(() => {
