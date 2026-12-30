@@ -34,6 +34,7 @@ module.exports = {
     getEncryptionKey: () => process.env.ENCRYPTION_KEY,
     getEncryptionJwtSecret: () => process.env.ENCRYPTION_JWT_SECRET,
     getQuicknodeCredentials: () => process.env.QUICKNODE_CREDENTIALS,
+    getQuicknodeSsoSecret: () => process.env.QUICKNODE_SSO_SECRET,
     getSoketiDefaultAppId: () => process.env.SOKETI_DEFAULT_APP_ID,
     getSoketiDefaultAppKey: () => process.env.SOKETI_DEFAULT_APP_KEY,
     getSoketiDefaultAppSecret: () => process.env.SOKETI_DEFAULT_APP_SECRET,
