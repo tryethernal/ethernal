@@ -1371,9 +1371,26 @@ describe(`POST ${BASE_URL}/:id/domains`, () => {
             expect(db.createExplorerDomain).not.toHaveBeenCalled();
         });
 
+        it('Allows demo-enabled accounts to include a new domain at creation without TXT', async () => {
+            db.getUser.mockResolvedValueOnce({ id: 1, canUseDemoPlan: true });
+            db.getStripePlan.mockResolvedValueOnce({ id: 1, capabilities: {} });
+            db.createExplorerFromOptions.mockResolvedValueOnce({ id: 123 });
+            await request.post(BASE_URL).send({ data: { name: 'Chain', rpcServer: 'rpc', domains: ['Chain.Example.org.'] } }).expect(200);
+            expect(db.createExplorerFromOptions).toHaveBeenCalledWith(1, expect.objectContaining({ domains: [domain] }));
+            expect(txt).not.toHaveBeenCalled();
+        });
+
+        it('Still refuses registered domains at creation for demo-enabled accounts', async () => {
+            db.getUser.mockResolvedValueOnce({ id: 1, canUseDemoPlan: true });
+            db.isValidExplorerDomain.mockResolvedValueOnce(true);
+            await request.post(BASE_URL).send({ data: { name: 'Chain', rpcServer: 'rpc', domains: [domain] } })
+                .expect(400, 'This domain is already used.');
+            expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
+        });
+
         it('Checks domains supplied during explorer creation before starting a subscription', async () => {
-            db.getUser.mockResolvedValueOnce({ id: 1 });
-            await request.post(BASE_URL).send({ data: { name: 'Chain', rpcServer: 'rpc', domains: [domain] } }).expect(400);
+            db.getUser.mockResolvedValueOnce({ id: 1, canUseDemoPlan: false });
+            await request.post(BASE_URL).send({ data: { name: 'Chain', rpcServer: 'rpc', domains: [domain], canUseDemoPlan: true } }).expect(400);
             expect(txt).toHaveBeenCalledWith('_ethernal.chain.example.org');
             expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
             expect(mockSubscriptionCreate).not.toHaveBeenCalled();

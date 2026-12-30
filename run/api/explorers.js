@@ -1186,14 +1186,16 @@ const domainError = domain => {
  * Verify only at registration. Existing aliases never depend on a live DNS lookup.
  * @param {string} domain - Normalized hostname
  * @param {number} userId - Account adding the alias
+ * @param {boolean} [skipTxt] - Only for demo-enabled accounts at explorer creation
  * @returns {Promise<Error|null>} Registration error, or null if verified
  */
-const verifyDomain = async (domain, userId) => {
+const verifyDomain = async (domain, userId, skipTxt = false) => {
     if (await db.isValidExplorerDomain(domain))
         return new Error('This domain is already used.');
     if (isSelfHosted()) return null;
     if (!/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(domain))
         return new Error('Invalid domain name.');
+    if (skipTxt) return null;
 
     const name = `_ethernal.${domain}`;
     const value = domainVerification(userId);
@@ -1323,7 +1325,7 @@ router.post('/', authMiddleware, async (req, res, next) => {
             options.domains = [];
             for (const alias of data.domains) {
                 const domain = normalizeDomain(alias);
-                const error = domainError(domain) || await verifyDomain(domain, user.id);
+                const error = domainError(domain) || await verifyDomain(domain, user.id, user.canUseDemoPlan === true);
                 if (error) return managedError(error, req, res);
                 if (options.domains.includes(domain))
                     return managedError(new Error('This domain is already used.'), req, res);
