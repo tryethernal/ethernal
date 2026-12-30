@@ -1320,7 +1320,7 @@ router.post('/', authMiddleware, async (req, res, next) => {
             options['faucet'] = { amount: data.faucet.amount, interval: data.faucet.interval };
 
         if (Array.isArray(data.domains)) {
-            if (data.domains.length > 10)
+            if (!isSelfHosted() && data.domains.length > 10)
                 return managedError(new Error(`Can't set more than 10 domains on creation. Use the domain creation endpoint to add more.`), req, res);
             options.domains = [];
             for (const alias of data.domains) {

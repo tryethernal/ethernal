@@ -1388,6 +1388,21 @@ describe(`POST ${BASE_URL}/:id/domains`, () => {
             expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
         });
 
+        it('Only limits the number of domains at creation on the hosted version', async () => {
+            const domains = Array.from({ length: 11 }, (_, i) => `chain${i}.example.org`);
+            const create = () => request.post(BASE_URL).send({ data: { name: 'Chain', rpcServer: 'rpc', domains } });
+            db.getUser.mockResolvedValueOnce({ id: 1 });
+            await create().expect(400);
+            expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
+
+            flags.isSelfHosted.mockReturnValue(true);
+            db.getUser.mockResolvedValueOnce({ id: 1, canUseDemoPlan: true });
+            db.getStripePlan.mockResolvedValueOnce({ id: 1, capabilities: {} });
+            db.createExplorerFromOptions.mockResolvedValueOnce({ id: 123 });
+            await create().expect(200);
+            expect(db.createExplorerFromOptions).toHaveBeenCalledWith(1, expect.objectContaining({ domains }));
+        });
+
         it('Checks domains supplied during explorer creation before starting a subscription', async () => {
             db.getUser.mockResolvedValueOnce({ id: 1, canUseDemoPlan: false });
             await request.post(BASE_URL).send({ data: { name: 'Chain', rpcServer: 'rpc', domains: [domain], canUseDemoPlan: true } }).expect(400);
