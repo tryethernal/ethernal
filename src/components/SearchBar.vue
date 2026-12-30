@@ -61,7 +61,7 @@
                     <template v-slot:title>
                         <div class="contract-title">
                             <div class="d-flex align-center">
-                                <v-icon size="x-small" v-if="item.raw.data.verification?.createdAt" v-tooltip="'Verified Contract'" color="success" class="mr-1">mdi-check-circle</v-icon>
+                                <v-icon size="x-small" v-if="item.raw.data.verification?.createdAt" v-tooltip="item.raw.data.verification.partialMatch ? 'Partial match' : 'Verified Contract'" color="success" class="mr-1">mdi-check-circle</v-icon>
                                 <span class="text-body-2 contract-name">{{ item.raw.data.tokenName || item.raw.data.name }}</span>
                                 <span v-if="item.raw.data.tokenSymbol" class="text-caption text-medium-emphasis ml-1">({{ item.raw.data.tokenSymbol }})</span>
                             </div>

@@ -4208,7 +4208,7 @@ const getBlockTransactions = async (workspaceId, blockNumber, page = 1, itemsPer
                     include: {
                         model: ContractVerification,
                         as: 'verification',
-                        attributes: ['createdAt']
+                        attributes: ['createdAt', 'partialMatch']
                     },
                     required: false
                 }
@@ -4220,7 +4220,7 @@ const getBlockTransactions = async (workspaceId, blockNumber, page = 1, itemsPer
                 include: {
                     model: ContractVerification,
                     as: 'verification',
-                    attributes: ['createdAt']
+                    attributes: ['createdAt', 'partialMatch']
                 }
             }
         ],

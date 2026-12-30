@@ -4,7 +4,7 @@
             <template v-slot:activator="{props}">
                 <v-icon v-bind="props" class="text-success mr-1" size="small">mdi-check-circle</v-icon>
             </template>
-            Verified contract.
+            {{ partialMatch ? 'Partial match' : 'Verified contract.' }}
         </v-tooltip>
         <template v-if="hash && !unlink">
             <span v-if="hash == '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee' && tokenData?.symbol">
@@ -68,6 +68,7 @@ const copied = ref(false);
 const tokenData = ref(null);
 const contractName = ref(null);
 const verified = ref(false);
+const partialMatch = ref(false);
 const alternateLink = ref(null);
 const showAlternateLink = ref(false);
 
@@ -152,8 +153,10 @@ const externalLink = computed(() => `//${domain.value}/${[props.type, props.hash
 
 // Watch for hash changes
 watch(() => props.hash, async (hash) => {
-    // Reset tokenData when hash changes
+    // Reset the previous address's token and verification details together.
     tokenData.value = null;
+    verified.value = false;
+    partialMatch.value = false;
 
     if (!hash) return;
 
@@ -177,6 +180,7 @@ watch(() => props.hash, async (hash) => {
             tokenData.value = null;
         }
         verified.value = props.contract.verification && props.contract.verification.createdAt;
+        partialMatch.value = props.contract.verification?.partialMatch;
         contractName.value = props.contract.name;
     } else if (props.loadContract) {
         try {
@@ -191,6 +195,7 @@ watch(() => props.hash, async (hash) => {
                     tokenData.value = null;
                 }
                 verified.value = !!data.verification;
+                partialMatch.value = data.verification?.partialMatch;
                 contractName.value = data.name;
             } else {
                 tokenData.value = null;

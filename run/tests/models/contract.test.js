@@ -142,8 +142,9 @@ describe('Contract safeCreateVerification', () => {
     afterEach(() => jest.restoreAllMocks());
 
     it('Should store sources, name and ABI in the same transaction', async () => {
-        await contract.safeCreateVerification(data());
+        await contract.safeCreateVerification(data({ partialMatch: true, uncheckedConstructor: true }));
 
+        expect(models.ContractVerification.bulkCreate.mock.calls[0][0][0]).toMatchObject({ partialMatch: true, uncheckedConstructor: true });
         expect(contract.createSource).toHaveBeenCalledWith(expect.objectContaining({ contractVerificationId: 2, fileName: 'A.sol' }), { transaction });
         expect(contract.update).toHaveBeenCalledWith({ name: 'A', abi: [{ type: 'function' }] }, { transaction });
     });
@@ -158,7 +159,7 @@ describe('Contract safeCreateVerification', () => {
     });
 
     it('Should remove a non exact verification when the new one is exact', async () => {
-        previous = { id: 1, exactMatch: null, destroy: jest.fn() };
+        previous = { id: 1, exactMatch: false, partialMatch: true, destroy: jest.fn() };
 
         await contract.safeCreateVerification(data({ exactMatch: true }));
 
@@ -166,7 +167,7 @@ describe('Contract safeCreateVerification', () => {
         expect(previous.destroy).toHaveBeenCalledWith({ transaction });
     });
 
-    it.each([[true, true], [false, false]])('Should keep the stored verification (stored exact: %s, new exact: %s)', async (stored, incoming) => {
+    it.each([[true, true], [false, false], [null, true], [false, true]])('Should keep the stored verification (stored exact: %s, new exact: %s)', async (stored, incoming) => {
         previous = { id: 1, exactMatch: stored, destroy: jest.fn() };
 
         await contract.safeCreateVerification(data({ exactMatch: incoming }));

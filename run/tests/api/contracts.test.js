@@ -156,6 +156,15 @@ describe(`GET ${BASE_URL}/sourceCode`, () => {
 });
 
 describe(`POST ${BASE_URL}/verify`, () => {
+    it.each([['unknown'], ['constructor'], [['solidity-single-file']]])('Should reject an unsupported source format (%j)', async codeformat => {
+        const { body } = await request.post(`${BASE_URL}/verify`)
+            .send({ sourceCode: 'a', contractaddress: '0xabc', compilerversion: '0.8.0', contractname: 'A', codeformat })
+            .expect(400);
+
+        expect(body).toEqual({ status: '0', message: 'NOTOK', result: 'Unsupported source format. Use solidity-single-file or solidity-standard-json-input.' });
+        expect(processContractVerification).not.toHaveBeenCalled();
+    });
+
     it('Should verify against the resolved explorer', (done) => {
         jest.spyOn(db, 'getPublicExplorerParamsBySlug').mockResolvedValueOnce({
             id: 1,
@@ -301,6 +310,7 @@ describe(`POST ${BASE_URL}/verify`, () => {
             .send({
                 sourceCode: 'a',
                 contractaddress: '0xabc',
+                codeformat: 'solidity-single-file',
                 apikey: 'ethernal',
                 compilerversion: '0.8.0',
                 constructorArguements: '',
@@ -1127,7 +1137,7 @@ describe('Verification status and sources', () => {
     });
 
     it('Should answer Already Verified when the result may not replace the stored one', async () => {
-        jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValue({ id: 7, verification: { exactMatch: false } });
+        jest.spyOn(db, 'getContractByWorkspaceId').mockResolvedValue({ id: 7, verification: { exactMatch: false, partialMatch: true } });
         processContractVerification.mockRejectedValueOnce(Object.assign(new Error('This contract is already verified.'), { alreadyVerified: true }));
 
         const { body } = await submit();

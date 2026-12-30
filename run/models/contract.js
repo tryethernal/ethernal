@@ -73,7 +73,7 @@ module.exports = (sequelize, DataTypes) => {
     /**
      * Creates contract verification with source files, and names the contract in the same transaction.
      * Nothing is written if the contract already has a verification, unless the new one is an exact match and
-     * the stored one is not, in which case it replaces it.
+     * the stored one is not. Older records without a match label are never replaced.
      * @param {Object} verificationData - Verification parameters
      * @param {string} verificationData.compilerVersion - Solidity compiler version
      * @param {string} [verificationData.evmVersion='Default'] - EVM version
@@ -83,11 +83,13 @@ module.exports = (sequelize, DataTypes) => {
      * @param {string} [verificationData.constructorArguments] - Constructor args
      * @param {string} [verificationData.contractName] - Contract name
      * @param {boolean} [verificationData.exactMatch] - Whether the creation code matched including the metadata hash
+     * @param {boolean} [verificationData.partialMatch] - Whether the verification was partial
+     * @param {boolean} [verificationData.uncheckedConstructor] - Whether constructor inputs or immutable values went unchecked
      * @param {{name: string, abi: Object}} [verificationData.contractData] - Contract fields to store with the verification
      * @returns {Promise<ContractVerification>} Created verification, without id if nothing was stored
      */
     safeCreateVerification(verificationData) {
-        const { compilerVersion, evmVersion = 'Default', runs, sources, libraries, constructorArguments, contractName, exactMatch, contractData } = verificationData;
+        const { compilerVersion, evmVersion = 'Default', runs, sources, libraries, constructorArguments, contractName, exactMatch, partialMatch, contractData } = verificationData;
 
         if (!compilerVersion || !sources)
             throw new Error('Missing parameter');
@@ -96,7 +98,7 @@ module.exports = (sequelize, DataTypes) => {
             if (exactMatch) {
                 // Locked so that two replacements cannot both delete and insert
                 const previous = await sequelize.models.ContractVerification.findOne({ where: { contractId: this.id }, transaction, lock: true });
-                if (previous && !previous.exactMatch) {
+                if (previous && !previous.exactMatch && previous.partialMatch != null) {
                     await sequelize.models.ContractSource.destroy({ where: { contractVerificationId: previous.id }, transaction });
                     await previous.destroy({ transaction });
                 }
@@ -120,7 +122,9 @@ module.exports = (sequelize, DataTypes) => {
                             }
                         })() : libraries) : null, 
                         contractName,
-                        exactMatch
+                        exactMatch,
+                        partialMatch,
+                        uncheckedConstructor: verificationData.uncheckedConstructor
                     }
                 ],
                 {
