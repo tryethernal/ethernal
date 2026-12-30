@@ -57,22 +57,25 @@ describe('App.vue explorer banner', () => {
     });
 
     it.each(cases.demo)('Should handle the %s on a demo explorer', async (name, input, expected) => {
-        expect(await shownBanner(input, true)).toEqual(onPage(expected));
+        const publicBanner = name === 'demo banner' ?
+            'This is a demo explorer and is limited to 5,000 txs.&nbsp;<a href="#">click here</a>.' : expected;
+        expect(await shownBanner(input, true)).toEqual(onPage(publicBanner));
     });
 
     it.each([...cases.nonStrings, ''])('Should show no banner for %p', async (value) => {
         expect(await shownBanner(value)).toBeNull();
     });
 
-    it('Should open the migration modal from the demo banner', async () => {
+    it('keeps the previous demo notice without a claim action', async () => {
         const wrapper = await openExplorer(cases.demo[0][1], true);
+        expect(wrapper.find('.banner').html()).not.toContain('data-jwt');
         document.body.appendChild(wrapper.element);
         const open = vi.fn();
         wrapper.findComponent({ ref: 'demoExplorerMigrationModal' }).vm.open = open;
 
         wrapper.element.querySelector('.banner a').click();
 
-        expect(open).toHaveBeenCalledWith('aaa.bbb.ccc');
+        expect(open).not.toHaveBeenCalled();
         wrapper.unmount();
     });
 });

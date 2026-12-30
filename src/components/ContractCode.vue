@@ -1,6 +1,6 @@
 <template>
     <div>
-        <v-alert class="mb-2" v-if="justVerified" text density="compact" type="success">Contract has been verified successfully!</v-alert>
+        <v-alert class="mb-2" v-if="justVerified" text density="compact" type="success">{{ verificationData.partialMatch ? 'Partial match' : 'Contract has been verified successfully!' }}</v-alert>
         <v-card v-if="loading">
             <v-card-text>
                 <v-skeleton-loader class="col-4" type="list-item-three-line"></v-skeleton-loader>

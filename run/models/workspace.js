@@ -562,7 +562,8 @@ module.exports = (sequelize, DataTypes) => {
                 ) AS share,
                 COALESCE(tc.transaction_count, 0) AS transaction_count,
                 c.name AS "contract.name",
-                cv."createdAt" AS "contract.verification.createdAt"
+                cv."createdAt" AS "contract.verification.createdAt",
+                cv."partialMatch" AS "contract.verification.partialMatch"
             FROM latest_balances lb
             LEFT JOIN transaction_counts tc ON LOWER(lb.address) = LOWER(tc.address)
             LEFT JOIN contracts c ON LOWER(lb.address) = LOWER(c.address) AND c."workspaceId" = :workspaceId
@@ -760,6 +761,7 @@ module.exports = (sequelize, DataTypes) => {
                 c.abi,
                 cv."id" AS "verification.id",
                 cv."createdAt" AS "verification.createdAt",
+                cv."partialMatch" AS "verification.partialMatch",
                 cv."evmVersion" AS "verification.evmVersion",
                 cv."compilerVersion" AS "verification.compilerVersion",
                 cv."constructorArguments" AS "verification.constructorArguments",
@@ -2849,7 +2851,7 @@ module.exports = (sequelize, DataTypes) => {
                 {
                     model: sequelize.models.ContractVerification,
                     as: 'verification',
-                    attributes: ['createdAt']
+                    attributes: ['createdAt', 'partialMatch']
                 },
                 {
                     model: sequelize.models.Transaction,
@@ -2920,7 +2922,7 @@ module.exports = (sequelize, DataTypes) => {
                         include: {
                             model: sequelize.models.ContractVerification,
                             as: 'verification',
-                            attributes: ['createdAt']
+                            attributes: ['createdAt', 'partialMatch']
                         }
                     }
                 },
@@ -2934,7 +2936,7 @@ module.exports = (sequelize, DataTypes) => {
                     required: false,
                     include: {
                         model: sequelize.models.ContractVerification,
-                        attributes: ['createdAt'],
+                        attributes: ['createdAt', 'partialMatch'],
                         as: 'verification'
                     }
                 }
@@ -3461,7 +3463,7 @@ module.exports = (sequelize, DataTypes) => {
             include: {
                 model: sequelize.models.ContractVerification,
                 as: 'verification',
-                attributes: ['createdAt']
+                attributes: ['createdAt', 'partialMatch']
             }
         })
     }
@@ -3576,7 +3578,7 @@ module.exports = (sequelize, DataTypes) => {
                         include: {
                             model: sequelize.models.ContractVerification,
                             as: 'verification',
-                            attributes: ['createdAt']
+                            attributes: ['createdAt', 'partialMatch']
                         }
                     }
                 },
@@ -3593,7 +3595,7 @@ module.exports = (sequelize, DataTypes) => {
                     include: {
                         model: sequelize.models.ContractVerification,
                         as: 'verification',
-                        attributes: ['createdAt']
+                        attributes: ['createdAt', 'partialMatch']
                     }
                 }
             ]

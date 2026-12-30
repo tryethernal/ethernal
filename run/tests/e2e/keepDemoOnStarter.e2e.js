@@ -9,7 +9,7 @@
  *
  * Opt-in: not part of `npm test` (the default Jest config only runs *.test.js and mocks Redis/queues).
  * Needs a Postgres with every migration applied (TimescaleDB, database `ethernal`) and a Redis.
- * No email is sent: nothing here starts a worker, and no Mailjet credentials are set.
+ * No email is sent: nothing here starts a worker, and the sender configuration is synthetic.
  *
  *   cd run && DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=postgres DB_PASSWORD=postgres \
  *     REDIS_URL=redis://127.0.0.1:6379 npx jest --config tests/e2e/jest.config.js
@@ -29,8 +29,10 @@ process.env.DB_PORT = process.env.DB_PORT || '5432';
 process.env.DB_USER = process.env.DB_USER || 'postgres';
 process.env.DB_PASSWORD = process.env.DB_PASSWORD || 'postgres';
 delete process.env.DEMO_USER_ID; // set once the demo account exists: it switches the demo routes on
-delete process.env.MAILJET_PUBLIC_KEY;
-delete process.env.MAILJET_PRIVATE_KEY;
+process.env.MAILJET_PUBLIC_KEY = require('crypto').randomUUID();
+process.env.MAILJET_PRIVATE_KEY = require('crypto').randomUUID();
+process.env.DEMO_EXPLORER_SENDER = 'demo@example.com';
+delete process.env.DRIP_UNSUBSCRIBE_SECRET;
 
 const http = require('http');
 const supertest = require('supertest');
@@ -71,7 +73,8 @@ const createDemoExplorer = async name => {
     expect(explorer.isDemo).toBe(true);
     expect(explorer.userId).toEqual(demoUser.id);
     await db.createDripSchedule(explorer.id, `${name}@example.com`);
-    return { explorer, token: crypto.encode({ explorerId: explorer.id }) };
+    const url = new URL(require('../../lib/demoClaim').demoClaimUrl(explorer.id));
+    return { explorer, token: url.searchParams.get('explorerToken') };
 };
 
 /**

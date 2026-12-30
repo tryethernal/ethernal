@@ -9,7 +9,9 @@ require('../mocks/lib/firebase');
 require('../mocks/middlewares/quicknode');
 
 const db = require('../../lib/firebase');
-const crypto = require('../../lib/crypto');
+const jwt = require('jsonwebtoken');
+const { randomUUID } = require('crypto');
+const env = require('../../lib/env');
 const { enqueue } = require('../../lib/queue');
 const { ProviderConnector } = require('../../lib/rpc');
 
@@ -144,12 +146,31 @@ describe.each(['deprovision', 'deactivate'])(`DELETE ${BASE_URL}/%s`, (action) =
 });
 
 describe(`GET ${BASE_URL}/sso`, () => {
-    beforeEach(() => jest.clearAllMocks());
+    const secret = randomUUID();
+    const token = jwt.sign({ quicknode_id: '123' }, secret);
+    beforeEach(() => {
+        jest.clearAllMocks();
+        env.getQuicknodeSsoSecret.mockReturnValue(secret);
+    });
+
+    it('only accepts dashboard links signed for QuickNode', async () => {
+        const appToken = jwt.sign({ quicknode_id: '123' }, env.getEncryptionJwtSecret());
+        await request.get(`${BASE_URL}/sso`).query({ jwt: appToken }).expect(401);
+        expect(db.findQuicknodeUser).not.toHaveBeenCalled();
+        expect(() => jest.requireActual('../../lib/crypto').decode(token)).toThrow('invalid signature');
+    });
+
+    it.each([undefined, env.getEncryptionJwtSecret()])('opens the sign-in page without reading the link when no separate key is configured', async key => {
+        env.getQuicknodeSsoSecret.mockReturnValueOnce(key);
+        await request.get(`${BASE_URL}/sso`).query({ jwt: token })
+            .expect(302)
+            .expect('Location', 'ethernal.com/auth');
+        expect(db.findQuicknodeUser).not.toHaveBeenCalled();
+    });
 
     it('Should throw an error if no user', (done) => {
-        jest.spyOn(crypto, 'decode').mockResolvedValueOnce({ quicknode_id: '123' });
         jest.spyOn(db, 'findQuicknodeUser').mockResolvedValueOnce(null);
-        request.get(`${BASE_URL}/sso?jwt=a`)
+        request.get(`${BASE_URL}/sso`).query({ jwt: token })
             .expect(401)
             .then(({ text }) => {
                 expect(text).toEqual('Could not find user.');
@@ -157,13 +178,12 @@ describe(`GET ${BASE_URL}/sso`, () => {
             });
     });
 
-    it('Should redirect to the sign-in page', (done) => {
-        jest.spyOn(crypto, 'decode').mockResolvedValueOnce({ quicknode_id: '123' });
+    it('Should redirect to the sign-in page', async () => {
         jest.spyOn(db, 'findQuicknodeUser').mockResolvedValueOnce({ apiToken: 'xxx', explorers: [{ id: 1 }]});
-        request.get(`${BASE_URL}/sso?jwt=a`)
+        await request.get(`${BASE_URL}/sso`).query({ jwt: token })
             .expect(302)
-            .expect('Location', 'ethernal.com/auth')
-            .end(done);
+            .expect('Location', 'ethernal.com/auth');
+        expect(db.findQuicknodeUser).toHaveBeenCalledWith('123');
     });
 });
 

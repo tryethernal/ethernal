@@ -181,8 +181,11 @@ module.exports = (sequelize, DataTypes) => {
      * @returns {Promise<Explorer|null>} Explorer with associations or null
      */
     static async findByDomain(domain) {
+        domain = domain.trim().toLowerCase().replace(/\.$/, '');
         const explorerDomain = await sequelize.models.ExplorerDomain.findOne({
-            where: { domain },
+            where: sequelize.where(sequelize.fn('lower', sequelize.col('ExplorerDomain.domain')), domain),
+            // Keep the existing lowercase mapping if legacy rows differ only in case.
+            order: [[sequelize.literal('"ExplorerDomain"."domain" = lower("ExplorerDomain"."domain")'), 'DESC'], ['id', 'ASC']],
             attributes: ['domain'],
             include: [
                 {
@@ -652,7 +655,7 @@ module.exports = (sequelize, DataTypes) => {
             const dataRetentionLimit = stripePlan.capabilities.txLimit || 0;
 
             await newUser.update({ currentWorkspaceId: workspace.id }, { transaction });
-            await workspace.update({ userId, dataRetentionLimit }, { transaction });
+            await workspace.update({ userId, dataRetentionLimit, public: true, pendingDeletion: false, deleteAfter: null }, { transaction });
             await this.update({ userId, themes: { light: {} }, isDemo: false }, { transaction });
 
             return this;

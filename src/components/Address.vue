@@ -67,7 +67,7 @@
             </v-chip>
             <v-chip label size="small" value="code" v-if="contract">
                 <v-icon v-if="contract.verification?.id" class="mr-1" color="success" icon="mdi-check-circle"></v-icon>
-                Contract
+                {{ contract.verification?.partialMatch ? 'Contract: Partial match' : 'Contract' }}
             </v-chip>
             <v-chip label size="small" value="events" v-if="contract">
                 Events

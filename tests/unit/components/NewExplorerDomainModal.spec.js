@@ -42,11 +42,12 @@ describe('NewExplorerDomainModal.vue', () => {
                 }
             }
         });
-        // Simulate user input
+        wrapper.vm.open({ explorer: { domainVerification: 'ethernal-verification=abc123' } });
         await flushPromises();
         await wrapper.find('input').setValue('explorer.protocol.com');
         await flushPromises();
 
+        expect(wrapper.text()).toContain('_ethernal.explorer.protocol.com TXT ethernal-verification=abc123');
         expect(wrapper.html()).toMatchSnapshot();
     });
 

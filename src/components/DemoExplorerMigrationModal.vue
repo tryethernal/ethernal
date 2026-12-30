@@ -1,6 +1,5 @@
 <!--
-    This component is a modal that pops up when clicking on the link in the banner at
-    the top of demo explorers.
+    This modal opens for signed-out recipients of a demo claim email.
     It lets the user choose between a Team and an App Chain trial (with the prices stored
     in the database), sign in / sign up, and migrates the demo to a 7-day trial on that plan.
     It has 3 elements:
@@ -239,6 +238,9 @@ const resetEmail = () => {
  * @returns {Promise<void>}
  */
 const openOnApp = (path, explorerToken) => {
+    if (envStore.isOnMainDomain)
+        return window.location.assign(path + (explorerToken ? `?explorerToken=${encodeURIComponent(explorerToken)}` : ''));
+
     const params = new URLSearchParams({ handoff: '1', path });
     if (explorerToken)
         params.set('explorerToken', explorerToken);

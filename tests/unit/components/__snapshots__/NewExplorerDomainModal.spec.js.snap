@@ -78,6 +78,8 @@ exports[`NewExplorerDomainModal.vue > Should display correct html when the input
         </div>
         <div class="mb-1">Log in to the account you have with your DNS provider, and add the following record:</div>
         <div style="border-radius: 5px;" class="mb-1 pa-2 bg-black text-white font-weight-medium">explorer.protocol.com A 37.16.1.34</div>
+        <div class="mb-1">To verify ownership, also add this TXT record before saving:</div>
+        <div class="mb-1 pa-2 bg-black text-white font-weight-medium text-break">_ethernal.explorer.protocol.com TXT ethernal-verification=abc123</div>
         <div class="v-card-actions">
           <div class="v-spacer"></div><button type="button" class="v-btn v-btn--slim v-theme--light text-primary v-btn--density-default v-btn--size-default v-btn--variant-text" tyoe="submit"><span class="v-btn__overlay"></span><span class="v-btn__underlay"></span>
             <!----><span class="v-btn__content" data-no-activator="">Save</span>
@@ -171,6 +173,7 @@ exports[`NewExplorerDomainModal.vue > Should display correct html when the input
         </div>
         <div class="mb-1">Log in to the account you have with your DNS provider, and add the following record:</div>
         <div style="border-radius: 5px;" class="mb-1 pa-2 bg-black text-white font-weight-medium">explorer.protocol.com A &lt;ethernal-server-ip&gt;</div>
+        <!--v-if-->
         <div class="v-card-actions">
           <div class="v-spacer"></div><button type="button" class="v-btn v-btn--slim v-theme--light text-primary v-btn--density-default v-btn--size-default v-btn--variant-text" tyoe="submit"><span class="v-btn__overlay"></span><span class="v-btn__underlay"></span>
             <!----><span class="v-btn__content" data-no-activator="">Save</span>

@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.62] - 2026-12-30
+### Added
+- Contract verification: "Partial match" label when the code matches but the metadata differs, or when constructor arguments or immutable values could not be checked
+- Hosted platform: new custom domains need a TXT record at `_ethernal.<domain>`, shown when adding the domain
+### Changed
+- The link to keep a demo explorer is sent by email to the address used to create it
+- Self-hosted: demo explorers can no longer be created
+- Firebase sign-in uses the verified identity for queries and account setup
+- QuickNode dashboard sign-in needs `QUICKNODE_SSO_SECRET`; without it, the link opens the sign-in page
+### Fixed
+- Contract verification explains extra data after the contract code and unsupported source formats
+- Choosing a paid plan during a demo's grace period restores public access
+
 ## [5.19.61] - 2026-12-25
 ### Changed
 - Hosted platform: replies read from RPC nodes have a maximum size

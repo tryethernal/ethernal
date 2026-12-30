@@ -3,6 +3,9 @@ import flushPromises from 'flush-promises';
 import MigrateExplorerModal from '@/components/MigrateExplorerModal.vue';
 
 describe('MigrateExplorerModal.vue', () => {
+    beforeAll(() => vi.stubGlobal('location', { origin: 'https://app.ethernal.local:8080' }));
+    afterAll(() => vi.unstubAllGlobals());
+
     it('Should display plan selector if trial not available', async () => {
         vi.spyOn(server, 'getExplorer').mockRejectedValueOnce(null);
         const wrapper = mount(MigrateExplorerModal, {

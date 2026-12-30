@@ -26,6 +26,7 @@ jest.mock('../../lib/counter', () => ({
 }));
 require('../mocks/models');
 require('../mocks/lib/queue');
+require('../mocks/lib/mailjet');
 require('../mocks/lib/flags');
 require('../mocks/lib/rpc');
 require('../mocks/lib/crypto');
@@ -169,8 +170,24 @@ describe(`POST ${BASE_URL}/explorers/:id/v2_dexes`, () => {
 });
 
 describe(`GET ${BASE_URL}/explorers`, () => {
+    it('accepts a later reminder email but not the original demo banner link', async () => {
+        const real = jest.requireActual('../../lib/crypto');
+        const bannerToken = real.encode({ explorerId: 1, iat: 1000 });
+        const emailToken = real.encode({ explorerId: 1, iat: 260200 });
+        crypto.decode.mockImplementation(real.decode);
+        try {
+            for (const token of [bannerToken, emailToken]) {
+                db.getExplorerById.mockResolvedValueOnce({ id: 1, isDemo: true, themes: { banner: `<a data-jwt="${bannerToken}">` } });
+                db.getUser.mockResolvedValue({ id: 2 });
+                await request.get(`${BASE_URL}/explorers`).query({ token }).expect(token === emailToken ? 200 : 400);
+            }
+        } finally {
+            crypto.decode.mockReturnValue('1234');
+        }
+    });
+
     it('Should fail if no user', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: true });
         jest.spyOn(db, 'getUser').mockResolvedValueOnce(null);
 
@@ -194,7 +211,7 @@ describe(`GET ${BASE_URL}/explorers`, () => {
     });
 
     it('Should return if cannot find explorer', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce(null);
 
         request.get(`${BASE_URL}/explorers?token=token`)
@@ -206,7 +223,7 @@ describe(`GET ${BASE_URL}/explorers`, () => {
     });
 
     it('Should return an error if not a demo anymore', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1 });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: false });
 
@@ -219,7 +236,7 @@ describe(`GET ${BASE_URL}/explorers`, () => {
     })
 
     it('Should return explorer info', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1 });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: true, name: 'explorer', rpcServer: 'rpc.demo' });
 
@@ -235,7 +252,7 @@ describe(`GET ${BASE_URL}/explorers`, () => {
 
 describe(`POST ${BASE_URL}/migrateExplorer`, () => {
     it('Should fail if trial has already been used', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: true });
         jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1 });
 
@@ -261,7 +278,7 @@ describe(`POST ${BASE_URL}/migrateExplorer`, () => {
     });
 
     it('Should fail if cannot find explorer', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce(null);
 
         request.post(`${BASE_URL}/migrateExplorer`)
@@ -274,7 +291,7 @@ describe(`POST ${BASE_URL}/migrateExplorer`, () => {
     });
 
     it('Should fail if explorer is not a demo anymore', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: false });
 
         request.post(`${BASE_URL}/migrateExplorer`)
@@ -287,7 +304,7 @@ describe(`POST ${BASE_URL}/migrateExplorer`, () => {
     });
 
     it('Should fail if no user', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: true });
         jest.spyOn(db, 'getUser').mockResolvedValueOnce(null);
 
@@ -301,7 +318,7 @@ describe(`POST ${BASE_URL}/migrateExplorer`, () => {
     });
 
     it('Should fail if cannot find plan', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: true });
         jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1, canTrial: true });
         jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(null);
@@ -316,7 +333,7 @@ describe(`POST ${BASE_URL}/migrateExplorer`, () => {
     });
 
     it('Should return the migrated explorer id', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: true, workspace: { name: 'explorer' }});
         jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1, canTrial: true });
         jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ stripePriceId: 'id' });
@@ -330,6 +347,14 @@ describe(`POST ${BASE_URL}/migrateExplorer`, () => {
                 done();
             });
     });
+});
+
+it.each(['migrateExplorer', 'migrateExplorerToFreePlan'])('requires the email link for %s', async route => {
+    crypto.decode.mockReturnValueOnce({ explorerId: 1, iat: 1000 });
+    db.getExplorerById.mockResolvedValueOnce({ id: 1, isDemo: true });
+    await request.post(`${BASE_URL}/${route}`).send({ data: { token: 'previous' } }).expect(400, 'Invalid token.');
+    expect(mockSubscriptionCreate).not.toHaveBeenCalled();
+    expect(db.migrateDemoExplorerToFreePlan).not.toHaveBeenCalled();
 });
 
 describe(`POST ${BASE_URL}/migrateExplorerToFreePlan`, () => {
@@ -360,7 +385,7 @@ describe(`POST ${BASE_URL}/migrateExplorerToFreePlan`, () => {
     });
 
     it('Should fail if the explorer is not owned by the demo account', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce(null);
 
         request.post(`${BASE_URL}/migrateExplorerToFreePlan`)
@@ -375,7 +400,7 @@ describe(`POST ${BASE_URL}/migrateExplorerToFreePlan`, () => {
     });
 
     it('Should fail if explorer is not a demo anymore', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: false });
 
         request.post(`${BASE_URL}/migrateExplorerToFreePlan`)
@@ -389,7 +414,7 @@ describe(`POST ${BASE_URL}/migrateExplorerToFreePlan`, () => {
     });
 
     it('Should fail if no user', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: true });
         jest.spyOn(db, 'getUser').mockResolvedValueOnce(null);
 
@@ -404,7 +429,7 @@ describe(`POST ${BASE_URL}/migrateExplorerToFreePlan`, () => {
     });
 
     it('Should fail if the free plan does not exist', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: true });
         jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 2 });
         jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(null);
@@ -421,7 +446,7 @@ describe(`POST ${BASE_URL}/migrateExplorerToFreePlan`, () => {
     });
 
     it('Should not move the explorer to a plan that is not free', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: true });
         jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 2 });
         jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ id: 8, slug: 'free', price: 150 });
@@ -437,7 +462,7 @@ describe(`POST ${BASE_URL}/migrateExplorerToFreePlan`, () => {
     });
 
     it('Should move the explorer to the user on the free plan and stop the drip emails', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, slug: 'my-chain', isDemo: true });
         jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 2 });
         jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(freePlan);
@@ -459,7 +484,7 @@ describe(`POST ${BASE_URL}/migrateExplorerToFreePlan`, () => {
     });
 
     it('Should send the demo_migrate event, keyed on the user like the paid migration, once the explorer is kept', async () => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, slug: 'my-chain', isDemo: true });
         jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 2 });
         jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(freePlan);
@@ -474,7 +499,7 @@ describe(`POST ${BASE_URL}/migrateExplorerToFreePlan`, () => {
     });
 
     it('Should not report success if the migration fails', (done) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, slug: 'my-chain', isDemo: true });
         jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 2 });
         jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(freePlan);
@@ -492,7 +517,7 @@ describe(`POST ${BASE_URL}/migrateExplorerToFreePlan`, () => {
     });
 
     it('Should answer "already used" to the visitor who lost a race for the same demo explorer', async () => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
         jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, slug: 'my-chain', isDemo: true });
         jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 2 });
         jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce(freePlan);
@@ -512,7 +537,7 @@ describe(`POST ${BASE_URL}/migrateExplorerToFreePlan`, () => {
 describe(`POST ${BASE_URL}/migrateExplorer plan choice`, () => {
     describe('with a plan the trial can start on', () => {
         beforeEach(() => {
-            jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+            jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
             jest.spyOn(db, 'getExplorerById').mockResolvedValueOnce({ id: 1, isDemo: true, workspaceId: 3 });
             jest.spyOn(db, 'getUser').mockResolvedValueOnce({ id: 1, canTrial: true, stripeCustomerId: 'cus_1' });
             jest.spyOn(db, 'getStripePlan').mockResolvedValueOnce({ stripePriceId: 'price_chosen' });
@@ -558,7 +583,7 @@ describe(`POST ${BASE_URL}/migrateExplorer plan choice`, () => {
     });
 
     it.each(['free', 'enterprise', 'demo', 'quicknode'])('Should refuse %s as a trial plan', async (slug) => {
-        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1 });
+        jest.spyOn(crypto, 'decode').mockReturnValueOnce({ explorerId: 1, purpose: 'demo-claim' });
 
         await request.post(`${BASE_URL}/migrateExplorer`)
             .send({ data: { token: 'token', stripePlanSlug: slug }})
@@ -571,6 +596,47 @@ describe(`POST ${BASE_URL}/migrateExplorer plan choice`, () => {
 
 describe(`POST ${BASE_URL}/explorers`, () => {
     mockAxiosGet.mockResolvedValueOnce({ data: 'export default { "1": "ethereum" }' });
+    const flags = require('../../lib/flags');
+    beforeEach(() => flags.isSelfHosted.mockReturnValue(false));
+
+    it('refuses self-hosted demo creation even with email configured', async () => {
+        flags.isSelfHosted.mockReturnValue(true);
+        await request.post(`${BASE_URL}/explorers`).send({ rpcServer: 'rpc.demo', email: 'dev@example.com' })
+            .expect(400, 'Demo explorers require email delivery.');
+        expect(ProviderConnector).not.toHaveBeenCalled();
+        expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
+    });
+
+    it('does not start a demo without email delivery', async () => {
+        require('../../lib/flags').isMailjetEnabled.mockReturnValueOnce(false);
+        await request.post(`${BASE_URL}/explorers`).send({ rpcServer: 'rpc.demo', email: 'dev@example.com' })
+            .expect(400, 'Demo explorers require email delivery.');
+        expect(db.createExplorerFromOptions).not.toHaveBeenCalled();
+    });
+
+    it('sends the welcome link to the creator and accepts it on Starter without drip', async () => {
+        require('../../lib/flags').isDripEmailEnabled.mockReturnValueOnce(false);
+        db.getUserById.mockResolvedValueOnce({ id: 123 });
+        db.getStripePlan.mockResolvedValueOnce({ id: 1 });
+        db.createExplorerFromOptions.mockResolvedValueOnce({ id: 4, slug: 'slug' });
+        ProviderConnector.mockImplementationOnce(() => ({ fetchNetworkId: jest.fn().mockResolvedValue(1337) }));
+        const { text } = await request.post(`${BASE_URL}/explorers`)
+            .send({ name: 'demo', rpcServer: 'rpc.demo', email: 'dev@example.com' }).expect(200);
+        expect(text).toBe('OK');
+        const [, , data] = enqueue.mock.calls.find(([name]) => name === 'sendDemoExplorerLink');
+        const real = jest.requireActual('../../lib/crypto');
+        crypto.encode.mockImplementationOnce(real.encode);
+        await require('../../jobs/sendDemoExplorerLink')({ data });
+        const message = require('node-mailjet').apiConnect().post.mock.results[0].value.request.mock.calls[0][0].Messages[0];
+        expect(message.To).toEqual([{ Email: 'dev@example.com' }]);
+        const token = message.TextPart.match(/explorerToken=([^&\s]+)/)[1];
+        crypto.decode.mockImplementationOnce(real.decode);
+        db.getExplorerById.mockResolvedValueOnce({ id: 4, slug: 'slug', isDemo: true });
+        db.getUser.mockResolvedValueOnce({ id: 2 });
+        db.getStripePlan.mockResolvedValueOnce({ id: 7, slug: 'free', price: 0 });
+        await request.post(`${BASE_URL}/migrateExplorerToFreePlan`).send({ data: { token } }).expect(200);
+        expect(db.migrateDemoExplorerToFreePlan).toHaveBeenCalledWith(4, 2, expect.anything());
+    });
 
     it('Should return an error if trying to create an explorer for a forbidden network id', (done) => {
         ProviderConnector.mockImplementationOnce(() => ({

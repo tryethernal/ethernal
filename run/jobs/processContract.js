@@ -249,6 +249,10 @@ const findScannerMetadata = async (workspace, contract, bytecode) => {
             libraries: scannerData.result[0].Library,
         };
 
+        // Etherscan supplies the source contract's address only for a similarity match.
+        if (verificationData && ethers.utils.isAddress(scannerData.result[0].SimilarMatch))
+            verificationData.partialMatch = true;
+
         return {
             name: scannerData.result[0].ContractName.split('.sol')[0],
             verificationData,
