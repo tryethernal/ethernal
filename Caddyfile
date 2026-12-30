@@ -3,6 +3,10 @@
         root /data
     }
 
+    # request_header normally runs after `header`, so the noindex rule would still see the hostname
+    # from before it is restored for custom domains (see the *.tryethernal.com block).
+    order request_header first
+
     on_demand_tls {
         ask http://ethernal.internal:8080/api/caddy/validDomain
     }
@@ -332,6 +336,17 @@ app.tryethernal.com {
 
 # Wildcard cert for *.tryethernal.com subdomains (DNS challenge via Google Trust Services)
 *.tryethernal.com {
+    # Custom domains arrive through Approximated, which connects to custom-domains.tryethernal.com (covered
+    # by this block's certificate) and sends the visitor's hostname in Apx-Incoming-Host. The hostname selects
+    # the explorer, so restore it as Host. The header is used on this hostname only, and never to name one
+    # of our own hosts: scripts in a browser can set it but can't set Host, which the sign-in hand-off checks.
+    @viaApproximated {
+        host custom-domains.tryethernal.com
+        header Apx-Incoming-Host *
+        not header_regexp Apx-Incoming-Host (?i)(^|\.)tryethernal\.com\.?(:[0-9]+)?$
+    }
+    request_header @viaApproximated Host {header.Apx-Incoming-Host}
+
     tls contact@tryethernal.com {
         ca https://dv.acme-v02.api.pki.goog/directory
         eab {env.GTS_EAB_KEY_ID} {env.GTS_EAB_HMAC_KEY}
