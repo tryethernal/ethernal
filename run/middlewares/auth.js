@@ -67,6 +67,7 @@ module.exports = async (req, res, next) => {
                 throw new Error('You must be signed in to do this.');
             req.body.data.user = await db.getUser(firebaseUser.user_id, ['apiKey', 'stripeCustomerId']);
             req.body.data.uid = firebaseUser.user_id;
+            req.query.firebaseUserId = firebaseUser.user_id;
             identifySentryUser(req.body.data.user);
             next();
         }

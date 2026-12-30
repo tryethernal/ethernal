@@ -1,11 +1,12 @@
 const express = require('express');
-const { getStripeSecretKey, getAppUrl } = require('../lib/env');
+const { getStripeSecretKey, getAppUrl, getQuicknodeSsoSecret, getEncryptionJwtSecret } = require('../lib/env');
+const jwt = require('jsonwebtoken');
 const stripe = require('stripe')(getStripeSecretKey());
 const { randomUUID } = require('crypto');
 const uuidAPIKey = require('uuid-apikey');
 const { generateSlug } = require('random-word-slugs');
 const { ProviderConnector } = require('../lib/rpc');
-const { firebaseHash, encrypt, decode }  = require('../lib/crypto');
+const { firebaseHash, encrypt } = require('../lib/crypto');
 const { withTimeout } = require('../lib/utils');
 const { enqueue } = require('../lib/queue');
 const logger = require('../lib/logger');
@@ -67,8 +68,12 @@ router.get('/sso', async (req, res) => {
         if (!data.jwt)
             throw new Error('Missing parameters.');
 
-        const jwtData = decode(data.jwt);
-        const user = await db.findQuicknodeUser(jwtData.quicknode_id)
+        const secret = getQuicknodeSsoSecret();
+        if (!secret || secret === getEncryptionJwtSecret())
+            throw new Error('QuickNode sign-in requires a dedicated key.');
+
+        const jwtData = jwt.verify(data.jwt, secret);
+        const user = await db.findQuicknodeUser(jwtData.quicknode_id);
         if (!user)
             throw new Error('Could not find user.');
 

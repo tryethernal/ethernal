@@ -39,6 +39,22 @@ beforeEach(() => {
 });
 
 describe('App.vue sign-in hand-off', () => {
+    it('opens the existing sign-in or signup dialog for a signed-out email recipient', async () => {
+        signedOut();
+        const open = vi.fn();
+        Object.assign(location, { origin: ORIGIN, host: HOST, pathname: '/', search: '?explorerToken=demo.token' });
+        mount(App, { shallow: true, global: {
+            plugins: [createTestingPinia({ stubActions: false })],
+            stubs: {
+                VApp: { template: '<div><slot /></div>' },
+                DemoExplorerMigrationModal: { template: '<div />', methods: { open } }
+            }
+        } });
+        await flushPromises();
+        expect(open).toHaveBeenCalledWith('demo.token');
+        expect(location.assign).not.toHaveBeenCalled();
+    });
+
     it('Should save the new session and go to the page when nobody is signed in', async () => {
         signedOut();
 

@@ -23,7 +23,7 @@ const { isSelfHosted } = require('../lib/flags');
 const { getFreeTierDefaultRetentionDays } = require('../lib/env');
 const { sanitize, slugify, validateBNString } = require('../lib/utils');
 const { enqueue } = require('../lib/queue');
-const { GRACE_PERIOD_HOURS } = require('../lib/demoLifecycle');
+const { demoBanner } = require('../lib/demoLifecycle');
 const { trigger } = require('../lib/pusher');
 const { encode, decrypt, encrypt, firebaseHash } = require('../lib/crypto');
 
@@ -432,16 +432,10 @@ module.exports = (sequelize, DataTypes) => {
 
             let updatedBranding = branding;
             if (isDemo) {
-                const jwtToken = encode({ explorerId: explorer.id });
                 // The lifetime is the demo plan's, as enforced by removeExpiredExplorers
                 const demoPlan = subscription && await sequelize.models.StripePlan.findByPk(subscription.stripePlanId, { transaction });
                 const expiresAfterDays = demoPlan && demoPlan.capabilities && demoPlan.capabilities.expiresAfter;
-                const lifetime = expiresAfterDays ?
-                    ` that will expire after ${expiresAfterDays} ${expiresAfterDays == 1 ? 'day' : 'days'} (deleted ${GRACE_PERIOD_HOURS} hours later)` :
-                    '';
-                updatedBranding = {
-                    banner: `This is a demo explorer${lifetime} and is limited to 5,000 txs. To remove the limit & set it up permanently,&nbsp;<a data-vue-action="openMigrationModal" data-jwt="${jwtToken}" href="#">click here</a>.`
-                };
+                updatedBranding = { banner: demoBanner(expiresAfterDays) };
             }
 
             if (updatedBranding)

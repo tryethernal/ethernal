@@ -194,12 +194,13 @@ describe('authMiddleware', () => {
             getAuth.mockReturnValueOnce({ verifyIdToken: jest.fn().mockResolvedValue({ user_id: 'abc' }) });
             const next = jest.fn();
 
-            const req = { headers: {}, body: { data: { uid: 'victim', firebaseAuthToken: 'token' } }, query: {} };
+            const req = { headers: {}, body: { data: { uid: 'victim', firebaseAuthToken: 'token' } }, query: { firebaseUserId: 'other' } };
 
             await auth(req, res, next);
 
             expect(next).toHaveBeenCalledTimes(1);
             expect(req.body.data.uid).toEqual('abc');
+            expect(req.query.firebaseUserId).toBe('abc');
         });
 
         it('Should call next only once and return when req.user is already set', async () => {

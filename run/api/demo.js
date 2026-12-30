@@ -12,13 +12,13 @@
 
 const express = require('express');
 const axios = require('axios');
-const { getDemoUserId, getDefaultPlanSlug, getAppDomain, getDemoTrialSlug, getStripeSecretKey, getDefaultExplorerTrialDays, whitelistedNetworkIdsForDemo, maxDemoExplorersForNetwork, getDiscordDemoExplorerChannelWebhook } = require('../lib/env');
+const { getDemoUserId, getDefaultPlanSlug, getAppDomain, getDemoTrialSlug, getStripeSecretKey, getDefaultExplorerTrialDays, whitelistedNetworkIdsForDemo, maxDemoExplorersForNetwork, getDiscordDemoExplorerChannelWebhook, getDemoExplorerSender } = require('../lib/env');
 const stripe = require('stripe')(getStripeSecretKey());
 const { generateSlug } = require('random-word-slugs');
 const router = express.Router();
 const { countUp } = require('../lib/counter');
 const { ProviderConnector, DexConnector } = require('../lib/rpc');
-const { decode } = require('../lib/crypto');
+const { readDemoClaim, matchesDemoClaim } = require('../lib/demoClaim');
 const { enqueue } = require('../lib/queue');
 const { withTimeout, sanitize } = require('../lib/utils');
 const authMiddleware = require('../middlewares/auth');
@@ -28,7 +28,7 @@ const { managedError, unmanagedError } = require('../lib/errors');
 const { isChainAllowed } = require('../lib/chains');
 const logger = require('../lib/logger');
 const { DEMO_ALREADY_CLAIMED } = require('../lib/demoLifecycle');
-const { isDripEmailEnabled, isProspectingEnabled } = require('../lib/flags');
+const { isMailjetEnabled, isDripEmailEnabled, isProspectingEnabled } = require('../lib/flags');
 const Analytics = require('../lib/analytics');
 const analytics = new Analytics();
 
@@ -104,13 +104,15 @@ router.get('/explorers', authMiddleware, async (req, res, next) => {
         if (!data.token)
             return managedError(new Error('Missing parameter.'), req, res);
 
-        const decodedToken = decode(data.token);
+        const decodedToken = readDemoClaim(data.token);
         if (!decodedToken || !decodedToken.explorerId)
             return managedError(new Error('Invalid token.'), req, res);
 
         const explorer = await db.getExplorerById(getDemoUserId(), decodedToken.explorerId);
         if (!explorer)
             return managedError(new Error('Could not find explorer.'), req, res);
+        if (!matchesDemoClaim(explorer, decodedToken))
+            return managedError(new Error('Invalid token.'), req, res);
 
         const user = await db.getUser(data.uid);
         if (!user)
@@ -131,7 +133,7 @@ router.post('/migrateExplorer', authMiddleware, async (req, res, next) => {
         if (!data.token)
             return managedError(new Error('Missing parameter.'), req, res);
 
-        const decodedToken = decode(data.token);
+        const decodedToken = readDemoClaim(data.token);
         if (!decodedToken || !decodedToken.explorerId)
             return managedError(new Error('Invalid token.'), req, res);
 
@@ -142,6 +144,8 @@ router.post('/migrateExplorer', authMiddleware, async (req, res, next) => {
         const explorer = await db.getExplorerById(getDemoUserId(), decodedToken.explorerId);
         if (!explorer)
             return managedError(new Error('Could not find explorer.'), req, res);
+        if (!matchesDemoClaim(explorer, decodedToken))
+            return managedError(new Error('Invalid token.'), req, res);
 
         if (!explorer.isDemo)
             return managedError(new Error('This token has already been used. Please create another demo explorer and try again.'), req, res);
@@ -202,13 +206,15 @@ router.post('/migrateExplorerToFreePlan', authMiddleware, async (req, res, next)
         if (!data.token)
             return managedError(new Error('Missing parameter.'), req, res);
 
-        const decodedToken = decode(data.token);
+        const decodedToken = readDemoClaim(data.token);
         if (!decodedToken || !decodedToken.explorerId)
             return managedError(new Error('Invalid token.'), req, res);
 
         const explorer = await db.getExplorerById(getDemoUserId(), decodedToken.explorerId);
         if (!explorer)
             return managedError(new Error('Could not find explorer.'), req, res);
+        if (!matchesDemoClaim(explorer, decodedToken))
+            return managedError(new Error('Invalid token.'), req, res);
 
         if (!explorer.isDemo)
             return managedError(new Error('This token has already been used. Please create another demo explorer and try again.'), req, res);
@@ -249,7 +255,7 @@ router.post('/migrateExplorerToFreePlan', authMiddleware, async (req, res, next)
 /*
     Creates a free demo explorer from a RPC server
     Demo explorers go offline after 7 days and are deleted 48 hours later (see removeExpiredExplorers).
-    They have a banner on the top of the page with a link to convert to a free trial.
+    The link to keep a demo is delivered by email.
     Some chainIds are blocked from being used for demo explorers. Those are the ones that have a
     high volume of transactions, already have an explorer, and are likely to be rate limited causing
     the explorer to not function properly.
@@ -265,6 +271,9 @@ router.post('/explorers', demoCreateHourlyLimit, demoCreateDailyLimit, async (re
     try {
         if (!data.rpcServer || !data.email)
             return managedError(new Error('Missing parameters.'), req, res);
+
+        if (!isMailjetEnabled() || !getDemoExplorerSender())
+            return managedError(new Error('Demo explorers require email delivery.'), req, res);
 
         let name = data.name;
         if (!name) {
@@ -328,20 +337,15 @@ router.post('/explorers', demoCreateHourlyLimit, demoCreateDailyLimit, async (re
         // Create drip email schedule (steps 1, 4, 5, 6) and send step 1 immediately,
         // or fall back to the legacy welcome email when drip is not configured
         if (isDripEmailEnabled()) {
-            try {
-                const schedules = await db.createDripSchedule(explorer.id, data.email);
-                const step1 = schedules.find(s => s.step === 1);
-                await enqueue('sendDripEmail', `sendDripEmail-step1-${explorer.id}`, {
-                    scheduleId: step1 ? step1.id : null,
-                    email: data.email,
-                    explorerSlug: explorer.slug,
-                    step: 1,
-                    expiresAfterDays: stripePlan.capabilities?.expiresAfter ?? null
-                }, 1);
-            } catch (error) {
-                // Non-blocking: drip schedule failure should not break demo creation
-                logger.error(error.message, { location: 'api.demo.createDripSchedule', explorerId: explorer.id, error });
-            }
+            const schedules = await db.createDripSchedule(explorer.id, data.email);
+            const step1 = schedules.find(s => s.step === 1);
+            await enqueue('sendDripEmail', `sendDripEmail-step1-${explorer.id}`, {
+                scheduleId: step1.id,
+                email: data.email,
+                explorerSlug: explorer.slug,
+                step: 1,
+                expiresAfterDays: stripePlan.capabilities?.expiresAfter ?? null
+            }, 1);
 
             // Capture demo profile for prospecting pipeline
             if (isProspectingEnabled()) try {
@@ -356,7 +360,7 @@ router.post('/explorers', demoCreateHourlyLimit, demoCreateDailyLimit, async (re
                 logger.error(error.message, { location: 'api.demo.createDemoProfile', explorerId: explorer.id, error });
             }
         } else {
-            await enqueue('sendDemoExplorerLink', `sendDemoExplorerLink-${explorer.id}`, { email: data.email, explorerSlug: explorer.slug });
+            await enqueue('sendDemoExplorerLink', `sendDemoExplorerLink-${explorer.id}`, { email: data.email, explorerSlug: explorer.slug, explorerId: explorer.id });
         }
 
         const discordNotification = '\n**New Demo Explorer**\n\n**User Email:** ' + data.email + '\n**Explorer Name:** ' + (explorer.name || 'N/A') + '\n**Explorer Link:** https://' + explorer.slug + '.' + getAppDomain() + '\n**Explorer RPC:** ' + (data.rpcServer || 'N/A') + '\n';

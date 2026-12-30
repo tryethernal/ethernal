@@ -95,7 +95,7 @@ function createPlan(slug) {
     const plan = findPlan(slug);
     if (userStore.cryptoPaymentEnabled) {
         // eslint-disable-next-line no-undef
-        $server.startCryptoSubscription(slug, props.explorerId)
+        $server.startCryptoSubscription(slug, props.explorerId, props.demoToken)
             .then(() => {
                 emit('planCreated', slug);
             })
@@ -137,7 +137,7 @@ function createStripeCheckoutSession() {
     const successUrl = props.stripeSuccessUrl || `http://${envStore.mainDomain}/explorers/${props.explorerId}?justCreated=true`;
     const cancelUrl = props.stripeCancelUrl || `http://${envStore.mainDomain}/explorers/${props.explorerId}`;
     // eslint-disable-next-line no-undef
-    $server.createStripeExplorerCheckoutSession(props.explorerId, selectedPlanSlug.value, successUrl, cancelUrl)
+    $server.createStripeExplorerCheckoutSession(props.explorerId, selectedPlanSlug.value, successUrl, cancelUrl, props.demoToken)
         .then(({ data }) => window.location.assign(data.url))
         .catch(error => {
             console.log(error);

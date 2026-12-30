@@ -42,6 +42,8 @@ const { enqueue } = require('../lib/queue');
 const logger = require('../lib/logger');
 const { managedError, unmanagedError } = require('../lib/errors');
 const { BannerTooLongError } = require('../lib/sanitizeBanner');
+const { demoBanner } = require('../lib/demoLifecycle');
+const { readDemoClaim, matchesDemoClaim } = require('../lib/demoClaim');
 const { Explorer } = require('../models');
 const { withTimeout, validateBNString, sanitize, boundPaginationParams } = require('../lib/utils');
 const { bulkEnqueue } = require('../lib/queue');
@@ -1049,6 +1051,8 @@ router.post('/:id/cryptoSubscription', [authMiddleware, stripeMiddleware], async
         const explorer = await db.getExplorerById(data.user.id, req.params.id, true);
         if (!explorer)
             return managedError(new Error(`Can't find explorer.`), req, res);
+        if (explorer.isDemo && !matchesDemoClaim(explorer, readDemoClaim(data.demoToken)))
+            return managedError(new Error('Invalid token.'), req, res, 403);
 
         const stripePlan = await db.getStripePlan(data.stripePlanSlug);
         if (!stripePlan)
@@ -1528,6 +1532,8 @@ router.get('/search', async (req, res, next) => {
 
         fields['token'] = capabilities.nativeToken ? explorer.token : 'ether';
         fields['themes'] = capabilities.branding ? explorer.themes : { 'light': {}};
+        if (explorer.isDemo && capabilities.branding)
+            fields.themes = { ...fields.themes, banner: demoBanner(capabilities.expiresAfter) };
         fields['totalSupply'] = capabilities.totalSupply ? explorer.totalSupply : null;
         fields['adsEnabled'] = capabilities.adsEnabled == undefined || capabilities.adsEnabled == null ? true : capabilities.adsEnabled;
 

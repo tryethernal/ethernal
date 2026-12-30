@@ -123,10 +123,14 @@ describe('sendDripEmail', () => {
         expect(sentMessage().TextPart).not.toMatch(/\d+ days/);
     });
 
-    it('Should link the plans email to the migration flow for this explorer', async () => {
-        await sendDripEmail(job({ step: 4 }));
+    it.each([1, 4, 5, 6])('links email %i to the claim page for this explorer', async step => {
+        await sendDripEmail(job({ step }));
 
         expect(sentMessage().TextPart).toMatch(/Keep my explorer: https:\/\/app\.ethernal\.com\/\?explorerToken=\S+&utm_source=drip/);
+        const token = sentMessage().TextPart.match(/explorerToken=([^&]+)/)[1];
+        expect(require('../../lib/crypto').decode(token)).toMatchObject({ explorerId: 10, purpose: 'demo-claim' });
+        expect(sentMessage().HTMLPart).toContain(token);
+        expect(sentMessage().To[0].Email).toBe('dev@example.com');
     });
 
     it('Should fail the job, not send a button that goes nowhere, when a migration email has no explorer to link to', async () => {

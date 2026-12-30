@@ -1152,8 +1152,8 @@ export default {
                 return axios.delete(resource);
             },
 
-            startCryptoSubscription(stripePlanSlug, explorerId) {
-                const data = { stripePlanSlug };
+            startCryptoSubscription(stripePlanSlug, explorerId, demoToken) {
+                const data = { stripePlanSlug, demoToken };
                 const resource = `${envStore.apiRoot}/api/explorers/${explorerId}/cryptoSubscription`;
                 return axios.post(resource, { data });
             },
@@ -1811,9 +1811,9 @@ export default {
                 return axios.post(resource, { data });
             },
 
-            createStripeExplorerCheckoutSession(explorerId, stripePlanSlug, successUrl, cancelUrl) {
+            createStripeExplorerCheckoutSession(explorerId, stripePlanSlug, successUrl, cancelUrl, demoToken) {
                 const data = {
-                    explorerId, stripePlanSlug, successUrl, cancelUrl
+                    explorerId, stripePlanSlug, successUrl, cancelUrl, demoToken
                 };
 
                 const resource = `${envStore.apiRoot}/api/stripe/createExplorerCheckoutSession`;
