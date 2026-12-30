@@ -70,7 +70,7 @@ router.get('/sso', async (req, res) => {
 
         const secret = getQuicknodeSsoSecret();
         if (!secret || secret === getEncryptionJwtSecret())
-            throw new Error('QuickNode sign-in requires a dedicated key.');
+            return res.redirect(`${getAppUrl()}/auth`);
 
         const jwtData = jwt.verify(data.jwt, secret);
         const user = await db.findQuicknodeUser(jwtData.quicknode_id);

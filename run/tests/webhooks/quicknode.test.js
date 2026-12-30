@@ -160,9 +160,11 @@ describe(`GET ${BASE_URL}/sso`, () => {
         expect(() => jest.requireActual('../../lib/crypto').decode(token)).toThrow('invalid signature');
     });
 
-    it.each([undefined, env.getEncryptionJwtSecret()])('requires a separate configured key', async key => {
+    it.each([undefined, env.getEncryptionJwtSecret()])('opens the sign-in page without reading the link when no separate key is configured', async key => {
         env.getQuicknodeSsoSecret.mockReturnValueOnce(key);
-        await request.get(`${BASE_URL}/sso`).query({ jwt: token }).expect(401);
+        await request.get(`${BASE_URL}/sso`).query({ jwt: token })
+            .expect(302)
+            .expect('Location', 'ethernal.com/auth');
         expect(db.findQuicknodeUser).not.toHaveBeenCalled();
     });
 
