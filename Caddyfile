@@ -338,10 +338,12 @@ app.tryethernal.com {
 *.tryethernal.com {
     # Custom domains arrive through Approximated, which connects to custom-domains.tryethernal.com (covered
     # by this block's certificate) and sends the visitor's hostname in Apx-Incoming-Host. The hostname selects
-    # the explorer, so restore it as Host. The header is used on this hostname only.
+    # the explorer, so restore it as Host. The header is used on this hostname only, and never to name one
+    # of our own hosts: scripts in a browser can set it but can't set Host, which the sign-in hand-off checks.
     @viaApproximated {
         host custom-domains.tryethernal.com
         header Apx-Incoming-Host *
+        not header_regexp Apx-Incoming-Host (?i)(^|\.)tryethernal\.com\.?(:[0-9]+)?$
     }
     request_header @viaApproximated Host {header.Apx-Incoming-Host}
 
